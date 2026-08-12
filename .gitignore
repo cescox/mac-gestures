@@ -1,0 +1,29 @@
+# SwiftPM
+.build/
+.swiftpm/
+Package.resolved
+
+# macOS
+.DS_Store
+
+# Editor
+*.swp
+*~
+
+# Issue tracker
+.scratch/
+
+# Ephemeral build artifacts per phase — patches, logs, visual output
+.tmp/
+
+# Agent related info
+AGENTS.md
+CLAUDE.md
+CONTEXT.md
+docs/
+
+# temp
+prototypes/
+
+# vscode extensions metadata
+.history/
