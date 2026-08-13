@@ -1,0 +1,63 @@
+name: App
+
+# The app target only. Everything that can be tested without a trackpad lives in the Swift
+# package this depends on, and is still built and scored by `swift test` alone.
+#
+# `App.xcodeproj` is generated from this file by XcodeGen and is gitignored, so it has to
+# be regenerated before the app can be built — `scripts/build.sh` does that. The Swift
+# package builds and tests on its own, with no XcodeGen and no project.
+
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+packages:
+  Engine:
+    path: .
+
+settings:
+  base:
+    APP_NAME: Gestures
+    INFOPLIST_KEY_CFBundleDisplayName: $(APP_NAME)
+
+targets:
+  App:
+    type: application
+    platform: macOS
+    # A synchronized folder: the project references App/ and never lists its files, so
+    # adding one costs no project edit and no diff.
+    sources:
+      - path: App
+        type: syncedFolder
+    dependencies:
+      - package: Engine
+        product: ContactSource
+      - package: Engine
+        product: Frames
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
+        PRODUCT_NAME: $(APP_NAME)
+        MARKETING_VERSION: "0.1"
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "6.0"
+
+        # Info.plist is generated from these rather than kept as a file, so the bundle's
+        # identity has one home.
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+
+        # The sandbox as a build setting, which is what makes a separate entitlements file
+        # unnecessary. This is the entitlement the whole App Store case rests on.
+        ENABLE_APP_SANDBOX: YES
+
+        # Automatic signing binds the designated requirement to the signing certificate
+        # rather than to a hash, which is what makes one Input Monitoring grant cover every
+        # rebuild. It names the certificate rather than the team, so the yearly reissue of a
+        # free Apple Development certificate costs one re-grant. Overriding that needs a
+        # requirement file and a build setting Xcode word-splits on spaces, and it would
+        # give Debug and Release different identities — more moving parts than one re-grant
+        # a year is worth.
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: NUZL9U3W4L

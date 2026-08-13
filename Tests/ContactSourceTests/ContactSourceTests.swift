@@ -1,0 +1,210 @@
+import AppKit
+import Foundation
+import Testing
+import Frames
+
+@testable import ContactSource
+
+private func reading(
+    contact: Int,
+    on trackpad: Int? = 1,
+    phase: NSTouch.Phase = .began,
+    at position: Point = Point(x: 0.5, y: 0.5)
+) -> Reading {
+    Reading(
+        identity: StreamObject(contact),
+        device: trackpad.map(StreamObject.init),
+        position: position,
+        phase: phase,
+        size: Size(pointsWide: 442, pointsHigh: 312)
+    )
+}
+
+@Suite @MainActor struct ContactSourceTests {
+    @Test func nothingTouchingProducesNoFrames() {
+        let source = ContactSource(report: { _ in })
+
+        #expect(source.frames(from: [], at: 0).isEmpty)
+    }
+
+    @Test func contactsOnTwoTrackpadsBecomeAFrameEach() {
+        let source = ContactSource(report: { _ in })
+
+        let frames = source.frames(
+            from: [reading(contact: 1, on: 1), reading(contact: 2, on: 2)],
+            at: 0
+        )
+
+        #expect(frames.count == 2)
+        #expect(frames.map(\.contacts.count) == [1, 1])
+        #expect(frames[0].trackpad != frames[1].trackpad)
+    }
+
+    @Test func contactsOnOneTrackpadShareAFrame() {
+        let source = ContactSource(report: { _ in })
+
+        let frames = source.frames(
+            from: [reading(contact: 1, on: 9), reading(contact: 2, on: 9)],
+            at: 0
+        )
+
+        #expect(frames.count == 1)
+        #expect(frames.first?.contacts.count == 2)
+    }
+
+    @Test func aContactReportingNoTrackpadIsStillReported() {
+        let source = ContactSource(report: { _ in })
+
+        let frames = source.frames(from: [reading(contact: 1, on: nil)], at: 0)
+
+        #expect(frames.count == 1)
+        #expect(frames.first?.contacts.count == 1)
+    }
+
+    @Test func contactsReportingNoTrackpadShareOneFrame() {
+        let source = ContactSource(report: { _ in })
+
+        let frames = source.frames(
+            from: [reading(contact: 1, on: nil), reading(contact: 2, on: nil)],
+            at: 0
+        )
+
+        #expect(frames.count == 1)
+        #expect(frames.first?.contacts.count == 2)
+    }
+
+    /// The readings arrive in a set's order, which changes between frames holding the same
+    /// contacts: passed on, it would report a change that never happened.
+    @Test func contactsReadInAnyOrderArriveInNumberOrder() {
+        let source = ContactSource(report: { _ in })
+
+        _ = source.frames(from: [reading(contact: 1), reading(contact: 2)], at: 0)
+        let frames = source.frames(from: [reading(contact: 2), reading(contact: 1)], at: 1)
+
+        #expect(frames.first?.contacts.map(\.number.value) == [1, 2])
+    }
+
+    @Test func aTrackpadKeepsItsNumberAcrossFrames() {
+        let source = ContactSource(report: { _ in })
+
+        let first = source.frames(from: [reading(contact: 1, on: 7)], at: 0)
+        let second = source.frames(from: [reading(contact: 2, on: 7)], at: 1)
+
+        #expect(first.first?.trackpad == second.first?.trackpad)
+    }
+
+    @Test func aTouchStillOnTheGlassReadsAsDown() {
+        let source = ContactSource(report: { _ in })
+
+        for phase in [NSTouch.Phase.began, .moved, .stationary] {
+            let frames = source.frames(from: [reading(contact: 1, phase: phase)], at: 0)
+            #expect(frames.first?.contacts.first?.phase == .down)
+        }
+    }
+
+    @Test func aTouchOffTheGlassReadsAsLifted() {
+        let source = ContactSource(report: { _ in })
+
+        for phase in [NSTouch.Phase.ended, .cancelled] {
+            let frames = source.frames(from: [reading(contact: 1, phase: phase)], at: 0)
+            #expect(frames.first?.contacts.first?.phase == .lifted)
+        }
+    }
+
+    /// A cancelled touch can be the first thing reported for a contact, so a lift may arrive for a
+    /// number nothing saw land.
+    @Test func aContactCanBeReportedLiftedWithoutEverBeingReportedDown() {
+        let source = ContactSource(report: { _ in })
+
+        let frames = source.frames(from: [reading(contact: 1, phase: .cancelled)], at: 0)
+
+        #expect(frames.first?.contacts.first?.phase == .lifted)
+    }
+
+    @Test func aLiftIsReportedUnderTheNumberTheContactLandedWith() {
+        let source = ContactSource(report: { _ in })
+
+        let landed = source.frames(from: [reading(contact: 1, phase: .began)], at: 0)
+        let lifted = source.frames(from: [reading(contact: 1, phase: .ended)], at: 1)
+
+        #expect(landed.first?.contacts.first?.number == lifted.first?.contacts.first?.number)
+    }
+
+    /// Keyed on identity, never on position: a contact that lifts and lands again is a new
+    /// contact.
+    @Test func aContactThatLandsAgainAfterLiftingReadsAsNew() {
+        let source = ContactSource(report: { _ in })
+
+        let landed = source.frames(from: [reading(contact: 1, phase: .began)], at: 0)
+        _ = source.frames(from: [reading(contact: 1, phase: .ended)], at: 1)
+        let again = source.frames(from: [reading(contact: 1, phase: .began)], at: 2)
+
+        #expect(again.first?.contacts.first?.number != landed.first?.contacts.first?.number)
+    }
+
+    /// A returning trackpad must not wear the number it had: by then it may stand for different
+    /// hardware.
+    @Test func aTrackpadSeenAgainAfterADepartureIsNumberedAfresh() {
+        let source = ContactSource(report: { _ in })
+        let before = source.frames(from: [reading(contact: 1, on: 5)], at: 0)
+
+        source.forgetTrackpads()
+        let after = source.frames(from: [reading(contact: 2, on: 5)], at: 1)
+
+        #expect(before.first?.trackpad != after.first?.trackpad)
+    }
+
+    @Test func forgettingTrackpadsForgetsTheirContactsToo() {
+        let source = ContactSource(report: { _ in })
+        let landed = source.frames(from: [reading(contact: 1, on: 5)], at: 0)
+
+        source.forgetTrackpads()
+        let again = source.frames(from: [reading(contact: 1, on: 5)], at: 1)
+
+        #expect(landed.first?.contacts.first?.number != again.first?.contacts.first?.number)
+    }
+
+    @Test func forgettingTrackpadsIsAnnounced() {
+        var notices: [Notice] = []
+        let source = ContactSource(report: { _ in }, notice: { notices.append($0) })
+
+        source.forgetTrackpads()
+
+        #expect(notices == [.trackpadsForgotten])
+    }
+
+    /// A lift during the gap was never reported, so the number would stand for a finger long gone.
+    @Test func aGapInTheStreamForgetsEveryContact() {
+        let source = ContactSource(report: { _ in })
+        let landed = source.frames(from: [reading(contact: 1)], at: 0)
+
+        source.resume()
+        let again = source.frames(from: [reading(contact: 1)], at: 1)
+
+        #expect(landed.first?.contacts.first?.number != again.first?.contacts.first?.number)
+    }
+
+    @Test func aGapInTheStreamLeavesTrackpadNumbersAlone() {
+        let source = ContactSource(report: { _ in })
+        let before = source.frames(from: [reading(contact: 1, on: 5)], at: 0)
+
+        source.resume()
+        let after = source.frames(from: [reading(contact: 2, on: 5)], at: 1)
+
+        #expect(before.first?.trackpad == after.first?.trackpad)
+    }
+
+    @Test func aFrameCarriesTheTimeItWasGiven() {
+        let source = ContactSource(report: { _ in })
+
+        #expect(source.frames(from: [reading(contact: 1)], at: 12.5).first?.time == 12.5)
+    }
+
+    @Test func aFrameCarriesTheTrackpadSizeTheTouchReported() {
+        let source = ContactSource(report: { _ in })
+
+        let frames = source.frames(from: [reading(contact: 1)], at: 0)
+
+        #expect(abs((frames.first?.size.width ?? 0) - 442 * 25.4 / 72) < 1e-9)
+    }
+}

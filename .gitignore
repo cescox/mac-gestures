@@ -3,6 +3,12 @@
 .swiftpm/
 Package.resolved
 
+# Xcode — the project is generated from project.yml by scripts/build.sh. It is not
+# committed because its contents depend on the name of the directory it is generated in.
+*.xcodeproj/
+xcuserdata/
+*.xcuserdatad
+
 # macOS
 .DS_Store
 
