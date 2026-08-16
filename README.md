@@ -2,7 +2,7 @@
 
 A macOS utility that turns deliberate taps on a trackpad into actions — tap three fingers, run the thing you mapped to it.
 
-**Status: early. Nothing recognises a tap yet.** What exists is the layer underneath: a sandboxed menu bar app that reads every contact on every attached trackpad and reports them.
+**Status: early. The engine recognises taps; the app does not use it yet.** What ships as a running app is still the layer underneath: a sandboxed menu bar app that reads every contact on every attached trackpad and reports them.
 
 ## The hard problem
 
