@@ -1,6 +1,7 @@
 import AppKit
 import ContactSource
 import Frames
+import Recogniser
 
 /// The app's only visible surface: a status item saying whether contacts are arriving, with the
 /// Input Monitoring pane one click away when they are not.
@@ -13,6 +14,7 @@ final class MenuBar: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var frames = 0
     private var trackpads: Set<TrackpadNumber> = []
+    private var lastGesture: Gesture?
 
     override init() {
         super.init()
@@ -31,6 +33,12 @@ final class MenuBar: NSObject, NSMenuDelegate {
         trackpads.insert(frame.trackpad)
     }
 
+    /// Only a gesture shows here: a tap or a refusal is a step towards one, and the log holds
+    /// those.
+    func record(_ recognition: Recognition) {
+        if case let .gesture(gesture) = recognition { lastGesture = gesture }
+    }
+
     func record(_ notice: Notice) {
         if case .trackpadsForgotten = notice { trackpads.removeAll() }
     }
@@ -43,6 +51,13 @@ final class MenuBar: NSObject, NSMenuDelegate {
 
         menu.removeAllItems()
         menu.addItem(withTitle: state(outOf: attached.count), action: nil, keyEquivalent: "")
+        if let lastGesture {
+            menu.addItem(
+                withTitle: "Last gesture: \(lastGesture)",
+                action: nil,
+                keyEquivalent: ""
+            )
+        }
 
         menu.addItem(.separator())
         for trackpad in attached {

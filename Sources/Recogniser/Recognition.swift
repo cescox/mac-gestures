@@ -28,10 +28,13 @@ public struct CohortMetrics: Sendable {
 
 /// What the user meant. Not narrowed to the counts the product offers: what can be bound is a
 /// judgement about binding, not about what was done.
-public struct Gesture: Hashable, Sendable {
+public struct Gesture: Hashable, Sendable, CustomStringConvertible {
     public let fingers: Int
     /// How many taps it is made of. A double tap is two.
     public let taps: Int
+
+    /// `3F×2` is three fingers tapped twice, the notation gestures are counted in.
+    public var description: String { "\(fingers)F×\(taps)" }
 
     public init(fingers: Int, taps: Int) {
         self.fingers = fingers

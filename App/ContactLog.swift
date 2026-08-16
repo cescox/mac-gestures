@@ -2,6 +2,7 @@ import ContactSource
 import Foundation
 import OSLog
 import Frames
+import Recogniser
 
 /// Where the app's whole output goes until a readout exists. `os_log` rather than stdout: a binary
 /// started from a terminal would inherit that terminal's Input Monitoring grant.
@@ -51,6 +52,20 @@ final class ContactLog {
         logger.notice("\(line, privacy: .public)")
     }
 
+    /// Logged for every recognition, with the instant the recogniser gave for it: a recognition
+    /// carries no time of its own, so a wait can only be read off two lines that each carry one.
+    func report(_ recognition: Recognition, at time: TimeInterval) {
+        // The reason is the engine's own word: a reworded log could not be read against its
+        // tallies.
+        let what = switch recognition {
+        case let .tapAccepted(metrics): "tap  \(Self.describe(metrics))"
+        case let .tapRefused(metrics, reason): "refused \(reason)  \(Self.describe(metrics))"
+        case let .gesture(gesture): "gesture \(gesture)"
+        }
+        let line = String(format: "t=%.3f  %@", time, what)
+        logger.notice("\(line, privacy: .public)")
+    }
+
     /// Words a notice for the log: how facts read is the app's business, not the engine's.
     func report(_ notice: Notice) {
         // Acted on, not only worded: keyed on numbers the source has just dropped.
@@ -65,6 +80,18 @@ final class ContactLog {
             "could not watch for departures — trackpads will never be forgotten"
         }
         logger.notice("\(line, privacy: .public)")
+    }
+
+    /// A cohort's whole life in one clause, in the units a threshold is written in.
+    private static func describe(_ metrics: CohortMetrics) -> String {
+        String(
+            format: "%ldF  %.0f ms  lift %.0f ms  travel %.1f mm  span %.0f mm",
+            metrics.fingers,
+            metrics.duration * 1000,
+            metrics.liftSpread * 1000,
+            metrics.maxTravel.value,
+            metrics.span.value
+        )
     }
 
     private static func describe(_ contact: Contact) -> String {

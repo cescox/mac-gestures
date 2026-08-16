@@ -35,6 +35,8 @@ targets:
         product: ContactSource
       - package: Engine
         product: Frames
+      - package: Engine
+        product: Recogniser
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
