@@ -3,6 +3,7 @@ import PackageDescription
 
 /// The modules that can be scored without a trackpad, a window or a display. The app itself
 /// is an Xcode target (see `project.yml`): SwiftPM has no `.app` product.
+/// Nothing under `Tools/` is a product, so the app cannot reach a recording.
 let package = Package(
     name: "Engine",
     platforms: [.macOS(.v14)],
@@ -19,5 +20,8 @@ let package = Package(
             name: "ContactSourceTests",
             dependencies: ["ContactSource", "Frames"]
         ),
+
+        .target(name: "Recordings", dependencies: ["Frames"], path: "Tools/Recordings", resources: [.copy("Resources")]),
+        .testTarget(name: "RecordingsTests", dependencies: ["Recordings", "Frames"]),
     ]
 )
