@@ -34,5 +34,13 @@ let package = Package(
 
         // One implementation, used by the suite and by the instrument alike.
         .target(name: "Scoring", dependencies: ["Recordings", "Recogniser", "Frames"], path: "Tools/Scoring"),
+
+        // Reads the trackpad through `ContactSource`, the path the product reads it through, so
+        // the evidence has one dialect rather than two.
+        .executableTarget(
+            name: "Instrument",
+            dependencies: ["Recordings", "Scoring", "ContactSource", "Recogniser", "Frames"],
+            path: "Tools/Instrument"
+        ),
     ]
 )
