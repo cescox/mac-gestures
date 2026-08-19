@@ -1,5 +1,7 @@
 import AppKit
+import Clocks
 import ContactSource
+import Logging
 import Recogniser
 
 // Set here too, so the accessory policy holds however the binary starts.
@@ -30,7 +32,16 @@ let source = ContactSource(
     }
 )
 
-let listening = Listening(start: { source.start() })
+// Asked at launch, when preflight can be trusted, and not inside `Listening`, so that starting one
+// raises no system prompt.
+if !InputMonitoring.isGranted { InputMonitoring.request() }
+
+// Stopping announces `.trackpadsForgotten`, which the notice above answers, so off means off.
+let listening = Listening(start: { source.start() }, stop: { source.stop() }, retry: TimerRetry())
 menuBar.listening = listening
+
+// Last, deliberately: the tap enters the run loop only once everything a frame or notice reaches is
+// built.
+listening.attempt()
 
 NSApplication.shared.run()

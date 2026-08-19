@@ -12,6 +12,9 @@ let package = Package(
         .library(name: "Frames", targets: ["Frames"]),
         .library(name: "ContactSource", targets: ["ContactSource"]),
         .library(name: "Recogniser", targets: ["Recogniser"]),
+        .library(name: "Mappings", targets: ["Mappings"]),
+        .library(name: "Clocks", targets: ["Clocks"]),
+        .library(name: "Logging", targets: ["Logging"]),
     ],
     targets: [
         .target(name: "Frames"),
@@ -26,14 +29,28 @@ let package = Package(
         .target(name: "Recogniser", dependencies: ["Frames"]),
         .testTarget(
             name: "RecogniserTests",
-            dependencies: ["Recogniser", "Frames", "Recordings", "Scoring"]
+            dependencies: ["Recogniser", "Frames", "Recordings", "Scoring", "Mappings"]
         ),
+
+        // Out of `App/` because what a timer gets wrong is invisible on screen.
+        .target(name: "Clocks", dependencies: ["ContactSource", "Recogniser"]),
+        .testTarget(name: "ClocksTests", dependencies: ["Clocks"]),
+
+        // Out of `App/`: what it decides (drop an unchanged frame, forget what a departure
+        // invalidated) fails by writing more, which no reader of a log would notice.
+        .target(name: "Logging", dependencies: ["ContactSource", "Recogniser", "Frames"]),
+        .testTarget(name: "LoggingTests", dependencies: ["Logging", "ContactSource", "Recogniser", "Frames"]),
+
+        // Depends on nothing: what is offered is a decision about the product, not about the glass.
+        .target(name: "Mappings"),
+        .testTarget(name: "MappingsTests", dependencies: ["Mappings"]),
 
         .target(name: "Recordings", dependencies: ["Frames"], path: "Tools/Recordings", resources: [.copy("Resources")]),
         .testTarget(name: "RecordingsTests", dependencies: ["Recordings", "Frames"]),
 
         // One implementation, used by the suite and by the instrument alike.
-        .target(name: "Scoring", dependencies: ["Recordings", "Recogniser", "Frames"], path: "Tools/Scoring"),
+        .target(name: "Scoring", dependencies: ["Recordings", "Recogniser", "Frames", "Mappings"], path: "Tools/Scoring"),
+        .testTarget(name: "ScoringTests", dependencies: ["Scoring", "Recogniser", "Frames"]),
 
         // Reads the trackpad through `ContactSource`, the path the product reads it through, so
         // the evidence has one dialect rather than two.

@@ -7,6 +7,8 @@ import Scoring
 
 /// The recogniser as callers meet it: frames in, recognitions out, one machine per trackpad behind.
 @Suite struct RecogniserTests {
+    // MARK: - One recogniser per trackpad
+
     /// Pooled, these five contacts would land in one land window and read as a five-finger tap.
     @Test func contactsOnTwoTrackpadsNeverJoinTheSameTap() {
         var recogniser = Recogniser()
@@ -48,6 +50,20 @@ import Scoring
         ])
     }
 
+    @Test func thresholdsSetAfterATrackpadIsRunningStillReachIt() {
+        var recogniser = Recogniser()
+        var tapping = Tapping()
+        tapping.tap(3, at: 0, through: &recogniser)
+
+        recogniser.thresholds.tapWindow = 0.010
+
+        // The lift arrives far past the shrunken window, so the cohort is abandoned on the way in.
+        let tapped = tapping.tap(3, at: 1.0, through: &recogniser)
+        #expect(tapped.refusals.map(\.reason) == [.neverLifted])
+    }
+
+    // MARK: - What a departure forgets
+
     /// A departing trackpad never reports its lift, so its cohort could never resolve.
     @Test func forgettingTrackpadsDropsTheCohortsThatWereOnThem() {
         var recogniser = Recogniser()
@@ -69,17 +85,7 @@ import Scoring
         #expect(tapped.acceptances.map(\.fingers) == [3])
     }
 
-    @Test func thresholdsSetAfterATrackpadIsRunningStillReachIt() {
-        var recogniser = Recogniser()
-        var tapping = Tapping()
-        tapping.tap(3, at: 0, through: &recogniser)
-
-        recogniser.thresholds.tapWindow = 0.010
-
-        // The lift arrives far past the shrunken window, so the cohort is abandoned on the way in.
-        let tapped = tapping.tap(3, at: 1.0, through: &recogniser)
-        #expect(tapped.refusals.map(\.reason) == [.neverLifted])
-    }
+    // MARK: - The next wake, across trackpads
 
     @Test func wakingBeforeAnyFrameArrivesReportsNothing() {
         var recogniser = Recogniser()

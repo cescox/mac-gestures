@@ -30,10 +30,10 @@ public final class Waking {
         settle(recogniser.ingest(frame), at: frame.time)
     }
 
-    /// Drops every trackpad, and the wake that was owed for one. For a trackpad departure, which
-    /// leaves the recogniser keyed on numbers that no longer mean anything. It stops the alarm
-    /// rather than resetting it: nothing is owed afterwards, and there is no instant to measure
-    /// from.
+    /// Drops every trackpad, and the wake that was owed for one. For a trackpad departure, or a
+    /// caller that has stopped listening and may not have a gesture fire after it. It stops the
+    /// alarm rather than resetting it: nothing is owed afterwards, and there is no instant to
+    /// measure from.
     public func forgetTrackpads() {
         recogniser.forgetTrackpads()
         alarm.cancel()

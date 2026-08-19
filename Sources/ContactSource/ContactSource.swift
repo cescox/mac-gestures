@@ -3,11 +3,15 @@ import CoreGraphics
 import Foundation
 import Frames
 
-/// Something the source could not handle on its own, stated as a fact for the app to word.
+/// A fact about the stream, stated for the app to act on or to word for someone.
+/// `.trackpadsForgotten` has to be acted on, not merely reported: anything keyed on a dropped
+/// number is state about nothing.
 public enum Notice: Equatable, Sendable {
     /// The system switched the tap off and it has been switched back on. Contacts that
     /// lifted while it was off were never reported.
     case tapReenabled
+    /// Every trackpad's number was dropped, and every contact's with it. Stated as the fact rather
+    /// than its cause: a trackpad left the registry, or the source was stopped.
     case trackpadsForgotten
     case departuresUnwatched
 }
@@ -101,13 +105,29 @@ public final class ContactSource {
         return true
     }
 
+    /// Tears the tap down and forgets every number with it. Nothing watches the registry while
+    /// stopped, so a trackpad that returns would come back under a number never dropped.
+    /// Announced like a departure, so the app answers through the route it already has.
+    public func stop() {
+        tearDown()
+        departures = nil
+        forgetTrackpads()
+    }
+
     /// Takes the tap out of the run loop. The callback holds an unretained pointer back to here,
     /// so a dropped source would otherwise be called into at frame rate.
     deinit {
+        tearDown()
+    }
+
+    /// Nonisolated because `deinit` is the other caller and is not isolated.
+    private nonisolated func tearDown() {
         if let runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         }
         if let tap { CFMachPortInvalidate(tap) }
+        runLoopSource = nil
+        tap = nil
     }
 
     /// Re-enables the tap after the system switched it off, and forgets every contact. A dead tap

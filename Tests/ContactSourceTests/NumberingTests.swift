@@ -4,6 +4,8 @@ import Testing
 @testable import ContactSource
 
 @Suite struct NumberingTests {
+    // MARK: - A number, and who keeps it
+
     @Test func theSameObjectKeepsItsNumber() {
         var numbering = Numbering()
         let contact = StreamObject(1)
@@ -25,6 +27,8 @@ import Testing
 
         #expect(numbering.number(for: StreamObject(1)) != numbering.number(for: StreamObject(2)))
     }
+
+    // MARK: - Forgetting
 
     @Test func aContactThatLandsAgainAfterBeingForgottenReadsAsNew() {
         var numbering = Numbering()

@@ -23,6 +23,7 @@ xcuserdata/
 .tmp/
 
 # Agent related info
+.claude/
 AGENTS.md
 CLAUDE.md
 CONTEXT.md

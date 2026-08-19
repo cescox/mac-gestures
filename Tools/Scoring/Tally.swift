@@ -1,12 +1,11 @@
 import Foundation
+import Mappings
 import Recogniser
 
-/// The finger counts this product offers: one and two belong to the system, and nothing offers more
-/// than five, so counting a larger cohort would report a false fire the product could not make.
-public let offeredFingerCounts = 3...5
-
-/// A finger count and a reason, which is how refusals are counted.
-public struct Refusal: Hashable {
+/// A finger count and a reason: what a refusal is reduced to in order to be counted.
+///
+/// Not `Refusal`, which carries the measurements the cohort was decided on.
+public struct RefusalKind: Hashable {
     public let fingers: Int
     public let reason: RefusalReason
 
@@ -52,9 +51,9 @@ public struct Tally {
         }
     }
 
-    public var refusals: [Refusal: Int] {
+    public var refusals: [RefusalKind: Int] {
         recognitions.map(\.recognition).refusals.reduce(into: [:]) { counts, refusal in
-            counts[Refusal(fingers: refusal.metrics.fingers, reason: refusal.reason), default: 0] += 1
+            counts[RefusalKind(fingers: refusal.metrics.fingers, reason: refusal.reason), default: 0] += 1
         }
     }
 
@@ -70,15 +69,15 @@ public struct Tally {
 
     /// Gestures at a finger count the product offers: the ones that could have fired an action.
     public var offeredGestures: [Gesture] {
-        gestures.filter { offeredFingerCounts.contains($0.fingers) }
+        gestures.filter { Offered.fingers.contains($0.fingers) }
     }
 
     public var offeredTaps: [(at: TimeInterval, metrics: CohortMetrics)] {
-        accepted.filter { offeredFingerCounts.contains($0.metrics.fingers) }
+        accepted.filter { Offered.fingers.contains($0.metrics.fingers) }
     }
 
     /// The refusals that stood between the recordings and a false fire.
     public var offeredRefusals: Int {
-        refusals.filter { offeredFingerCounts.contains($0.key.fingers) }.values.reduce(0, +)
+        refusals.filter { Offered.fingers.contains($0.key.fingers) }.values.reduce(0, +)
     }
 }

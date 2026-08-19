@@ -8,8 +8,9 @@ import Testing
 /// Whether each threshold sits mid-band or on a cliff edge: pools a whole sitting's accepted taps
 /// and asks how far a constant could move before anything a person did changed.
 @Suite struct ThresholdsTests {
-    /// Headroom asserted as a range, so a narrowing margin fails before a hand is misrecognised.
-    @Test func acceptedTapsClearEveryThresholdWithRoomToSpare() throws {
+    /// Headroom for three of the five thresholds. The interval has its own test; the land window
+    /// decides membership before anything is judged, so a cohort records no landing spread.
+    @Test func acceptedTapsClearEveryThresholdACohortIsJudgedBy() throws {
         let thresholds = Thresholds()
         let taps = try offeredTaps(of: theFirstSitting())
 

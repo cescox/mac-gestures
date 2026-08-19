@@ -1,5 +1,6 @@
 import Foundation
 import Frames
+import Mappings
 import Recogniser
 import Recordings
 import Scoring
@@ -12,8 +13,8 @@ import Testing
 @Suite struct ScoreTests {
     /// Offering a gesture the recordings cannot speak for fails the build.
     @Test func everyOfferedGestureHasACountedRunBehindIt() throws {
-        let offered = Set(offeredFingerCounts.flatMap { fingers in
-            (1...3).map { Gesture(fingers: fingers, taps: $0) }
+        let offered = Set(Offered.fingers.flatMap { fingers in
+            (1...Offered.tapCeiling).map { Gesture(fingers: fingers, taps: $0) }
         })
         let scored = try countedRuns.map { run in
             let claim = try countedClaim(of: run.name).claim
@@ -88,7 +89,7 @@ import Testing
             Streak(1, taps: 1, times: 3),
             Streak(5, taps: 1, times: 2),
         ])
-        #expect(tally.refusals == [Refusal(fingers: 5, reason: .staggeredLift): 14])
+        #expect(tally.refusals == [RefusalKind(fingers: 5, reason: .staggeredLift): 14])
     }
 
     /// Excluded from every rate and kept whole, so a change breaking only this run cannot pass.
@@ -112,7 +113,7 @@ import Testing
         let tally = try Replay.tally(of: recording("4f-2t-thumb-resting"))
 
         #expect(tally.gestures.count { $0 == Gesture(fingers: 4, taps: 2) } == 18)
-        #expect(tally.refusals[Refusal(fingers: 5, reason: .staggeredLift)] == 1)
+        #expect(tally.refusals[RefusalKind(fingers: 5, reason: .staggeredLift)] == 1)
         #expect(tally.offeredGestures.count { $0.fingers == 5 } == 0)
     }
 
@@ -193,9 +194,9 @@ import Testing
         #expect(tally.offeredGestures.isEmpty)
         #expect(tally.gestures == [Gesture(fingers: 1, taps: 1)])
         #expect(tally.refusals == [
-            Refusal(fingers: 2, reason: .neverLifted): 5,
-            Refusal(fingers: 2, reason: .travelled): 1,
-            Refusal(fingers: 1, reason: .travelled): 1,
+            RefusalKind(fingers: 2, reason: .neverLifted): 5,
+            RefusalKind(fingers: 2, reason: .travelled): 1,
+            RefusalKind(fingers: 1, reason: .travelled): 1,
         ])
     }
 
@@ -234,8 +235,8 @@ import Testing
 
         #expect(tally.gestures.isEmpty)
         #expect(tally.refusals == [
-            Refusal(fingers: 2, reason: .neverLifted): 6,
-            Refusal(fingers: 2, reason: .travelled): 2,
+            RefusalKind(fingers: 2, reason: .neverLifted): 6,
+            RefusalKind(fingers: 2, reason: .travelled): 2,
         ])
     }
 

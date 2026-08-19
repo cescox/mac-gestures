@@ -47,6 +47,8 @@ final class Reported {
 /// move it.
 @MainActor
 @Suite struct WakingTests {
+    // MARK: - Setting the alarm, and moving it
+
     /// Nothing arrives from an untouched trackpad, so the gesture is the alarm's to deliver.
     @Test func aTapBecomesAGestureWhenTheAlarmGoesOff() {
         let alarm = HandWoundAlarm()
@@ -98,6 +100,8 @@ final class Reported {
         #expect(alarm.setFor == (second.lifting.time + interval) - second.lifting.time)
     }
 
+    // MARK: - Taps counted into gestures
+
     @Test func aDoubleTapReportsTwoTapsRatherThanTwoSingles() {
         let alarm = HandWoundAlarm()
         let reported = Reported()
@@ -131,6 +135,8 @@ final class Reported {
 
         #expect(reported.gestures == [Gesture(fingers: 3, taps: 5)])
     }
+
+    // MARK: - Several trackpads
 
     /// Pooled, these five contacts would read as a five-finger tap nobody made.
     @Test func contactsOnTwoTrackpadsNeverJoinTheSameTap() {
@@ -193,6 +199,8 @@ final class Reported {
 
         #expect(reported.gestures == [Gesture(fingers: 3, taps: 1)])
     }
+
+    // MARK: - What the alarm still owes, and what ends it
 
     /// A departed trackpad's numbering is dropped, and nothing can be owed to it.
     @Test func forgettingTrackpadsStopsTheAlarm() {

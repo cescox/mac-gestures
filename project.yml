@@ -32,7 +32,11 @@ targets:
         type: syncedFolder
     dependencies:
       - package: Engine
+        product: Clocks
+      - package: Engine
         product: ContactSource
+      - package: Engine
+        product: Logging
       - package: Engine
         product: Frames
       - package: Engine

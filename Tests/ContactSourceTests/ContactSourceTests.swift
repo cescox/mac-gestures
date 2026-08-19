@@ -21,6 +21,8 @@ private func reading(
 }
 
 @Suite @MainActor struct ContactSourceTests {
+    // MARK: - Readings become frames
+
     @Test func nothingTouchingProducesNoFrames() {
         let source = ContactSource(report: { _ in })
 
@@ -93,6 +95,8 @@ private func reading(
         #expect(first.first?.trackpad == second.first?.trackpad)
     }
 
+    // MARK: - Down, and lifted
+
     @Test func aTouchStillOnTheGlassReadsAsDown() {
         let source = ContactSource(report: { _ in })
 
@@ -142,6 +146,8 @@ private func reading(
         #expect(again.first?.contacts.first?.number != landed.first?.contacts.first?.number)
     }
 
+    // MARK: - What a departure forgets
+
     /// A returning trackpad must not wear the number it had: by then it may stand for different
     /// hardware.
     @Test func aTrackpadSeenAgainAfterADepartureIsNumberedAfresh() {
@@ -173,6 +179,8 @@ private func reading(
         #expect(notices == [.trackpadsForgotten])
     }
 
+    // MARK: - A gap in the stream
+
     /// A lift during the gap was never reported, so the number would stand for a finger long gone.
     @Test func aGapInTheStreamForgetsEveryContact() {
         let source = ContactSource(report: { _ in })
@@ -193,6 +201,43 @@ private func reading(
 
         #expect(before.first?.trackpad == after.first?.trackpad)
     }
+
+    // MARK: - Stopping, which the caller asked for
+
+    /// Stopping is a gap like any other: a contact down when the tap dies never reports its lift.
+    @Test func stoppingForgetsEveryContact() {
+        let source = ContactSource(report: { _ in })
+        let landed = source.frames(from: [reading(contact: 1)], at: 0)
+
+        source.stop()
+        let again = source.frames(from: [reading(contact: 1)], at: 1)
+
+        #expect(landed.first?.contacts.first?.number != again.first?.contacts.first?.number)
+    }
+
+    /// Nothing watches the registry while stopped, so a trackpad that left and returned would come
+    /// back under a number never dropped.
+    @Test func stoppingForgetsTrackpadNumbersToo() {
+        let source = ContactSource(report: { _ in })
+        let before = source.frames(from: [reading(contact: 1, on: 5)], at: 0)
+
+        source.stop()
+        let after = source.frames(from: [reading(contact: 2, on: 5)], at: 1)
+
+        #expect(before.first?.trackpad != after.first?.trackpad)
+    }
+
+    /// Unannounced, every caller of `stop` owes a second rule beside the call.
+    @Test func stoppingIsAnnounced() {
+        var notices: [Notice] = []
+        let source = ContactSource(report: { _ in }, notice: { notices.append($0) })
+
+        source.stop()
+
+        #expect(notices == [.trackpadsForgotten])
+    }
+
+    // MARK: - What a frame carries with it
 
     @Test func aFrameCarriesTheTimeItWasGiven() {
         let source = ContactSource(report: { _ in })
