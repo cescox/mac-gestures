@@ -1,0 +1,205 @@
+import AppKit
+import ContactSource
+import SwiftUI
+
+/// The app's window, in the shape of System Settings: a sidebar of pages and an on/off switch.
+/// Built when asked for and dropped when closed; only the frame survives.
+/// Built in AppKit: only `NSSplitViewItem` makes a sidebar's width fixed rather than draggable.
+@MainActor
+final class Window: NSWindowController {
+    /// System Settings' own window dimensions, so this one lands where that one does. They describe
+    /// one OS version and drift with each release.
+    private enum Measured {
+        static let width: CGFloat = 723
+        static let minimumHeight: CGFloat = 470
+        /// Opens taller than a settings window because the pad is the hero.
+        static let height: CGFloat = 640
+        static let sidebarThickness: CGFloat = 215
+        /// `NSSwitch.fittingSize` reports one size at every control size, so it cannot be asked;
+        /// this is `.large`.
+        static let switchSize = NSSize(width: 64, height: 28)
+    }
+
+    /// A gap so the switch does not sit against the window's edge; unlike `Measured`, a design
+    /// choice.
+    private static let switchInset: CGFloat = 12
+
+    /// The frame is remembered across launches; the divider is not (see the split view below).
+    private static let frameName = NSWindow.FrameAutosaveName("Window")
+
+    private let listening: Listening
+    private let split: NSSplitViewController
+    private let whenClosed: @MainActor () -> Void
+
+    init(listening: Listening, whenClosed: @escaping @MainActor () -> Void) {
+        self.listening = listening
+        self.whenClosed = whenClosed
+
+        // Built before its content so a selected row can retitle it. Captured weakly below, or the
+        // window would own the closure that owns it.
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
+            // Lets the sidebar run up behind the traffic lights; otherwise it is an inset floating
+            // panel.
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+
+        let content = NSHostingController(rootView: Detail(page: .opening))
+        let sidebar = NSHostingController(
+            rootView: Sidebar(show: { [weak window] page in
+                content.rootView = Detail(page: page)
+                window?.title = page.title
+            })
+        )
+        // Both, or a hosting controller's own preferred size outranks the window width and the
+        // sidebar thickness set below.
+        content.sizingOptions = []
+        sidebar.sizingOptions = []
+
+        // The sidebar factory, never a plain item: that drops the sidebar below the titlebar and
+        // its material goes flat grey.
+        let sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
+        sidebarItem.allowsFullHeightLayout = true
+        sidebarItem.canCollapse = false
+        sidebarItem.minimumThickness = Measured.sidebarThickness
+        sidebarItem.maximumThickness = Measured.sidebarThickness
+
+        // No `autosaveName`: an autosave restores one stray drag over the thickness set below.
+        split = NSSplitViewController()
+        split.addSplitViewItem(sidebarItem)
+        split.addSplitViewItem(NSSplitViewItem(viewController: content))
+
+        window.contentViewController = split
+        window.title = Page.opening.title
+        // Released on close, the window would be freed under a controller still holding it.
+        window.isReleasedWhenClosed = false
+        window.toolbarStyle = .unified
+        // Equal widths is how AppKit is told "vertical resize only".
+        window.contentMinSize = NSSize(width: Measured.width, height: Measured.minimumHeight)
+        window.contentMaxSize = NSSize(width: Measured.width, height: .greatestFiniteMagnitude)
+
+        super.init(window: window)
+
+        window.delegate = self
+
+        let toolbar = NSToolbar(identifier: "Window")
+        toolbar.delegate = self
+        // The default reserves a label band, leaving the titlebar taller than System Settings'.
+        toolbar.displayMode = .iconOnly
+        window.toolbar = toolbar
+
+        // Asked, not stated: the titlebar's height is macOS's, and reads correctly only once the
+        // toolbar is installed.
+        let titlebar = window.frame.height - window.contentLayoutRect.height
+        window.addTitlebarAccessoryViewController(onOff(centredIn: titlebar))
+
+        // After the toolbar: sized before it, the window opens taller by the toolbar's height.
+        window.setContentSize(NSSize(width: Measured.width, height: Measured.height))
+
+        // After the split view items, which reset it.
+        window.titlebarSeparatorStyle = .none
+
+        // Centred first, so a launch with nothing remembered does not open in the corner.
+        window.center()
+        shouldCascadeWindows = false
+        window.setFrameAutosaveName(Self.frameName)
+        window.setFrameUsingName(Self.frameName)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    /// Opens the window and brings it forward.
+    /// Uses `ignoringOtherApps:` because `NSApp.activate()` can leave the window unfocused; it is
+    /// not deprecated in any shipping release, and `NSRunningApplication`'s equivalent has no
+    /// effect.
+    func show() {
+        showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+
+    /// The on/off control, as a titlebar accessory: a toolbar item wraps a custom view in a bezel
+    /// and stretches it, drawing `.large` smaller than `.regular`.
+    private func onOff(centredIn titlebar: CGFloat) -> NSTitlebarAccessoryViewController {
+        let control = NSSwitch()
+        control.controlSize = .large
+        control.state = listening.isOn ? .on : .off
+        control.target = self
+        control.action = #selector(toggle)
+        // Frames, not constraints: Auto Layout puts the accessory at the window's corner, and a
+        // container only as tall as the switch drops it to the row's bottom.
+        control.frame = NSRect(
+            origin: NSPoint(x: 0, y: (titlebar - Measured.switchSize.height) / 2),
+            size: Measured.switchSize
+        )
+
+        let container = NSView(frame: NSRect(
+            x: 0,
+            y: 0,
+            width: Measured.switchSize.width + Self.switchInset,
+            height: titlebar
+        ))
+        container.addSubview(control)
+
+        let accessory = NSTitlebarAccessoryViewController()
+        accessory.layoutAttribute = .trailing
+        accessory.view = container
+        return accessory
+    }
+
+    @objc private func toggle(_ sender: NSSwitch) {
+        listening.isOn = sender.state == .on
+    }
+}
+
+/// What a row opens, and the window's whole content half.
+private struct Detail: View {
+    let page: Page
+
+    var body: some View {
+        Text(page.title)
+            .foregroundStyle(.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+extension Window: NSWindowDelegate {
+    /// A close is the end of this object: the owner drops its reference and everything here goes.
+    /// Told on the next run-loop turn, which is mandatory: reporting inline would free this object
+    /// while AppKit is still inside the close. The closure is captured, not `self`, for the same
+    /// reason.
+    func windowWillClose(_ notification: Notification) {
+        DispatchQueue.main.async { [whenClosed] in whenClosed() }
+    }
+}
+
+extension Window: NSToolbarDelegate {
+    /// The toolbar's one item: the separator that keeps the titlebar's divider over the sidebar's.
+    /// It tracks the split view, which also stops the toolbar recomputing its regions as the
+    /// sidebar animates.
+    func toolbar(
+        _ toolbar: NSToolbar,
+        itemForItemIdentifier identifier: NSToolbarItem.Identifier,
+        willBeInsertedIntoToolbar flag: Bool
+    ) -> NSToolbarItem? {
+        guard identifier == .trackingSeparator else { return nil }
+        return NSTrackingSeparatorToolbarItem(
+            identifier: identifier,
+            splitView: split.splitView,
+            dividerIndex: 0
+        )
+    }
+
+    func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.trackingSeparator]
+    }
+
+    func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
+        [.trackingSeparator]
+    }
+}
+
+private extension NSToolbarItem.Identifier {
+    static let trackingSeparator = NSToolbarItem.Identifier("trackingSeparator")
+}

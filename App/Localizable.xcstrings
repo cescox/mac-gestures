@@ -1,0 +1,198 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "%lld Taps": {
+      "comment": "How many taps a gesture is made of, as it reads beside the action it fires.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tap"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Taps"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "About %@": {
+      "comment": "App menu item that opens the standard About panel. the app's name is the app's name. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %@"
+          }
+        }
+      }
+    },
+    "Close": {
+      "comment": "Window menu item that closes the settings window (⌘W).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "Five Fingers": {
+      "comment": "Sidebar title for the five-finger gesture page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Five Fingers"
+          }
+        }
+      }
+    },
+    "Four Fingers": {
+      "comment": "Sidebar title for the four-finger gesture page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Four Fingers"
+          }
+        }
+      }
+    },
+    "General": {
+      "comment": "Sidebar title for the general-settings utility page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        }
+      }
+    },
+    "Minimize": {
+      "comment": "Window menu item that minimizes the settings window (⌘M).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimize"
+          }
+        }
+      }
+    },
+    "No actions set": {
+      "comment": "Shown under a gesture row in the sidebar when no action is bound to it yet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No actions set"
+          }
+        }
+      }
+    },
+    "Open Input Monitoring Settings…": {
+      "comment": "Status-bar menu item that opens System Settings to the Input Monitoring pane.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Input Monitoring Settings…"
+          }
+        }
+      }
+    },
+    "Quit": {
+      "comment": "Status-bar menu item that quits the app.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit"
+          }
+        }
+      }
+    },
+    "Quit %@": {
+      "comment": "App menu item that quits the app. the app's name is the app's name. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quit %@"
+          }
+        }
+      }
+    },
+    "Settings…": {
+      "comment": "Status-bar menu item that opens the settings window.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        }
+      }
+    },
+    "Tap Test": {
+      "comment": "Sidebar title for the tap-test utility page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Test"
+          }
+        }
+      }
+    },
+    "Three Fingers": {
+      "comment": "Sidebar title for the three-finger gesture page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three Fingers"
+          }
+        }
+      }
+    },
+    "Window": {
+      "comment": "Title of the menu bar's Window menu.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Window"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

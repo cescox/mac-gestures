@@ -2,7 +2,7 @@
 
 A macOS utility that turns deliberate taps on a trackpad into actions — tap three fingers, run the thing you mapped to it.
 
-**Status: early. The engine recognises taps; the app does not use it yet.** What ships as a running app is still the layer underneath: a sandboxed menu bar app that reads every contact on every attached trackpad and reports them.
+**Status: early. The app recognises gestures; nothing is mapped to an action yet.** Tap three fingers on a running build and a three-finger gesture is reported, to the status item and to the unified log. There is a settings window in the shape of System Settings, and every page in it is empty: there are no mappings yet, and nothing to bind one to.
 
 ## The hard problem
 
@@ -28,7 +28,7 @@ swift test               # the engine — no Xcode, no window, no trackpad neede
 ./scripts/build.sh --run # build it, launch it, and stream what it reports
 ```
 
-The app is an accessory: no Dock icon, a menu bar item that lists the attached trackpads and can quit it. It asks for Input Monitoring on first launch, and reports what it sees to the unified log.
+The app is an accessory: no Dock icon, and a status item that lists the attached trackpads, shows the last gesture recognised, opens the settings window and can quit it. A Dock icon appears only while that window is up. It asks for Input Monitoring on first launch, and reports what it sees to the unified log.
 
 ```sh
 /usr/bin/log stream --predicate 'subsystem == "com.cescox.gestures"' --style compact
