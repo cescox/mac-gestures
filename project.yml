@@ -69,3 +69,34 @@ targets:
         # a year is worth.
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: NUZL9U3W4L
+    # Declared rather than left to Xcode to invent, which is what puts the UI tests in a
+    # scheme's test action. The build action is still this target alone, so `scripts/build.sh`
+    # builds no test code.
+    scheme:
+      testTargets:
+        - AppUITests
+
+  # The tests that need a running app. They drive the built bundle from outside rather than
+  # linking against it, so nothing here is `@testable` and no engine code is reachable —
+  # `swift test` scores that, without Xcode or a signing identity.
+  #
+  #   xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS'
+  AppUITests:
+    type: bundle.ui-testing
+    platform: macOS
+    # Synchronized, as App/ is: adding a test costs no project edit.
+    sources:
+      - path: AppTests
+        type: syncedFolder
+    dependencies:
+      - target: App
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).uitests
+        SWIFT_VERSION: "6.0"
+        # A test bundle is code-signed like anything else, and signing needs an Info.plist.
+        GENERATE_INFOPLIST_FILE: YES
+        # Which app `XCUIApplication()` launches when it is handed no bundle identifier.
+        TEST_TARGET_NAME: App
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: NUZL9U3W4L
