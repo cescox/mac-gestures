@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Authoring
 import Frames
 import Scoring
 
@@ -18,8 +19,8 @@ import Scoring
         let onFirst = recogniser.ingest(frame(at: 0.07, on: 1, [up(1), up(2)]))
         let onSecond = recogniser.ingest(frame(at: 0.07, on: 2, [up(3), up(4), up(5)]))
 
-        #expect(onFirst.acceptances.map(\.fingers) == [2])
-        #expect(onSecond.acceptances.map(\.fingers) == [3])
+        #expect(onFirst.recognitions.acceptances.map(\.fingers) == [2])
+        #expect(onSecond.recognitions.acceptances.map(\.fingers) == [3])
     }
 
     @Test func oneWakeReachesEveryTrackpad() {
@@ -29,7 +30,7 @@ import Scoring
         tapping.tap(3, on: 1, at: 0, through: &recogniser)
         tapping.tap(4, on: 2, at: 0, through: &recogniser)
 
-        #expect(recogniser.wake(at: 0.5).gestures == [
+        #expect(recogniser.wake(at: 0.5).recognitions.gestures == [
             Gesture(fingers: 3, taps: 1),
             Gesture(fingers: 4, taps: 1),
         ])
@@ -44,22 +45,10 @@ import Scoring
         tapping.tap(3, on: 2, at: 0, through: &recogniser)
         tapping.tap(4, on: 1, at: 0, through: &recogniser)
 
-        #expect(recogniser.wake(at: 0.5).gestures == [
+        #expect(recogniser.wake(at: 0.5).recognitions.gestures == [
             Gesture(fingers: 3, taps: 1),
             Gesture(fingers: 4, taps: 1),
         ])
-    }
-
-    @Test func thresholdsSetAfterATrackpadIsRunningStillReachIt() {
-        var recogniser = Recogniser()
-        var tapping = Tapping()
-        tapping.tap(3, at: 0, through: &recogniser)
-
-        recogniser.thresholds.tapWindow = 0.010
-
-        // The lift arrives far past the shrunken window, so the cohort is abandoned on the way in.
-        let tapped = tapping.tap(3, at: 1.0, through: &recogniser)
-        #expect(tapped.refusals.map(\.reason) == [.neverLifted])
     }
 
     // MARK: - What a departure forgets
@@ -71,7 +60,7 @@ import Scoring
 
         recogniser.forgetTrackpads()
 
-        #expect(recogniser.wake(at: 1.0).isEmpty)
+        #expect(recogniser.wake(at: 1.0).recognitions.isEmpty)
     }
 
     @Test func aTrackpadForgottenAndSeenAgainRecognisesFromScratch() {
@@ -82,7 +71,7 @@ import Scoring
 
         let tapped = tapping.tap(3, at: 1.0, through: &recogniser)
 
-        #expect(tapped.acceptances.map(\.fingers) == [3])
+        #expect(tapped.recognitions.acceptances.map(\.fingers) == [3])
     }
 
     // MARK: - The next wake, across trackpads
@@ -90,21 +79,24 @@ import Scoring
     @Test func wakingBeforeAnyFrameArrivesReportsNothing() {
         var recogniser = Recogniser()
 
-        #expect(recogniser.wake(at: 5).isEmpty)
-        #expect(recogniser.nextWake == nil)
+        let woke = recogniser.wake(at: 5)
+        #expect(woke.recognitions.isEmpty)
+        #expect(woke.nextWake == nil)
     }
 
+    /// A frame reaches one trackpad, so the deadline must be the earliest across all of them.
     @Test func theNextWakeIsTheEarliestAcrossTrackpads() {
         var recogniser = Recogniser()
         var tapping = Tapping()
-
-        tapping.tap(3, on: 1, at: 0, through: &recogniser)
-        tapping.tap(4, on: 2, at: 0.2, through: &recogniser)
         let firstDue = 0.070 + Thresholds().multiTapInterval
 
-        #expect(recogniser.nextWake == firstDue)
-        #expect(recogniser.wake(at: firstDue).gestures == [Gesture(fingers: 3, taps: 1)])
-        #expect(recogniser.nextWake == 0.2 + 0.070 + Thresholds().multiTapInterval)
+        tapping.tap(3, on: 1, at: 0, through: &recogniser)
+        let second = tapping.tap(4, on: 2, at: 0.2, through: &recogniser)
+        #expect(second.nextWake == firstDue)
+
+        let woke = recogniser.wake(at: firstDue)
+        #expect(woke.recognitions.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(woke.nextWake == 0.2 + 0.070 + Thresholds().multiTapInterval)
     }
 
     @Test func forgettingTrackpadsClearsTheNextWake() {
@@ -113,6 +105,6 @@ import Scoring
 
         recogniser.forgetTrackpads()
 
-        #expect(recogniser.nextWake == nil)
+        #expect(recogniser.wake(at: 5).nextWake == nil)
     }
 }

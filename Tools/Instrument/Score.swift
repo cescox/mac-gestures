@@ -90,7 +90,7 @@ extension Instrument {
             .sorted { $0.0 < $1.0 }
             .map { "\($0.0)  ×\($0.1)" }
 
-        let taps = tally.offeredTaps.map(\.metrics)
+        let taps = tally.offeredTaps.acceptances
         guard !taps.isEmpty else { return lines.joined(separator: "\n") }
 
         lines += [

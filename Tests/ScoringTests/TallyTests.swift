@@ -68,10 +68,10 @@ import Testing
     private let three = Gesture(fingers: 3, taps: 1)
     private let four = Gesture(fingers: 4, taps: 1)
 
-    /// All at the same instant; what a tally makes of *when* is the corpus's question.
-    private func tallied(_ recognitions: Recognition...) -> Tally {
+    /// All at the same instant; times are the corpus's question.
+    private func tallied(_ outcomes: Recognition.Outcome...) -> Tally {
         var tally = Tally()
-        tally.absorb(recognitions, at: 0)
+        tally.absorb(outcomes.map { Recognition(time: 0, outcome: $0) })
         return tally
     }
 

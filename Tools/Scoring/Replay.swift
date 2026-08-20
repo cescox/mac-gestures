@@ -18,18 +18,25 @@ public enum Replay {
     public static func tally(of frames: [Frame], thresholds: Thresholds = Thresholds()) -> Tally {
         var recogniser = Recogniser(thresholds: thresholds)
         var tally = Tally()
+        // When the recogniser last said it next needs waking, taken from every call that can move
+        // it.
+        var due: TimeInterval?
 
-        // Terminates because deadline comparisons are inclusive: a wake taken at `nextWake` always
-        // settles at least the thing that named it.
+        // Terminates because deadline comparisons are inclusive: a wake taken at the deadline
+        // always settles at least the thing that named it.
         func wake(upTo limit: TimeInterval) {
-            while let due = recogniser.nextWake, due <= limit {
-                tally.absorb(recogniser.wake(at: due), at: due)
+            while let deadline = due, deadline <= limit {
+                let answered = recogniser.wake(at: deadline)
+                tally.absorb(answered.recognitions)
+                due = answered.nextWake
             }
         }
 
         for frame in frames {
             wake(upTo: frame.time)
-            tally.absorb(recogniser.ingest(frame), at: frame.time)
+            let answered = recogniser.ingest(frame)
+            tally.absorb(answered.recognitions)
+            due = answered.nextWake
         }
 
         // Take the remaining wakes: a recording may end mid-gesture, and where the recorder stopped

@@ -1,4 +1,3 @@
-import Foundation
 import Mappings
 import Recogniser
 
@@ -33,26 +32,22 @@ public struct Streak: Equatable {
 /// Keeps what the recogniser said and when, and counts nothing until asked; every view derives from
 /// that one list. It makes no judgement: the denominator for recall is the human's count.
 public struct Tally {
-    /// Every recognition, in order, at the replay clock's instant: for an accepted tap, the last
-    /// lift.
-    public private(set) var recognitions: [(at: TimeInterval, recognition: Recognition)] = []
+    /// Every recognition, in order, each carrying the instant it settled: for an accepted tap, the
+    /// last lift.
+    public private(set) var recognitions: [Recognition] = []
 
     public init() {}
 
-    public mutating func absorb(_ recognitions: [Recognition], at time: TimeInterval) {
-        self.recognitions.append(contentsOf: recognitions.map { (time, $0) })
+    public mutating func absorb(_ recognitions: [Recognition]) {
+        self.recognitions.append(contentsOf: recognitions)
     }
 
-    public var gestures: [Gesture] { recognitions.map(\.recognition).gestures }
+    public var gestures: [Gesture] { recognitions.gestures }
 
-    public var accepted: [(at: TimeInterval, metrics: CohortMetrics)] {
-        recognitions.compactMap { entry in
-            entry.recognition.acceptance.map { (entry.at, $0) }
-        }
-    }
+    public var accepted: [Recognition] { recognitions.filter { $0.acceptance != nil } }
 
     public var refusals: [RefusalKind: Int] {
-        recognitions.map(\.recognition).refusals.reduce(into: [:]) { counts, refusal in
+        recognitions.refusals.reduce(into: [:]) { counts, refusal in
             counts[RefusalKind(fingers: refusal.metrics.fingers, reason: refusal.reason), default: 0] += 1
         }
     }
@@ -72,8 +67,10 @@ public struct Tally {
         gestures.filter { Offered.fingers.contains($0.fingers) }
     }
 
-    public var offeredTaps: [(at: TimeInterval, metrics: CohortMetrics)] {
-        accepted.filter { Offered.fingers.contains($0.metrics.fingers) }
+    public var offeredTaps: [Recognition] {
+        recognitions.filter {
+            if let metrics = $0.acceptance { Offered.fingers.contains(metrics.fingers) } else { false }
+        }
     }
 
     /// The refusals that stood between the recordings and a false fire.

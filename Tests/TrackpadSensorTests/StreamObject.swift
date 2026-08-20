@@ -1,7 +1,7 @@
 import Foundation
 
-/// Stands in for the objects `NSTouch` reports for `identity` and `device`: equal by value, never
-/// by pointer, so a test can hand the source the same finger across frames.
+/// Stands in for the objects `NSTouch` reports as `identity` and `device`: equal by value, never by
+/// pointer, so two built from one value are the same contact.
 final class StreamObject: NSObject {
     private let value: Int
 

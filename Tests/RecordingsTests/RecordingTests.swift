@@ -5,8 +5,10 @@ import Testing
 /// What every recording holds, whatever it is evidence about: properties of the files, nothing
 /// replayed.
 @Suite struct RecordingTests {
-    /// `NSTouch.isResting` never fired in any recording that could have seen it: build nothing on
-    /// the flag. Only older recordings carry the field, so the count asserted is a ceiling as well.
+    /// `NSTouch.isResting` never fired in any recording that could have seen it.
+    ///
+    /// The count of recordings carrying the field is asserted, so one losing it fails here instead
+    /// of weakening the claim. Newer recordings cannot carry it: build nothing on the flag.
     @Test func noRecordingThatCouldSeeSystemRestingEverSawIt() throws {
         var carried = 0
         for recording in Recording.all {

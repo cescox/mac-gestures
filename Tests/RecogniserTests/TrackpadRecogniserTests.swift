@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import Authoring
 import Frames
 import Scoring
 
@@ -12,10 +13,33 @@ import Scoring
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.acceptances.map(\.fingers) == [3])
         #expect(lifted.refusals.isEmpty)
+    }
+
+    // MARK: - The instant a recognition settled
+
+    @Test func anAcceptedTapCarriesTheTimeOfTheFrameThatCompletedIt() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        _ = recogniser.ingest(frame(at: 10, [down(1), down(2), down(3)]))
+        let lifted = recogniser.ingest(frame(at: 10.07, [up(1), up(2), up(3)])).recognitions
+
+        #expect(lifted.map(\.time) == [10.07])
+    }
+
+    /// A gesture settles on no frame, so it carries the instant its wake was taken at: a late wake
+    /// dates it late.
+    @Test func aGestureCarriesTheDeadlineItWasWokenFor() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+        var tapping = Tapping()
+        let due = 0.070 + Thresholds().multiTapInterval
+
+        tapping.tap(3, at: 0, on: &recogniser)
+
+        #expect(recogniser.wake(at: due).recognitions.map(\.time) == [due])
     }
 
     // MARK: - Who is in the tap
@@ -25,7 +49,7 @@ import Scoring
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2)]))
         _ = recogniser.ingest(frame(at: 0.080, [down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.12, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.12, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.acceptances.map(\.fingers) == [3])
     }
@@ -36,7 +60,7 @@ import Scoring
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2)]))
         _ = recogniser.ingest(frame(at: 0.081, [down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.12, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.12, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.acceptances.map(\.fingers) == [2])
     }
@@ -49,9 +73,36 @@ import Scoring
         _ = recogniser.wake(at: 0.5)
 
         _ = recogniser.ingest(frame(at: 1.0, [down(2), down(3), down(4)]))
-        let lifted = recogniser.ingest(frame(at: 1.07, [up(2), up(3), up(4)]))
+        let lifted = recogniser.ingest(frame(at: 1.07, [up(2), up(3), up(4)])).recognitions
 
         #expect(lifted.acceptances.map(\.fingers) == [3])
+    }
+
+    @Test func anAcceptedTapNamesItsOwnMembers() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)])).recognitions
+
+        guard case let .tapAccepted(_, members) = lifted.first?.outcome else {
+            Issue.record("expected a tapAccepted recognition, got \(lifted)")
+            return
+        }
+        #expect(members == [1, 2, 3].map { ContactNumber(value: $0) })
+    }
+
+    @Test func aLateContactIsNotAMember() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        _ = recogniser.ingest(frame(at: 0, [down(1), down(2)]))
+        _ = recogniser.ingest(frame(at: 0.081, [down(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.12, [up(1), up(2), up(3)])).recognitions
+
+        guard case let .tapAccepted(_, members) = lifted.first?.outcome else {
+            Issue.record("expected a tapAccepted recognition, got \(lifted)")
+            return
+        }
+        #expect(members == [1, 2].map { ContactNumber(value: $0) })
     }
 
     /// Keyed on number, never position: by position the second tap would read as a journey.
@@ -62,7 +113,7 @@ import Scoring
         _ = recogniser.ingest(frame(at: 0.07, [up(1, x: 0.1)]))
 
         _ = recogniser.ingest(frame(at: 1.0, [down(2, x: 0.9), down(3, x: 0.9)]))
-        let lifted = recogniser.ingest(frame(at: 1.07, [up(2, x: 0.9), up(3, x: 0.9)]))
+        let lifted = recogniser.ingest(frame(at: 1.07, [up(2, x: 0.9), up(3, x: 0.9)])).recognitions
 
         #expect(lifted.acceptances.map(\.maxTravel) == [0])
     }
@@ -74,7 +125,7 @@ import Scoring
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
         _ = recogniser.ingest(frame(at: 0.05, [down(1, x: afterTravelling(7.9)), down(2), down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.acceptances.count == 1)
     }
@@ -84,7 +135,7 @@ import Scoring
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
         _ = recogniser.ingest(frame(at: 0.05, [down(1, x: afterTravelling(8.1)), down(2), down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.refusals.map(\.reason) == [.travelled])
     }
@@ -93,7 +144,7 @@ import Scoring
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.399, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.399, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.acceptances.count == 1)
     }
@@ -102,7 +153,7 @@ import Scoring
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
-        let lifted = recogniser.ingest(frame(at: 0.401, [up(1), up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.401, [up(1), up(2), up(3)])).recognitions
 
         #expect(lifted.refusals.map(\.reason) == [.neverLifted])
     }
@@ -112,7 +163,7 @@ import Scoring
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
         _ = recogniser.ingest(frame(at: 0.05, [up(1)]))
-        let lifted = recogniser.ingest(frame(at: 0.129, [up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.129, [up(2), up(3)])).recognitions
 
         #expect(lifted.acceptances.count == 1)
     }
@@ -122,7 +173,7 @@ import Scoring
 
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
         _ = recogniser.ingest(frame(at: 0.05, [up(1)]))
-        let lifted = recogniser.ingest(frame(at: 0.131, [up(2), up(3)]))
+        let lifted = recogniser.ingest(frame(at: 0.131, [up(2), up(3)])).recognitions
 
         #expect(lifted.refusals.map(\.reason) == [.staggeredLift])
     }
@@ -133,17 +184,20 @@ import Scoring
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
         _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
 
-        #expect(recogniser.wake(at: 0.399).refusals.isEmpty)
-        #expect(recogniser.nextWake == Thresholds().tapWindow)
-        #expect(recogniser.wake(at: 0.400).refusals.map(\.reason) == [.neverLifted])
-        #expect(recogniser.nextWake == nil)
+        let early = recogniser.wake(at: 0.399)
+        #expect(early.recognitions.refusals.isEmpty)
+        #expect(early.nextWake == Thresholds().tapWindow)
+
+        let due = recogniser.wake(at: 0.400)
+        #expect(due.recognitions.refusals.map(\.reason) == [.neverLifted])
+        #expect(due.nextWake == nil)
     }
 
     @Test func aSingleContactSettlingIsNotReportedAtAll() {
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
         _ = recogniser.ingest(frame(at: 0, [down(1)]))
 
-        #expect(recogniser.wake(at: 0.5).isEmpty)
+        #expect(recogniser.wake(at: 0.5).recognitions.isEmpty)
     }
 
     // MARK: - Counting taps into a gesture
@@ -155,10 +209,10 @@ import Scoring
 
         let tapped = tapping.tap(3, at: 0, on: &recogniser)
 
-        #expect(tapped.acceptances.count == 1)
-        #expect(tapped.gestures.isEmpty)
-        #expect(recogniser.wake(at: 0.1).gestures.isEmpty)
-        #expect(recogniser.wake(at: 0.5).gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(tapped.recognitions.acceptances.count == 1)
+        #expect(tapped.recognitions.gestures.isEmpty)
+        #expect(recogniser.wake(at: 0.1).recognitions.gestures.isEmpty)
+        #expect(recogniser.wake(at: 0.5).recognitions.gestures == [Gesture(fingers: 3, taps: 1)])
     }
 
     @Test func twoTapsInsideTheIntervalAreOneDoubleTap() {
@@ -168,8 +222,8 @@ import Scoring
         tapping.tap(3, at: 0, on: &recogniser)
         tapping.tap(3, at: 0.2, on: &recogniser)
 
-        #expect(recogniser.wake(at: 0.4).gestures.isEmpty)
-        #expect(recogniser.wake(at: 0.6).gestures == [Gesture(fingers: 3, taps: 2)])
+        #expect(recogniser.wake(at: 0.4).recognitions.gestures.isEmpty)
+        #expect(recogniser.wake(at: 0.6).recognitions.gestures == [Gesture(fingers: 3, taps: 2)])
     }
 
     /// Frames are written, not recorded, so this is identical on every run; it cannot say whether
@@ -183,7 +237,7 @@ import Scoring
             tapping.tap(fingers, at: 0.201, on: &recogniser)
             tapping.tap(fingers, at: 0.402, on: &recogniser)
 
-            #expect(recogniser.wake(at: 0.8).gestures == [Gesture(fingers: fingers, taps: 3)])
+            #expect(recogniser.wake(at: 0.8).recognitions.gestures == [Gesture(fingers: fingers, taps: 3)])
         }
     }
 
@@ -196,7 +250,7 @@ import Scoring
         tapping.tap(3, at: 0.233, on: &recogniser)
         tapping.tap(3, at: 0.466, on: &recogniser)
 
-        #expect(recogniser.wake(at: 0.9).gestures == [Gesture(fingers: 3, taps: 3)])
+        #expect(recogniser.wake(at: 0.9).recognitions.gestures == [Gesture(fingers: 3, taps: 3)])
     }
 
     @Test func twoTapsEitherSideOfTheIntervalAreTwoSingleTaps() {
@@ -207,7 +261,7 @@ import Scoring
         _ = recogniser.wake(at: 0.4)
         tapping.tap(3, at: 0.5, on: &recogniser)
 
-        #expect(recogniser.wake(at: 1.0).gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(recogniser.wake(at: 1.0).recognitions.gestures == [Gesture(fingers: 3, taps: 1)])
     }
 
     /// Whether a wake intervened must not matter, or the interval would be itself plus the next
@@ -223,18 +277,18 @@ import Scoring
 
             // The second tap straddles that moment: the only place a wake can change the answer.
             let second = tapping.tap(3, at: fallsDueAt - 0.010)
-            var counted = recogniser.ingest(second.landing).gestures
-            counted += wake.map { recogniser.wake(at: $0).gestures } ?? []
-            counted += recogniser.ingest(second.lifting).gestures
+            var counted = recogniser.ingest(second.landing).recognitions.gestures
+            counted += wake.map { recogniser.wake(at: $0).recognitions.gestures } ?? []
+            counted += recogniser.ingest(second.lifting).recognitions.gestures
 
-            return counted + recogniser.wake(at: fallsDueAt + 1.0).gestures
+            return counted + recogniser.wake(at: fallsDueAt + 1.0).recognitions.gestures
         }
 
         #expect(gestures(wakingAt: nil) == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
         #expect(gestures(wakingAt: fallsDueAt + 0.005) == gestures(wakingAt: nil))
     }
 
-    /// Both come back from one `ingest` and carry no time, so their order is the only record of
+    /// Both come back from one `ingest` and carry one instant, so their order is the only record of
     /// which came first.
     @Test func aGestureThatFellDueEarlierIsReportedBeforeThisFramesTap() {
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
@@ -247,7 +301,7 @@ import Scoring
         let second = tapping.tap(3, at: fallsDueAt - 0.010)
         _ = recogniser.ingest(second.landing)
 
-        #expect(recogniser.ingest(second.lifting).kinds == [.gesture, .tap])
+        #expect(recogniser.ingest(second.lifting).recognitions.kinds == [.gesture, .tap])
     }
 
     @Test func aGestureOfMoreTapsThanAnythingOfferedIsStillEmitted() {
@@ -256,7 +310,7 @@ import Scoring
 
         for tap in 0..<5 { tapping.tap(3, at: Double(tap) * 0.2, on: &recogniser) }
 
-        #expect(recogniser.wake(at: 1.5).gestures == [Gesture(fingers: 3, taps: 5)])
+        #expect(recogniser.wake(at: 1.5).recognitions.gestures == [Gesture(fingers: 3, taps: 5)])
     }
 
     @Test func aTapOfADifferentFingerCountEmitsTheGestureItInterrupted() {
@@ -266,28 +320,29 @@ import Scoring
         tapping.tap(3, at: 0, on: &recogniser)
         let four = tapping.tap(4, at: 0.2, on: &recogniser)
 
-        #expect(four.gestures == [Gesture(fingers: 3, taps: 1)])
-        #expect(recogniser.wake(at: 0.8).gestures == [Gesture(fingers: 4, taps: 1)])
+        #expect(four.recognitions.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(recogniser.wake(at: 0.8).recognitions.gestures == [Gesture(fingers: 4, taps: 1)])
     }
 
-    // MARK: - Naming the next wake
+    // MARK: - The deadline every call answers with
 
     @Test func aRecogniserWithNothingPendingNamesNoWake() {
-        let recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
 
-        #expect(recogniser.nextWake == nil)
+        #expect(recogniser.wake(at: 5).nextWake == nil)
     }
 
     @Test func aPendingGestureNamesItsDeadlineAsTheNextWake() {
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
         var tapping = Tapping()
 
-        tapping.tap(3, at: 0, on: &recogniser)
+        let tapped = tapping.tap(3, at: 0, on: &recogniser)
+        #expect(tapped.nextWake == 0.070 + Thresholds().multiTapInterval)
 
-        #expect(recogniser.nextWake == 0.070 + Thresholds().multiTapInterval)
-        #expect(recogniser.wake(at: 0.5).gestures == [Gesture(fingers: 3, taps: 1)])
-        #expect(recogniser.nextWake == nil)
-        #expect(recogniser.wake(at: 0.5).isEmpty)   // waking twice is harmless
+        let woke = recogniser.wake(at: 0.5)
+        #expect(woke.recognitions.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(woke.nextWake == nil)
+        #expect(recogniser.wake(at: 0.5).recognitions.isEmpty)   // waking twice is harmless
     }
 
     /// A resting hand delivers no frames, so only this wake can say when it stopped being a
@@ -295,9 +350,9 @@ import Scoring
     @Test func anOpenCohortNamesTheTapWindowAsTheNextWake() {
         var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
 
-        _ = recogniser.ingest(frame(at: 0.5, [down(1), down(2)]))
+        let landed = recogniser.ingest(frame(at: 0.5, [down(1), down(2)]))
 
-        #expect(recogniser.nextWake == 0.5 + Thresholds().tapWindow)
+        #expect(landed.nextWake == 0.5 + Thresholds().tapWindow)
     }
 
     @Test func theNextWakeIsTheEarlierOfTheTwoDeadlines() {
@@ -306,11 +361,11 @@ import Scoring
         let gestureDue = 0.070 + Thresholds().multiTapInterval
 
         tapping.tap(3, at: 0, on: &recogniser)
-        _ = recogniser.ingest(frame(at: 0.2, [down(4), down(5)]))
+        #expect(recogniser.ingest(frame(at: 0.2, [down(4), down(5)])).nextWake == gestureDue)
 
-        #expect(recogniser.nextWake == gestureDue)
-        #expect(recogniser.wake(at: gestureDue).gestures == [Gesture(fingers: 3, taps: 1)])
-        #expect(recogniser.nextWake == 0.2 + Thresholds().tapWindow)
+        let woke = recogniser.wake(at: gestureDue)
+        #expect(woke.recognitions.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(woke.nextWake == 0.2 + Thresholds().tapWindow)
     }
 
     // MARK: - The clock
@@ -325,7 +380,7 @@ import Scoring
         let onBuilt = built.ingest(frame(at: 10.07, on: 1, [up(1), up(2), up(3)]))
         let onExternal = external.ingest(frame(at: 90_000.07, on: 2, [up(4), up(5)]))
 
-        #expect(onBuilt.acceptances.map(\.fingers) == [3])
-        #expect(onExternal.acceptances.map(\.fingers) == [2])
+        #expect(onBuilt.recognitions.acceptances.map(\.fingers) == [3])
+        #expect(onExternal.recognitions.acceptances.map(\.fingers) == [2])
     }
 }

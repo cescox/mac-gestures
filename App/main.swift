@@ -1,45 +1,37 @@
 import AppKit
 import Clocks
-import ContactSource
 import Logging
-import Recogniser
+import TrackpadMonitor
+import TrackpadSensor
 
 // The resting policy: `StatusItem` raises it to `.regular` while the settings window is open.
 NSApplication.shared.setActivationPolicy(.accessory)
 MainMenu.install()
 
-let log = ContactLog()
+let log = TrackpadLog()
 log.report(Trackpad.all())
 
-// Each is told directly, never one through the other.
-let statusItem = StatusItem()
-let waking = Waking(alarm: TimerAlarm()) { recognition, time in
-    statusItem.record(recognition)
-    log.report(recognition, at: time)
-}
+// Built in dependency order: the monitor stands alone, the sensor reports into it, `Listening`
+// drives the sensor, and the status item reads `Listening`.
+let trackpadMonitor = TrackpadMonitor(alarm: TimerAlarm())
+let sensor = TrackpadSensor(report: trackpadMonitor.ingest, notice: trackpadMonitor.notice)
 
-let source = ContactSource(
-    report: { frame in
-        statusItem.record(frame)
-        log.report(frame)
-        waking.ingest(frame)
-    },
-    notice: { notice in
-        statusItem.record(notice)
-        log.report(notice)
-        // The one notice the recogniser must act on: its state is keyed on trackpad numbers the
-        // source has just dropped.
-        if case .trackpadsForgotten = notice { waking.forgetTrackpads() }
-    }
+// Stopping announces `.trackpadsForgotten`, which the notice above answers, so off means off.
+let listening = Listening(start: { sensor.start() }, stop: { sensor.stop() }, retry: TimerRetry())
+let statusItem = StatusItem(listening: listening)
+
+// Each permanent listener is told directly, never one through the other. `permanent` is for a
+// listener that lives as long as the app; one that comes and goes subscribes.
+trackpadMonitor.permanent(frame: log.report, notice: log.report, recognition: log.report)
+trackpadMonitor.permanent(
+    frame: statusItem.record,
+    notice: statusItem.record,
+    recognition: statusItem.record
 )
 
 // Asked at launch, when preflight can be trusted, and not inside `Listening`, so that starting one
 // raises no system prompt.
 if !InputMonitoring.isGranted { InputMonitoring.request() }
-
-// Stopping announces `.trackpadsForgotten`, which the notice above answers, so off means off.
-let listening = Listening(start: { source.start() }, stop: { source.stop() }, retry: TimerRetry())
-statusItem.listening = listening
 
 // Last, deliberately: the tap enters the run loop only once everything a frame or notice reaches is
 // built.

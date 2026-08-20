@@ -1,12 +1,12 @@
 import Foundation
 import Frames
 import Testing
-@testable import ContactSource
+@testable import TrackpadSensor
 @testable import Logging
 @testable import Recogniser
 
 /// What the log decides to say, read off a collector rather than out of `os_log`.
-@Suite @MainActor struct ContactLogTests {
+@Suite @MainActor struct TrackpadLogTests {
     // MARK: - A frame is logged when it changes, and not otherwise
 
     /// Mandatory, not tidiness: this runs inside the event tap's callback, and macOS disables a tap
@@ -72,8 +72,7 @@ import Testing
 
     // MARK: - What a departure invalidates
 
-    /// Acted on, not only worded: what it remembers is keyed on trackpad numbers just dropped and
-    /// never reissued.
+    /// Keyed on trackpad numbers that are never reissued: a stale shape would meet new hardware.
     @Test func trackpadsForgottenClearsWhatWasRemembered() {
         let (log, lines) = collecting()
         log.report(frame(contacts: [down(1)]))
@@ -113,7 +112,7 @@ import Testing
     @Test func aRefusalIsLoggedUnderTheNameItIsTalliedBy() {
         let (log, lines) = collecting()
 
-        log.report(.tapRefused(cohort(fingers: 3), .staggeredLift), at: 1)
+        log.report(recognition(at: 1, .tapRefused(cohort(fingers: 3), .staggeredLift)))
 
         #expect(lines[0].contains("staggeredLift"), "logged as \"\(lines[0])\"")
     }
@@ -121,7 +120,7 @@ import Testing
     @Test func aGestureIsLoggedInTheNotationItIsCountedIn() {
         let (log, lines) = collecting()
 
-        log.report(.gesture(Gesture(fingers: 3, taps: 2)), at: 1)
+        log.report(recognition(at: 1, .gesture(Gesture(fingers: 3, taps: 2))))
 
         #expect(lines[0].contains("3F×2"), "logged as \"\(lines[0])\"")
     }
@@ -129,20 +128,23 @@ import Testing
     @Test func anAcceptedTapCarriesWhatItWasJudgedOn() {
         let (log, lines) = collecting()
 
-        log.report(.tapAccepted(cohort(fingers: 4)), at: 1)
+        log.report(recognition(at: 1, .tapAccepted(cohort(fingers: 4), members: members(4))))
 
         #expect(lines[0].contains("4F"), "logged as \"\(lines[0])\"")
         #expect(lines[0].contains("ms"), "logged as \"\(lines[0])\"")
         #expect(lines[0].contains("mm"), "logged as \"\(lines[0])\"")
     }
 
-    @Test func everyRecognitionCarriesTheInstantItWasGivenFor() {
-        for recognition in [Recognition.tapAccepted(cohort(fingers: 3)),
-                            .tapRefused(cohort(fingers: 3), .travelled),
-                            .gesture(Gesture(fingers: 3, taps: 1))] {
+    @Test func everyRecognitionIsLoggedAtTheInstantItSettled() {
+        let outcomes: [Recognition.Outcome] = [
+            .tapAccepted(cohort(fingers: 3), members: members(3)),
+            .tapRefused(cohort(fingers: 3), .travelled),
+            .gesture(Gesture(fingers: 3, taps: 1)),
+        ]
+        for outcome in outcomes {
             let (log, lines) = collecting()
 
-            log.report(recognition, at: 12.345)
+            log.report(recognition(at: 12.345, outcome))
 
             #expect(lines[0].contains("12.345"), "logged as \"\(lines[0])\"")
         }
@@ -202,9 +204,9 @@ import Testing
     // MARK: - Frames written by hand
 
     /// A reference box, so reading it after the fact sees everything the log wrote.
-    private func collecting() -> (ContactLog, Lines) {
+    private func collecting() -> (TrackpadLog, Lines) {
         let lines = Lines()
-        return (ContactLog { lines.append($0) }, lines)
+        return (TrackpadLog { lines.append($0) }, lines)
     }
 
     private func frame(
@@ -226,8 +228,16 @@ import Testing
         Contact(number: ContactNumber(value: number), position: Point(x: 0.5, y: 0.5), phase: .lifted)
     }
 
+    private func recognition(at time: TimeInterval, _ outcome: Recognition.Outcome) -> Recognition {
+        Recognition(time: time, outcome: outcome)
+    }
+
     private func cohort(fingers: Int) -> CohortMetrics {
         CohortMetrics(fingers: fingers, duration: 0.05, liftSpread: 0.01, maxTravel: 1.2, span: 40)
+    }
+
+    private func members(_ fingers: Int) -> [ContactNumber] {
+        (1...fingers).map { ContactNumber(value: $0) }
     }
 }
 

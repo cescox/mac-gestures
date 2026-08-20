@@ -34,7 +34,7 @@ targets:
       - package: Engine
         product: Clocks
       - package: Engine
-        product: ContactSource
+        product: TrackpadSensor
       - package: Engine
         product: Logging
       - package: Engine
@@ -43,6 +43,8 @@ targets:
         product: Mappings
       - package: Engine
         product: Recogniser
+      - package: Engine
+        product: TrackpadMonitor
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)

@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ContactSource
+@testable import TrackpadSensor
 
 @Suite struct NumberingTests {
     // MARK: - A number, and who keeps it

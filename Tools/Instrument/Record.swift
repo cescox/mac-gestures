@@ -1,9 +1,9 @@
-import ContactSource
 import Foundation
 import Frames
 import Recogniser
 import Recordings
 import Scoring
+import TrackpadSensor
 
 /// Records frames from every trackpad in use, and says what happened when it stops.
 ///
@@ -38,11 +38,11 @@ extension Instrument {
         }
 
         let recorder = Recorder(writing: writer, note: note, claim: claim)
-        let source = ContactSource(
+        let sensor = TrackpadSensor(
             report: { recorder.take($0) },
             notice: { recorder.take($0) }
         )
-        guard source.start() else {
+        guard sensor.start() else {
             fail("""
             Could not create the event tap.
 

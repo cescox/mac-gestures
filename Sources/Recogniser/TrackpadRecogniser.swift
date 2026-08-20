@@ -5,7 +5,7 @@ import Frames
 /// lift together. Nothing asks what a contact is; a palm is left out because it did not land with
 /// the others. Reached only through `Recogniser`.
 struct TrackpadRecogniser {
-    var thresholds: Thresholds
+    private let thresholds: Thresholds
     private let size: Size
 
     /// One contact's life on the glass.
@@ -47,10 +47,11 @@ struct TrackpadRecogniser {
 
     // MARK: - What the caller does
 
-    /// Reads one frame, and returns whatever it completed. Whatever fell due before this frame is
-    /// settled first, so nothing joins a gesture whose interval has run out and the expired gesture
-    /// is reported ahead of anything this frame turns out to be.
-    mutating func ingest(_ frame: Frame) -> [Recognition] {
+    /// Reads one frame, and returns whatever it completed with the deadline to wake at. Whatever
+    /// fell due before this frame is settled first, so the expired gesture is reported ahead of
+    /// anything this frame turns out to be. Every call that can move the deadline answers with it,
+    /// so no caller holds a stale one.
+    mutating func ingest(_ frame: Frame) -> (recognitions: [Recognition], nextWake: TimeInterval?) {
         var out = settle(at: frame.time)
 
         for contact in frame.contacts {
@@ -62,13 +63,14 @@ struct TrackpadRecogniser {
 
         out.append(contentsOf: resolveCohort(at: frame.time))
         sweep()
-        return out
+        return (out, nextWake)
     }
 
     /// Moves time on without a frame: nothing arrives from a trackpad nobody is touching, so a
     /// waiting gesture or a held cohort would sit unresolved. Waking early or twice is harmless.
-    mutating func wake(at time: TimeInterval) -> [Recognition] {
-        settle(at: time)
+    mutating func wake(at time: TimeInterval) -> (recognitions: [Recognition], nextWake: TimeInterval?) {
+        let settled = settle(at: time)
+        return (settled, nextWake)
     }
 
     /// The one door for the passage of time, crossed first on both ways in. Settling before
@@ -79,8 +81,9 @@ struct TrackpadRecogniser {
         return out
     }
 
-    /// When this next needs waking; nil when nothing is pending.
-    var nextWake: TimeInterval? {
+    /// When this next needs waking; nil when nothing is pending. Private: the two calls above
+    /// answer with it, so no caller can forget to ask. Read after the mutation, on its own line.
+    private var nextWake: TimeInterval? {
         let windowCloses = cohort.map { $0.openedAt + thresholds.tapWindow }
         return [pending?.deadline, windowCloses].compactMap { $0 }.min()
     }
@@ -159,9 +162,14 @@ struct TrackpadRecogniser {
         )
 
         // In this order deliberately: a swipe whose fingers also straggled is a swipe.
-        if metrics.maxTravel > thresholds.travelCap { return [.tapRefused(metrics, .travelled)] }
-        if metrics.liftSpread > thresholds.liftWindow { return [.tapRefused(metrics, .staggeredLift)] }
-        return [.tapAccepted(metrics)] + count(metrics.fingers, at: time)
+        if metrics.maxTravel > thresholds.travelCap {
+            return [Recognition(time: time, outcome: .tapRefused(metrics, .travelled))]
+        }
+        if metrics.liftSpread > thresholds.liftWindow {
+            return [Recognition(time: time, outcome: .tapRefused(metrics, .staggeredLift))]
+        }
+        return [Recognition(time: time, outcome: .tapAccepted(metrics, members: open.members))]
+            + count(metrics.fingers, at: time)
     }
 
     /// Gives up on a cohort still on the glass at the tap window: a hand settling, not a tap.
@@ -180,7 +188,7 @@ struct TrackpadRecogniser {
 
         // One finger settling is ordinary pointing, not a failed tap worth reporting.
         guard members.count >= 2, let firstLand = members.map(\.landedAt).min() else { return [] }
-        return [.tapRefused(
+        return [Recognition(time: time, outcome: .tapRefused(
             CohortMetrics(
                 fingers: members.count,
                 duration: time - firstLand,
@@ -189,7 +197,7 @@ struct TrackpadRecogniser {
                 span: span(of: members)
             ),
             .neverLifted
-        )]
+        ))]
     }
 
     private func span(of members: [Tracked]) -> Millimetres {
@@ -220,7 +228,7 @@ struct TrackpadRecogniser {
             }
             // A different finger count is a different gesture, so the one being counted can never
             // grow again. It goes now rather than waiting out a deadline whose answer is known.
-            displaced.append(.gesture(open.settled))
+            displaced.append(Recognition(time: time, outcome: .gesture(open.settled)))
         }
 
         pending = PendingGesture(fingers: fingers, taps: 1, deadline: time + thresholds.multiTapInterval)
@@ -231,6 +239,6 @@ struct TrackpadRecogniser {
     private mutating func expire(at time: TimeInterval) -> [Recognition] {
         guard let open = pending, time >= open.deadline else { return [] }
         pending = nil
-        return [.gesture(open.settled)]
+        return [Recognition(time: time, outcome: .gesture(open.settled))]
     }
 }

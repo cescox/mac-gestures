@@ -1,6 +1,6 @@
 import AppKit
-import ContactSource
 import SwiftUI
+import TrackpadSensor
 
 /// The app's window, in the shape of System Settings: a sidebar of pages and an on/off switch.
 /// Built when asked for and dropped when closed; only the frame survives.

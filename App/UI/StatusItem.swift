@@ -1,7 +1,7 @@
 import AppKit
-import ContactSource
 import Frames
 import Recogniser
+import TrackpadSensor
 
 /// The status item: the way into the window, and until Tap Test can say it, what the app is making
 /// of the glass.
@@ -9,10 +9,7 @@ import Recogniser
 /// It counts what arrives rather than asking the log.
 @MainActor
 final class StatusItem: NSObject, NSMenuDelegate {
-    /// Set right after construction, never later: this object, the source and `Listening` form a
-    /// cycle.
-    /// Implicitly unwrapped, so a missing reference cannot render as "Off".
-    var listening: Listening!
+    private let listening: Listening
     /// The settings window while it is open, nothing between times. Built on first ask, since most
     /// launches never open it; dropped on close so the next ask starts fresh.
     private var settings: Window?
@@ -25,7 +22,8 @@ final class StatusItem: NSObject, NSMenuDelegate {
     private var trackpads: Set<TrackpadNumber> = []
     private var lastGesture: Gesture?
 
-    override init() {
+    init(listening: Listening) {
+        self.listening = listening
         super.init()
 
         item.button?.image = NSImage(
@@ -45,10 +43,11 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// Only a gesture shows here: a tap or a refusal is a step towards one, and the log holds
     /// those.
     func record(_ recognition: Recognition) {
-        if case let .gesture(gesture) = recognition { lastGesture = gesture }
+        if case let .gesture(gesture) = recognition.outcome { lastGesture = gesture }
     }
 
     func record(_ notice: Notice) {
+        // The sensor has dropped these numbers and never reissues one.
         if case .trackpadsForgotten = notice { trackpads.removeAll() }
     }
 

@@ -1,6 +1,6 @@
-import ContactSource
 import Foundation
-import Recogniser
+import TrackpadMonitor
+import TrackpadSensor
 
 // The live clocks the engine takes: an alarm that goes off once, and a retry that keeps asking.
 // Two types, not one: one object at both seams would let a cancel on either stop the other's.

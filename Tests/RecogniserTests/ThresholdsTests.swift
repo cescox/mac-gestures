@@ -93,8 +93,8 @@ import Testing
         let heelPlanted = try recording("3f-1t-palm-parked-5f-1t-heel-planted")
         let strict = try Replay.tally(of: heelPlanted)
         let loosened = try Replay.tally(of: heelPlanted, thresholds: forgiving)
-        #expect(strict.offeredTaps.count { $0.metrics.fingers == 5 } == 6)
-        #expect(loosened.offeredTaps.count { $0.metrics.fingers == 5 } == 20)
+        #expect(strict.offeredTaps.acceptances.count { $0.fingers == 5 } == 6)
+        #expect(loosened.offeredTaps.acceptances.count { $0.fingers == 5 } == 20)
         #expect(loosened.refusals.isEmpty)
 
         let provoked = try recording("adversarial")
@@ -115,7 +115,7 @@ import Testing
     /// Pooled across recordings, so cutting a sitting into files does not cost a sweep its
     /// population.
     private func offeredTaps(of recordings: [Recording]) throws -> [CohortMetrics] {
-        try recordings.flatMap { try Replay.tally(of: $0).offeredTaps.map(\.metrics) }
+        try recordings.flatMap { try Replay.tally(of: $0).offeredTaps.acceptances }
     }
 }
 

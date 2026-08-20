@@ -5,57 +5,72 @@ import Frames
 /// each. No clock of its own: every time arrives with a frame or `wake(at:)`, in the event stream's
 /// timebase; a wall clock would agree until a sleep.
 public struct Recogniser {
-    /// Applies to every trackpad, including those already running.
-    public var thresholds: Thresholds {
-        didSet {
-            for index in trackpads.indices { trackpads[index].recogniser.thresholds = thresholds }
-        }
-    }
+    /// Fixed at construction and applying to every trackpad: no cohort can be judged by two values.
+    private let thresholds: Thresholds
 
-    /// In first-seen order, which a dictionary would not keep: two gestures resolving on one wake
-    /// would swap places between runs.
-    private var trackpads: [(number: TrackpadNumber, recogniser: TrackpadRecogniser)] = []
+    /// One recogniser per trackpad in first-seen order, which a dictionary would not keep: two
+    /// gestures resolving on one wake would swap places between runs. The deadline is stored beside
+    /// it, written only by `drive`, which is the only way into a trackpad's recogniser.
+    private var trackpads: [
+        (number: TrackpadNumber, recogniser: TrackpadRecogniser, nextWake: TimeInterval?)
+    ] = []
 
     public init(thresholds: Thresholds = Thresholds()) {
         self.thresholds = thresholds
     }
 
-    /// Reads one frame, and returns whatever it completed. A trackpad is taken up the first time
-    /// one of its frames arrives, since nothing announces it.
-    public mutating func ingest(_ frame: Frame) -> [Recognition] {
+    /// Reads one frame, and answers with whatever it completed and when this next needs waking. The
+    /// deadline is across every trackpad: a timer wound on one's answer would lose another's.
+    public mutating func ingest(
+        _ frame: Frame
+    ) -> (recognitions: [Recognition], nextWake: TimeInterval?) {
         let index: Int
         if let known = trackpads.firstIndex(where: { $0.number == frame.trackpad }) {
             index = known
         } else {
             trackpads.append(
-                (frame.trackpad, TrackpadRecogniser(trackpad: frame.size, thresholds: thresholds))
+                (frame.trackpad, TrackpadRecogniser(trackpad: frame.size, thresholds: thresholds), nil)
             )
             index = trackpads.count - 1
         }
-        return trackpads[index].recogniser.ingest(frame)
+
+        let recognitions = drive(index) { $0.ingest(frame) }
+        return (recognitions, earliestWake)
     }
 
     /// Moves time on without a frame, for every trackpad at once. A gesture must fire when no frame
-    /// will ever come to carry it, so something has to call this when `nextWake` says. Waking early
-    /// or twice is harmless.
-    public mutating func wake(at time: TimeInterval) -> [Recognition] {
+    /// will ever come to carry it, so something has to call this at the deadline answered. Waking
+    /// early or twice is harmless.
+    public mutating func wake(
+        at time: TimeInterval
+    ) -> (recognitions: [Recognition], nextWake: TimeInterval?) {
         var recognitions: [Recognition] = []
         for index in trackpads.indices {
-            recognitions.append(contentsOf: trackpads[index].recogniser.wake(at: time))
+            recognitions += drive(index) { $0.wake(at: time) }
         }
-        return recognitions
+        return (recognitions, earliestWake)
     }
 
-    /// When this next needs waking, in the event stream's timebase; nil when nothing is pending.
-    /// Re-read after any mutating call. The caller schedules a timer for `nextWake - frame.time`,
-    /// so the delay is a difference inside one timebase.
-    public var nextWake: TimeInterval? {
-        trackpads.compactMap { $0.recogniser.nextWake }.min()
+    /// The one way into a trackpad's recogniser, and the one place its deadline is written: a call
+    /// made directly would leave `earliestWake` naming an instant already settled.
+    private mutating func drive(
+        _ index: Int,
+        _ call: (inout TrackpadRecogniser) -> (recognitions: [Recognition], nextWake: TimeInterval?)
+    ) -> [Recognition] {
+        let answered = call(&trackpads[index].recogniser)
+        trackpads[index].nextWake = answered.nextWake
+        return answered.recognitions
     }
 
-    /// Drops every trackpad, and whatever was on the glass with it. Call on a trackpad departure:
-    /// nothing here can notice it, and a departed contact never reports its lift, so its cohort
-    /// could never resolve. Every trackpad goes, since a departure cannot be tied to one.
+    /// The earliest owed across every trackpad: one timer serves them all. Read after `drive` has
+    /// stored what came back, on its own line, never in the same expression.
+    private var earliestWake: TimeInterval? {
+        trackpads.compactMap(\.nextWake).min()
+    }
+
+    /// Drops every trackpad, and whatever was on the glass with it. Call on a trackpad departure: a
+    /// departed contact never reports its lift, so its cohort could never resolve. Answers with
+    /// nothing: nothing is owed afterwards.
     public mutating func forgetTrackpads() {
         trackpads.removeAll()
     }

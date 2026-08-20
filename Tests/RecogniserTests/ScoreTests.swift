@@ -151,7 +151,7 @@ import Testing
     /// recogniser's, so the count can be evidence about the recogniser.
     @Test func aTripleTapFitsInsideTheMultiTapInterval() throws {
         let thresholds = Thresholds()
-        let times = try Replay.tally(of: recording("3f-3t-156x110-counted-after")).accepted.map(\.at)
+        let times = try Replay.tally(of: recording("3f-3t-156x110-counted-after")).accepted.map(\.time)
         let gaps = zip(times, times.dropFirst()).map { $1 - $0 }
 
         // Split between the two populations, where any value divides them identically.
@@ -219,12 +219,12 @@ import Testing
         ])
 
         let taps = tally.offeredTaps
-        #expect(taps.count { $0.metrics.fingers == 3 } == 9)
-        #expect(taps.count { $0.metrics.fingers == 4 } == 2)
-        #expect(taps.filter { $0.metrics.fingers >= 5 }.isEmpty)
+        #expect(taps.acceptances.count { $0.fingers == 3 } == 9)
+        #expect(taps.acceptances.count { $0.fingers == 4 } == 2)
+        #expect(taps.acceptances.filter { $0.fingers >= 5 }.isEmpty)
 
         // One burst, not scattered misfires.
-        #expect((taps.last?.at ?? 0) - (taps.first?.at ?? 0) < 3.1)
+        #expect((taps.last?.time ?? 0) - (taps.first?.time ?? 0) < 3.1)
     }
 
     // MARK: - The negatives that failed to be negative

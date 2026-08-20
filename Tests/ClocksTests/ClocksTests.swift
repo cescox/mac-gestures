@@ -42,6 +42,7 @@ import Testing
         #expect(rings == 0)
     }
 
+    /// A cancel leaves the alarm usable: a new tap winds it again.
     @Test func anAlarmCancelledAndSetAgainStillGoesOff() {
         let alarm = TimerAlarm()
         var rings = 0

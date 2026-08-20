@@ -68,8 +68,7 @@ import Testing
         #expect(once == again)
     }
 
-    /// Answers nil, not zero: the product's sensor, which the instrument records through, does not
-    /// read `NSTouch.isResting`.
+    /// Answers nil, not zero: the sensor does not read `NSTouch.isResting`.
     @Test func aRecordingMadeHereCannotReportSystemResting() throws {
         try inATemporaryFile { url in
             let writer = try #require(Recording.Writer(at: url))

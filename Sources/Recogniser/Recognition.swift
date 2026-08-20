@@ -42,11 +42,21 @@ public struct Gesture: Hashable, Sendable, CustomStringConvertible {
     }
 }
 
-/// What the recogniser made of the frames it was given.
-public enum Recognition: Sendable {
-    /// A clean tap. Not yet a gesture: the multi-tap interval has to run out first.
-    case tapAccepted(CohortMetrics)
-    case tapRefused(CohortMetrics, RefusalReason)
-    /// A gesture that will take no further taps. This is the thing an action hangs off.
-    case gesture(Gesture)
+/// What the recogniser made of the frames it was given, and the instant it settled: the time of the
+/// frame that completed it, or the deadline the wake was owed for, never a clock of anyone's own.
+public struct Recognition: Sendable {
+    /// When it settled, in the event stream's timebase.
+    public let time: TimeInterval
+    public let outcome: Outcome
+
+    /// The three things the engine can conclude.
+    public enum Outcome: Sendable {
+        /// A clean tap. Not yet a gesture: the multi-tap interval has to run out first.
+        ///
+        /// `members` is identity only, so a ripple can land at particular contacts.
+        case tapAccepted(CohortMetrics, members: [ContactNumber])
+        case tapRefused(CohortMetrics, RefusalReason)
+        /// A gesture that will take no further taps. This is the thing an action hangs off.
+        case gesture(Gesture)
+    }
 }

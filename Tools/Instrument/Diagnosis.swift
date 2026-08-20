@@ -47,7 +47,7 @@ enum Diagnosis {
     /// Burst lines locate a run in the file; the silence before each is where a cut can honestly
     /// go.
     static func sideBySide(_ bursts: [Burst], _ tally: Tally) -> String {
-        let start = bursts.first?.began ?? tally.recognitions.first?.at ?? 0
+        let start = bursts.first?.began ?? tally.recognitions.first?.time ?? 0
         var rows: [(at: TimeInterval, line: String)] = []
 
         var previous: TimeInterval?
@@ -63,10 +63,10 @@ enum Diagnosis {
         }
 
         let indent = String(repeating: " ", count: 12)
-        for entry in tally.recognitions {
-            rows.append((entry.at, String(
-                format: "%@ %+8.3f %@%@", indent, entry.at - start,
-                String(repeating: " ", count: 12), describe(entry.recognition)
+        for recognition in tally.recognitions {
+            rows.append((recognition.time, String(
+                format: "%@ %+8.3f %@%@", indent, recognition.time - start,
+                String(repeating: " ", count: 12), describe(recognition)
             )))
         }
 
@@ -75,8 +75,8 @@ enum Diagnosis {
     }
 
     private static func describe(_ recognition: Recognition) -> String {
-        switch recognition {
-        case let .tapAccepted(metrics):
+        switch recognition.outcome {
+        case let .tapAccepted(metrics, _):
             String(format: "tap %dF  travel %.1f mm  lift %.0f ms",
                    metrics.fingers, metrics.maxTravel.value, metrics.liftSpread * 1000)
         case let .tapRefused(metrics, reason):

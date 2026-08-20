@@ -8,10 +8,10 @@ public protocol Retry {
     func cancel()
 }
 
-/// Keeps the contact source running while the app is on: starts it, retries until it starts,
-/// and stands it down when the app is switched off.
-/// Retries on a clock of its own, because whoever granted the permission has gone back to their
-/// trackpad. It asks by creating the tap, which stays honest after launch and raises no prompt.
+/// Keeps the sensor running while the app is on: starts it, retries until it starts, and stands it
+/// down when the app is switched off. Retries on its own clock because the grant is given elsewhere
+/// and nobody asks again. Creating the tap is the permission test that stays honest after launch; a
+/// refused tap raises no prompt.
 @MainActor
 public final class Listening {
     /// Whether the app is meant to be listening. Distinct from `isListening`: a tap that cannot
@@ -60,7 +60,7 @@ public final class Listening {
         }
     }
 
-    /// Off has to mean off: a retry left running would restart the source.
+    /// Off has to mean off: a retry left running would restart the sensor.
     private func standDown() {
         retry.cancel()
         retrying = false

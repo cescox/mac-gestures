@@ -3,19 +3,6 @@ import CoreGraphics
 import Foundation
 import Frames
 
-/// A fact about the stream, stated for the app to act on or to word for someone.
-/// `.trackpadsForgotten` has to be acted on, not merely reported: anything keyed on a dropped
-/// number is state about nothing.
-public enum Notice: Equatable, Sendable {
-    /// The system switched the tap off and it has been switched back on. Contacts that
-    /// lifted while it was off were never reported.
-    case tapReenabled
-    /// Every trackpad's number was dropped, and every contact's with it. Stated as the fact rather
-    /// than its cause: a trackpad left the registry, or the source was stopped.
-    case trackpadsForgotten
-    case departuresUnwatched
-}
-
 /// The gesture event family: which member carries a frame is undocumented, so all are tapped.
 private let gestureEventTypes: [NSEvent.EventType] = [
     .rotate, .beginGesture, .endGesture, .gesture, .magnify, .swipe, .smartMagnify,
@@ -35,7 +22,7 @@ struct Reading {
 /// events, read with `allTouches()`. Listen-only keeps the permission at Input Monitoring; a
 /// `.defaultTap` would ask for a different privilege.
 @MainActor
-public final class ContactSource {
+public final class TrackpadSensor {
     // `nonisolated(unsafe)` because `deinit` is not isolated and must take these out of the loop.
     private nonisolated(unsafe) var tap: CFMachPort?
     private nonisolated(unsafe) var runLoopSource: CFRunLoopSource?
@@ -54,8 +41,8 @@ public final class ContactSource {
     /// trackpad that delivers nothing.
     private static let unattributedTrackpad = NSObject()
 
-    /// Bound for the life of the source, not in `start`: a notice can come before any tap exists,
-    /// and a rebinding `start` would quietly drop a second caller's closures.
+    /// Both closures stay bound for the sensor's life: a notice can come before any tap exists, and
+    /// a rebinding `start` would owe an answer to a second caller it quietly drops.
     public init(
         report: @escaping (Frame) -> Void,
         notice: @escaping (Notice) -> Void = { _ in }
@@ -64,8 +51,8 @@ public final class ContactSource {
         self.notice = notice
     }
 
-    /// Creates the tap. False means it could not be created, as when Input Monitoring is not
-    /// granted; true on a source already running, which a retrying caller needs to hear.
+    /// False means the tap could not be created, as when Input Monitoring is not granted. True on a
+    /// sensor already running, which a caller retrying until it succeeds needs to hear.
     @discardableResult
     public func start() -> Bool {
         guard tap == nil else { return true }
@@ -82,10 +69,10 @@ public final class ContactSource {
                 if let context {
                     // The source is on the main run loop: this runs on the main thread.
                     MainActor.assumeIsolated {
-                        let source = Unmanaged<ContactSource>.fromOpaque(context).takeUnretainedValue()
+                        let sensor = Unmanaged<TrackpadSensor>.fromOpaque(context).takeUnretainedValue()
                         switch type {
-                        case .tapDisabledByTimeout, .tapDisabledByUserInput: source.resume()
-                        default: source.handle(event)
+                        case .tapDisabledByTimeout, .tapDisabledByUserInput: sensor.resume()
+                        default: sensor.handle(event)
                         }
                     }
                 }
@@ -114,8 +101,8 @@ public final class ContactSource {
         forgetTrackpads()
     }
 
-    /// Takes the tap out of the run loop. The callback holds an unretained pointer back to here,
-    /// so a dropped source would otherwise be called into at frame rate.
+    /// The source's callback holds an unretained pointer back here: without this, dropping the
+    /// sensor leaves the system calling into freed memory at frame rate.
     deinit {
         tearDown()
     }

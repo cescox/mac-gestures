@@ -1,7 +1,7 @@
 import Foundation
 import Testing
 
-@testable import ContactSource
+@testable import TrackpadSensor
 
 /// The retry wound by hand: it never fires on its own, so a test says when the next attempt
 /// happens.
@@ -27,9 +27,9 @@ final class HandWoundRetry: Retry {
     }
 }
 
-/// A source that starts only when told it may, and remembers being stopped.
+/// A sensor that starts only when told it may, and remembers being stopped.
 @MainActor
-final class FakeSource {
+final class FakeSensor {
     var canStart: Bool
     private(set) var stops = 0
 
@@ -46,16 +46,16 @@ final class FakeSource {
     /// Builds the trio under test and makes the first attempt, as the app does.
     private func listening(
         canStart: Bool
-    ) -> (listening: Listening, source: FakeSource, retry: HandWoundRetry) {
-        let source = FakeSource(canStart: canStart)
+    ) -> (listening: Listening, sensor: FakeSensor, retry: HandWoundRetry) {
+        let sensor = FakeSensor(canStart: canStart)
         let retry = HandWoundRetry()
         let listening = Listening(
-            start: { source.start() },
-            stop: { source.stop() },
+            start: { sensor.start() },
+            stop: { sensor.stop() },
             retry: retry
         )
         listening.attempt()
-        return (listening, source, retry)
+        return (listening, sensor, retry)
     }
 
     // MARK: - Starting, and retrying until it can
@@ -69,9 +69,9 @@ final class FakeSource {
 
     /// The caller starts the tap, which keeps it out until everything a notice fans out to exists.
     @Test func constructingOneDoesNotStartTheSource() {
-        let source = FakeSource(canStart: true)
+        let sensor = FakeSensor(canStart: true)
 
-        let listening = Listening(start: { source.start() }, stop: { source.stop() }, retry: HandWoundRetry())
+        let listening = Listening(start: { sensor.start() }, stop: { sensor.stop() }, retry: HandWoundRetry())
 
         #expect(!listening.isListening)
     }
@@ -86,9 +86,9 @@ final class FakeSource {
     }
 
     @Test func aGrantThatArrivesLaterIsPickedUpWithoutARelaunch() {
-        let (listening, source, retry) = listening(canStart: false)
+        let (listening, sensor, retry) = listening(canStart: false)
 
-        source.canStart = true
+        sensor.canStart = true
         retry.fire()
 
         #expect(listening.isListening)
@@ -98,20 +98,20 @@ final class FakeSource {
     // MARK: - The switch, which is off on purpose rather than failing
 
     @Test func switchingOffStopsTheSource() {
-        let (listening, source, _) = listening(canStart: true)
+        let (listening, sensor, _) = listening(canStart: true)
 
         listening.isOn = false
 
         #expect(!listening.isListening)
-        #expect(source.stops == 1)
+        #expect(sensor.stops == 1)
     }
 
-    /// Left running, the retry would start the source again: off has to mean off.
+    /// Left running, the retry would start the sensor again: off has to mean off.
     @Test func switchingOffWhileRetryingStopsTheRetryToo() {
-        let (listening, source, retry) = listening(canStart: false)
+        let (listening, sensor, retry) = listening(canStart: false)
 
         listening.isOn = false
-        source.canStart = true
+        sensor.canStart = true
         retry.fire()
 
         #expect(retry.interval == nil)
@@ -140,11 +140,11 @@ final class FakeSource {
     }
 
     @Test func settingTheSwitchToWhatItAlreadyIsChangesNothing() {
-        let (listening, source, _) = listening(canStart: true)
+        let (listening, sensor, _) = listening(canStart: true)
 
         listening.isOn = true
 
         #expect(listening.isListening)
-        #expect(source.stops == 0)
+        #expect(sensor.stops == 0)
     }
 }

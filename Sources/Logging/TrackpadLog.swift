@@ -1,4 +1,4 @@
-import ContactSource
+import TrackpadSensor
 import Foundation
 import OSLog
 import Frames
@@ -8,7 +8,7 @@ import Recogniser
 /// and forget rules can be tested; `os_log` rather than stdout, so a terminal's grant is not
 /// inherited.
 @MainActor
-public final class ContactLog {
+public final class TrackpadLog {
     private let write: (String) -> Void
     /// The last shape logged for each trackpad; its absence marks a trackpad's first frame.
     private var lastLogged: [TrackpadNumber: String] = [:]
@@ -63,23 +63,23 @@ public final class ContactLog {
         write(line)
     }
 
-    /// Logged for every recognition, with the instant the recogniser gave for it: a recognition
-    /// carries no time of its own, so a wait can only be read off two lines that each carry one.
-    public func report(_ recognition: Recognition, at time: TimeInterval) {
+    /// Logged for every recognition, refusals included, at the instant it settled: a refusal names
+    /// the threshold missed.
+    public func report(_ recognition: Recognition) {
         // The reason is the engine's own word: a reworded log could not be read against its
         // tallies.
-        let what = switch recognition {
-        case let .tapAccepted(metrics): "tap  \(Self.describe(metrics))"
+        let what = switch recognition.outcome {
+        case let .tapAccepted(metrics, _): "tap  \(Self.describe(metrics))"
         case let .tapRefused(metrics, reason): "refused \(reason)  \(Self.describe(metrics))"
         case let .gesture(gesture): "gesture \(gesture)"
         }
-        let line = String(format: "t=%.3f  %@", time, what)
+        let line = String(format: "t=%.3f  %@", recognition.time, what)
         write(line)
     }
 
-    /// Words a notice for the log: how facts read is the app's business, not the engine's.
+    /// Words a condition the sensor can only state.
     public func report(_ notice: Notice) {
-        // Acted on, not only worded: keyed on numbers the source has just dropped.
+        // Acted on, not only worded: this is keyed on numbers the sensor has just dropped.
         if case .trackpadsForgotten = notice { lastLogged.removeAll() }
 
         let line = switch notice {
