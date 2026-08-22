@@ -12,13 +12,13 @@ let log = TrackpadLog()
 log.report(Trackpad.all())
 
 // Built in dependency order: the monitor stands alone, the sensor reports into it, `Listening`
-// drives the sensor, and the status item reads `Listening`.
+// drives the sensor, and the status item reads `Listening` and hands the monitor to the window.
 let trackpadMonitor = TrackpadMonitor(alarm: TimerAlarm())
 let sensor = TrackpadSensor(report: trackpadMonitor.ingest, notice: trackpadMonitor.notice)
 
 // Stopping announces `.trackpadsForgotten`, which the notice above answers, so off means off.
 let listening = Listening(start: { sensor.start() }, stop: { sensor.stop() }, retry: TimerRetry())
-let statusItem = StatusItem(listening: listening)
+let statusItem = StatusItem(listening: listening, trackpadMonitor: trackpadMonitor)
 
 // Each listener is told directly. Neither token is kept, so these live as long as the app; a
 // listener that comes and goes spends its token when it goes.

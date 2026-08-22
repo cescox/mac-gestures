@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TrackpadMonitor
 import TrackpadSensor
 
 /// The app's window, in the shape of System Settings: a sidebar of pages and an on/off switch.
@@ -31,7 +32,7 @@ final class Window: NSWindowController {
     private let split: NSSplitViewController
     private let whenClosed: @MainActor () -> Void
 
-    init(listening: Listening, whenClosed: @escaping @MainActor () -> Void) {
+    init(listening: Listening, trackpadMonitor: TrackpadMonitor, whenClosed: @escaping @MainActor () -> Void) {
         self.listening = listening
         self.whenClosed = whenClosed
 
@@ -46,10 +47,10 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        let content = NSHostingController(rootView: Detail(page: .opening))
+        let content = NSHostingController(rootView: Showing(page: .opening, trackpadMonitor: trackpadMonitor))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
-                content.rootView = Detail(page: page)
+                content.rootView = Showing(page: page, trackpadMonitor: trackpadMonitor)
                 window?.title = page.title
             })
         )
@@ -69,6 +70,7 @@ final class Window: NSWindowController {
         // No `autosaveName`: an autosave restores one stray drag over the thickness set below.
         split = NSSplitViewController()
         split.addSplitViewItem(sidebarItem)
+
         split.addSplitViewItem(NSSplitViewItem(viewController: content))
 
         window.contentViewController = split
@@ -98,8 +100,9 @@ final class Window: NSWindowController {
         // After the toolbar: sized before it, the window opens taller by the toolbar's height.
         window.setContentSize(NSSize(width: Measured.width, height: Measured.height))
 
-        // After the split view items, which reset it.
-        window.titlebarSeparatorStyle = .none
+        // No rule under the titlebar: transparency is what removes it; `titlebarSeparatorStyle`
+        // does not.
+        window.titlebarAppearsTransparent = true
 
         // Centred first, so a launch with nothing remembered does not open in the corner.
         window.center()
@@ -150,17 +153,6 @@ final class Window: NSWindowController {
 
     @objc private func toggle(_ sender: NSSwitch) {
         listening.isOn = sender.state == .on
-    }
-}
-
-/// What a row opens, and the window's whole content half.
-private struct Detail: View {
-    let page: Page
-
-    var body: some View {
-        Text(page.title)
-            .foregroundStyle(.tertiary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
