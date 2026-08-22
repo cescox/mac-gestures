@@ -2,7 +2,7 @@
   "sourceLanguage": "en",
   "strings": {
     "%lld Taps": {
-      "comment": "How many taps a gesture is made of, as it reads beside the action it fires.",
+      "comment": "How many taps a gesture is made of. Beside the action it fires in the sidebar, and alone as a row on a gesture page.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -157,14 +157,14 @@
         }
       }
     },
-    "Tap Test": {
-      "comment": "Sidebar title for the tap-test utility page.",
+    "Tap Tuning": {
+      "comment": "Sidebar title for the tap-tuning utility page.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap Test"
+            "value": "Tap Tuning"
           }
         }
       }

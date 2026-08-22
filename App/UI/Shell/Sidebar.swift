@@ -64,7 +64,7 @@ private struct Row: View {
             VStack(alignment: .leading, spacing: 3) {
                 ForEach(lines, id: \.taps) { line in
                     HStack(spacing: CountColumn.gap) {
-                        Text(CountColumn.label(taps: line.taps))
+                        Text(Taps.label(line.taps))
                             .frame(width: CountColumn.width, alignment: .leading)
                         Text(line.action)
                     }
@@ -90,15 +90,15 @@ private struct Row: View {
 
 /// Names for the two texts a row carries. Identifiers, not labels: for whoever drives the window,
 /// not VoiceOver.
-/// `AppTests` writes the same strings out, because a UI test links against nothing in here.
+/// A UI test writes the strings out rather than reading them from here, or it would keep passing
+/// after the promise broke.
 private enum RowText {
     static let title = "rowTitle"
     static let detail = "rowDetail"
 }
 
-/// The column tap counts sit in, so action names start on one edge in every row.
-/// Sized in the font the labels are drawn in: a stated width would guess at English at one text
-/// size.
+/// The column a tap count sits in, so action names start on one edge in every row.
+/// Sized in the font the labels are drawn in, which is the object `Text` is handed.
 private enum CountColumn {
     /// Computed, not stored: an `NSFont` is not `Sendable`.
     static var font: NSFont { .preferredFont(forTextStyle: .caption1) }
@@ -106,16 +106,8 @@ private enum CountColumn {
 
     static var width: CGFloat {
         (1...Offered.tapCeiling)
-            .map { NSString(string: label(taps: $0)).size(withAttributes: [.font: font]).width }
+            .map { NSString(string: Taps.label($0)).size(withAttributes: [.font: font]).width }
             .max() ?? 0
-    }
-
-    /// How a tap count reads: "1 Tap", "2 Taps". The plural comes from the catalogue, never a
-    /// `count == 1` test.
-    /// Cannot move into a package target: a package never compiles a String Catalog, so the lookup
-    /// returns its own key.
-    static func label(taps count: Int) -> String {
-        String(localized: "\(count) Taps")
     }
 }
 
@@ -139,7 +131,7 @@ private struct PageIcon: View {
         case let .gesture(fingers):
             Fingertips(count: fingers)
         case let .utility(utility):
-            Image(systemName: utility.symbol).font(.system(size: 12, weight: .semibold))
+            Image(systemName: Self.symbol(for: utility)).font(.system(size: 12, weight: .semibold))
         }
     }
 
@@ -150,51 +142,45 @@ private struct PageIcon: View {
         }
     }
 
-    /// A tap as marks on the glass: one dot per finger, the middle of the hand reaching furthest.
-    /// Idealised on purpose: real tap geometry merges into a smear at this size.
+    private static func symbol(for utility: Page.Utility) -> String {
+        switch utility {
+        case .tapTuning: "hand.tap"
+        case .general: "gearshape"
+        }
+    }
+
+    /// A tap as marks on the glass: the hand the gesture page's pad performs, drawn to fill the
+    /// tile.
+    /// The scale differs from the pad's, never the shape, so one finger count is not two pictures.
     private struct Fingertips: View {
         let count: Int
 
-        /// How far the outermost dots sit inside the tile and how far the arc dips, as fractions of
-        /// it.
+        /// How far the widest hand stops short of the tile's edge, as a fraction of it.
         private static let inset: CGFloat = 0.06
-        private static let arc: CGFloat = 0.26
-        /// A dot takes this much of the room between two, so five stay five marks; a fixed size
-        /// closes up as the count rises.
-        private static let density: CGFloat = 0.72
 
         var body: some View {
             GeometryReader { geometry in
-                let dot = Self.dot(for: count, across: geometry.size.width)
-                ForEach(0..<count, id: \.self) { finger in
+                // The widest hand fills the tile and every count shares that scale, so three
+                // fingers is a narrower hand than four.
+                let widest = geometry.size.width * (1 - 2 * Self.inset)
+                let dot = widest * HandDiagram.gap * Self.dot
+                ForEach(Array(HandDiagram(fingers: count).fingertips.enumerated()), id: \.offset) { _, tip in
                     Circle()
                         .frame(width: dot, height: dot)
                         .position(
-                            x: Self.x(finger, of: count) * geometry.size.width,
-                            y: Self.y(finger, of: count) * geometry.size.height
+                            x: geometry.size.width / 2 + tip.dx * widest,
+                            // Up is positive in a hand; a view lays out downward.
+                            y: geometry.size.height / 2 - tip.dy * widest
                         )
                 }
             }
             .padding(3)
         }
 
-        private static func dot(for count: Int, across width: CGFloat) -> CGFloat {
-            guard count > 1 else { return width * 0.2 }
-            let spacing = width * (1 - 2 * inset) / CGFloat(count - 1)
-            return spacing * density
-        }
-
-        private static func x(_ finger: Int, of count: Int) -> CGFloat {
-            guard count > 1 else { return 0.5 }
-            return inset + (1 - 2 * inset) * CGFloat(finger) / CGFloat(count - 1)
-        }
-
-        private static func y(_ finger: Int, of count: Int) -> CGFloat {
-            guard count > 1 else { return 0.5 }
-            let half = CGFloat(count - 1) / 2
-            let fromCentre = abs(CGFloat(finger) - half) / half
-            return 0.5 - arc / 2 + arc * fromCentre * fromCentre
-        }
+        /// How much of the gap between two fingertips a dot fills. Above it they crowd into one
+        /// mark; well below, a hand reads as scattered dots.
+        /// The icon's own, not the pad's: a mark that reads at one size need not read at the other.
+        private static let dot: CGFloat = 0.72
     }
 }
 

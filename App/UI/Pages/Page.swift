@@ -8,11 +8,11 @@ enum Page: Hashable {
     case utility(Utility)
 
     enum Utility: CaseIterable {
-        case tapTest
+        case tapTuning
         case general
     }
 
-    static let opening = Page.utility(.tapTest)
+    static let opening = Page.utility(.tapTuning)
 
     static let gestures = Offered.fingers.map(Page.gesture)
     static let utilities = Utility.allCases.map(Page.utility)
@@ -41,15 +41,8 @@ enum Page: Hashable {
 extension Page.Utility {
     var title: String {
         switch self {
-        case .tapTest: String(localized: "Tap Test", comment: "Sidebar title for the tap-test utility page.")
+        case .tapTuning: String(localized: "Tap Tuning", comment: "Sidebar title for the tap-tuning utility page.")
         case .general: String(localized: "General", comment: "Sidebar title for the general-settings utility page.")
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .tapTest: "hand.tap"
-        case .general: "gearshape"
         }
     }
 }

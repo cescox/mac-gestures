@@ -1,11 +1,12 @@
 name: App
 
-# The app target only. Everything that can be tested without a trackpad lives in the Swift
-# package this depends on, and is still built and scored by `swift test` alone.
+# The app, and the two ways it is tested. The engine is not here: it lives in the Swift
+# package this depends on and is scored by `swift test` alone, with no XcodeGen and no
+# project. What needs a bundle is here — what App/ computes, checked without launching
+# anything (AppTests), and the running app, driven from outside (AppUITests).
 #
 # `App.xcodeproj` is generated from this file by XcodeGen and is gitignored, so it has to
-# be regenerated before the app can be built — `scripts/build.sh` does that. The Swift
-# package builds and tests on its own, with no XcodeGen and no project.
+# be regenerated before the app can be built — `scripts/build.sh` does that.
 
 options:
   deploymentTarget:
@@ -16,10 +17,29 @@ packages:
   Engine:
     path: .
 
+# What the app and both test bundles share: one toolchain, one signing identity, and no
+# Info.plist kept as a file anywhere.
+#
+# Automatic signing binds the designated requirement to the signing certificate rather than
+# to a hash, which is what makes one Input Monitoring grant cover every rebuild. It names
+# the certificate rather than the team, so the yearly reissue of a free Apple Development
+# certificate costs one re-grant. Overriding that needs a requirement file and a build
+# setting Xcode word-splits on spaces, and it would give Debug and Release different
+# identities — more moving parts than one re-grant a year is worth.
+#
+# The team is committed because it is not a secret: it is in the designated requirement of
+# every signed binary, which `scripts/build.sh` echoes on each build. Anyone signing under
+# their own account overrides it without touching this file —
+#
+#   xcodebuild … DEVELOPMENT_TEAM=THEIRTEAM
 settings:
   base:
     APP_NAME: Gestures
     INFOPLIST_KEY_CFBundleDisplayName: $(APP_NAME)
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: NUZL9U3W4L
+    GENERATE_INFOPLIST_FILE: YES
 
 targets:
   App:
@@ -30,7 +50,9 @@ targets:
     sources:
       - path: App
         type: syncedFolder
-    dependencies:
+    # Anchored because AppTests compiles these same App/ sources and therefore needs the
+    # same products. Said once, so adding a module here cannot leave that target behind.
+    dependencies: &engineProducts
       - package: Engine
         product: Clocks
       - package: Engine
@@ -51,32 +73,54 @@ targets:
         PRODUCT_NAME: $(APP_NAME)
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: 1
-        SWIFT_VERSION: "6.0"
 
-        # Info.plist is generated from these rather than kept as a file, so the bundle's
-        # identity has one home.
-        GENERATE_INFOPLIST_FILE: YES
+        # The accessory policy, in the generated Info.plist. `main.swift` sets it again at
+        # launch so it holds however the binary starts.
         INFOPLIST_KEY_LSUIElement: YES
 
         # The sandbox as a build setting, which is what makes a separate entitlements file
         # unnecessary. This is the entitlement the whole App Store case rests on.
         ENABLE_APP_SANDBOX: YES
-
-        # Automatic signing binds the designated requirement to the signing certificate
-        # rather than to a hash, which is what makes one Input Monitoring grant cover every
-        # rebuild. It names the certificate rather than the team, so the yearly reissue of a
-        # free Apple Development certificate costs one re-grant. Overriding that needs a
-        # requirement file and a build setting Xcode word-splits on spaces, and it would
-        # give Debug and Release different identities — more moving parts than one re-grant
-        # a year is worth.
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: NUZL9U3W4L
     # Declared rather than left to Xcode to invent, which is what puts the UI tests in a
     # scheme's test action. The build action is still this target alone, so `scripts/build.sh`
     # builds no test code.
     scheme:
       testTargets:
+        - AppTests
         - AppUITests
+
+  # The tests that check what App/ computes, without a running app.
+  #
+  # Hostless, and that is stated by an absence: no dependency on the app target, so Xcode sets no
+  # TEST_HOST and the app is never launched. The app's launch path installs a system-wide
+  # event tap and asks for Input Monitoring, and a unit test may do neither.
+  #
+  # App/ is listed here as well as on the app target, so these tests compile the app's own types into
+  # the bundle rather than linking a module. Nothing is `@testable` because nothing is
+  # imported: the files are in this target, so `internal` is simply visible.
+  #
+  # main.swift is the one file that must stay out. Swift initialises a top-level file's
+  # globals as statements of `main`, `main` is never called in a loaded bundle, and a test
+  # that reads one of those globals takes the whole run down with it rather than failing.
+  # XcodeGen turns this exclusion into the synchronized folder's membershipExceptions, so the
+  # file stays in the app target and leaves this one.
+  #
+  #   xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS' \
+  #     -only-testing:AppTests
+  AppTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: App
+        type: syncedFolder
+        excludes:
+          - "main.swift"
+      - path: AppTests/Unit
+        type: syncedFolder
+    dependencies: *engineProducts
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).tests
 
   # The tests that need a running app. They drive the built bundle from outside rather than
   # linking against it, so nothing here is `@testable` and no engine code is reachable —
@@ -88,17 +132,12 @@ targets:
     platform: macOS
     # Synchronized, as App/ is: adding a test costs no project edit.
     sources:
-      - path: AppTests
+      - path: AppTests/UI
         type: syncedFolder
     dependencies:
       - target: App
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).uitests
-        SWIFT_VERSION: "6.0"
-        # A test bundle is code-signed like anything else, and signing needs an Info.plist.
-        GENERATE_INFOPLIST_FILE: YES
         # Which app `XCUIApplication()` launches when it is handed no bundle identifier.
         TEST_TARGET_NAME: App
-        CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: NUZL9U3W4L

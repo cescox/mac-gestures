@@ -27,8 +27,8 @@ final class StatusItemTests: UITestCase {
     func testSettingsOpensTheOneWindow() {
         let app = XCUIApplication.launched()
 
-        XCTAssertEqual(app.openSettings().title, "Tap Test")
-        XCTAssertEqual(app.openSettings().title, "Tap Test")
+        XCTAssertEqual(app.openSettings().title, "Tap Tuning")
+        XCTAssertEqual(app.openSettings().title, "Tap Tuning")
 
         XCTAssertEqual(app.windows.count, 1)
     }

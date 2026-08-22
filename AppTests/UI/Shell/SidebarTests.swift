@@ -10,7 +10,7 @@ final class SidebarTests: UITestCase {
         let rows = window.allRows
         let titles = rows.map(\.rowTitle)
 
-        XCTAssertEqual(titles, ["Three Fingers", "Four Fingers", "Five Fingers", "Tap Test", "General"])
+        XCTAssertEqual(titles, ["Three Fingers", "Four Fingers", "Five Fingers", "Tap Tuning", "General"])
 
         for title in ["Three Fingers", "Four Fingers", "Five Fingers"] {
             guard let row = zip(titles, rows).first(where: { $0.0 == title })?.1 else {
@@ -31,7 +31,7 @@ final class SidebarTests: UITestCase {
     /// on first.
     func testSelectingARowMovesTheSelectionAndTheTitleTogether() {
         let window = XCUIApplication.launched().openSettings()
-        XCTAssertEqual(window.title, "Tap Test")
+        XCTAssertEqual(window.title, "Tap Tuning")
 
         window.staticTexts["Four Fingers"].click()
 

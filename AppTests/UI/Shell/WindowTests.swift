@@ -73,7 +73,7 @@ final class WindowTests: UITestCase {
         window.closeButton.click()
         XCTAssertEqual(app.windows.count, 0)
 
-        XCTAssertEqual(app.openSettings().selectedRow, "Tap Test")
+        XCTAssertEqual(app.openSettings().selectedRow, "Tap Tuning")
     }
 }
 
