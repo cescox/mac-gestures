@@ -16,12 +16,13 @@ public enum RefusalReason: Hashable, Sendable {
 /// and a field kept only to be reported is how something eventually does.
 public struct CohortMetrics: Sendable {
     public let fingers: Int
+    /// Furthest any one contact strayed from where it landed. Judged first: a swipe whose fingers
+    /// also straggled is a swipe.
+    public let maxTravel: Millimetres
+    /// First lift to last lift. The other judged value.
+    public let liftSpread: TimeInterval
     /// First landing to last lift. Reported, never judged: the window is enforced while down.
     public let duration: TimeInterval
-    /// First lift to last lift.
-    public let liftSpread: TimeInterval
-    /// Furthest any one contact strayed from where it landed.
-    public let maxTravel: Millimetres
     /// Widest gap between any two contacts at landing. Judged against nothing.
     public let span: Millimetres
 }
@@ -45,9 +46,9 @@ public struct Gesture: Hashable, Sendable, CustomStringConvertible {
 /// What the recogniser made of the frames it was given, and the instant it settled: the time of the
 /// frame that completed it, or the deadline the wake was owed for, never a clock of anyone's own.
 public struct Recognition: Sendable {
+    public let outcome: Outcome
     /// When it settled, in the event stream's timebase.
     public let time: TimeInterval
-    public let outcome: Outcome
 
     /// The three things the engine can conclude.
     public enum Outcome: Sendable {
@@ -55,7 +56,9 @@ public struct Recognition: Sendable {
         ///
         /// `members` is identity only, so a ripple can land at particular contacts.
         case tapAccepted(CohortMetrics, members: [ContactNumber])
-        case tapRefused(CohortMetrics, RefusalReason)
+        /// The reason leads: it is the conclusion, and tells whether a threshold or the hand was
+        /// wrong.
+        case tapRefused(RefusalReason, CohortMetrics)
         /// A gesture that will take no further taps. This is the thing an action hangs off.
         case gesture(Gesture)
     }

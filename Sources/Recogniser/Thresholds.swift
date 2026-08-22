@@ -9,11 +9,11 @@ public struct Thresholds: Sendable {
     /// left out, so the tap fires with a smaller finger count than the user made.
     public var landWindow: TimeInterval = 0.080
 
-    /// How far apart a cohort's departures may be and still read as lifting together.
-    public var liftWindow: TimeInterval = 0.080
-
     /// How long contacts may stay on the glass and still be a tap rather than a hold.
     public var tapWindow: TimeInterval = 0.400
+
+    /// How far apart a cohort's departures may be and still read as lifting together.
+    public var liftWindow: TimeInterval = 0.080
 
     /// How far a contact may stray from where it landed.
     public var travelCap: Millimetres = 8

@@ -107,4 +107,18 @@ import Scoring
 
         #expect(recogniser.wake(at: 5).nextWake == nil)
     }
+
+    // MARK: - The candidates, across trackpads
+
+    /// The union is safe because a contact number is never handed out twice, on any trackpad.
+    @Test func theCandidatesAreEveryTrackpadsTogether() {
+        var recogniser = Recogniser()
+
+        _ = recogniser.ingest(frame(at: 0, on: 1, [down(1), down(2)]))
+        let landed = recogniser.ingest(frame(at: 0.05, on: 2, [down(3)]))
+
+        #expect(landed.candidates.keys.map(\.value).sorted() == [1, 2, 3])
+        #expect(landed.candidates[ContactNumber(value: 1)] == Thresholds().tapWindow)
+        #expect(landed.candidates[ContactNumber(value: 3)] == 0.05 + Thresholds().tapWindow)
+    }
 }

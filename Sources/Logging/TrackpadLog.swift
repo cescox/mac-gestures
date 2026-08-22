@@ -70,7 +70,7 @@ public final class TrackpadLog {
         // tallies.
         let what = switch recognition.outcome {
         case let .tapAccepted(metrics, _): "tap  \(Self.describe(metrics))"
-        case let .tapRefused(metrics, reason): "refused \(reason)  \(Self.describe(metrics))"
+        case let .tapRefused(reason, metrics): "refused \(reason)  \(Self.describe(metrics))"
         case let .gesture(gesture): "gesture \(gesture)"
         }
         let line = String(format: "t=%.3f  %@", recognition.time, what)

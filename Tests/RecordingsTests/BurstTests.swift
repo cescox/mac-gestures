@@ -1,3 +1,4 @@
+import Authoring
 import Foundation
 import Frames
 import Recordings
@@ -131,22 +132,4 @@ import Testing
 
 private func recording(_ name: String) throws -> Recording {
     try #require(Recording.named(name), "\(name)")
-}
-
-// MARK: - Frames written by hand
-
-private func frame(at time: TimeInterval, on trackpad: Int = 1, _ contacts: [Contact]) -> Frame {
-    Frame(
-        trackpad: TrackpadNumber(value: trackpad),
-        size: Size(millimetresWide: 157, high: 97),
-        time: time,
-        contacts: contacts
-    )
-}
-
-private func down(_ number: Int) -> Contact { contact(number, phase: .down) }
-private func up(_ number: Int) -> Contact { contact(number, phase: .lifted) }
-
-private func contact(_ number: Int, phase: Contact.Phase) -> Contact {
-    Contact(number: ContactNumber(value: number), position: Point(x: 0.5, y: 0.6), phase: phase)
 }

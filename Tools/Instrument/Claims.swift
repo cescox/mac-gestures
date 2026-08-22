@@ -41,12 +41,12 @@ extension Instrument {
                         let fires = tally.gestures.count { $0 == gesture }
                         let shortfall = max(0, count.times - fires)
                         shortfalls += shortfall
-                        rows.append((name, describe(count), String(
+                        rows.append((name, describe(count, as: gesture), String(
                             format: "%2d / %d%@", fires, count.times,
                             shortfall > 0 ? "   short \(shortfall)" : ""
                         )))
                     case let .uncounted(how):
-                        rows.append((name, describe(how),
+                        rows.append((name, how.rawValue,
                                      String(format: "%2d offered", tally.offeredGestures.count)))
                     }
                 }
@@ -87,20 +87,9 @@ extension Instrument {
             .sorted { $0.name < $1.name }
     }
 
-    private static func describe(_ counted: Claim.Counted) -> String {
-        let established = switch counted.established {
-        case .stated: "stated"
-        case .readBack: "read-back"
-        case .recalled: "recalled"
-        }
-        return "\(counted.fingers)F ×\(counted.taps)  \(established)\(counted.botched ? ", botched" : "")"
-    }
-
-    private static func describe(_ uncounted: Claim.Uncounted) -> String {
-        switch uncounted {
-        case .provocation: "provocation"
-        case .stagedNormality: "staged-normality"
-        case .incidental: "incidental"
-        }
+    /// Takes the gesture the tally is asked about, so a row and the fraction beside it agree.
+    private static func describe(_ counted: Claim.Counted, as gesture: Gesture) -> String {
+        let botched = counted.botched ? ", botched" : ""
+        return "\(gesture)  \(counted.established.rawValue)\(botched)"
     }
 }

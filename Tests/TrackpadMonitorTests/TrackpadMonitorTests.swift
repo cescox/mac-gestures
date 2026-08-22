@@ -49,7 +49,7 @@ final class Reported {
 /// Nothing waits on a run loop: the monitor winds the alarm and the test rings it.
 @MainActor
 @Suite struct TrackpadMonitorTests {
-    // MARK: - The one invariant a drawing subscriber depends on structurally
+    // MARK: - The one invariant `LivePad` depends on structurally
 
     /// A drawing subscriber's state must reflect the lift frame by the time `.tapAccepted` reaches
     /// it, or its position freezes late; subscribe order alone does not guarantee that.
@@ -61,7 +61,7 @@ final class Reported {
 
         var framesSeen: [Frame] = []
         var sawFrameBeforeRecognition = false
-        monitor.subscribe(
+        _ = monitor.subscribe(
             frame: { framesSeen.append($0) },
             recognition: { recognition in
                 guard case .tapAccepted = recognition.outcome else { return }
@@ -74,12 +74,12 @@ final class Reported {
         #expect(sawFrameBeforeRecognition)
     }
 
-    // MARK: - Permanent listeners, registered once and never dropped
+    // MARK: - What a listener is told
 
-    @Test func aPermanentListenerReceivesEveryFrame() {
+    @Test func aListenerReceivesEveryFrame() {
         let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
         var received: [Frame] = []
-        monitor.permanent(frame: { received.append($0) })
+        _ = monitor.subscribe(frame: { received.append($0) })
 
         monitor.ingest(frame(at: 0, [down(1)]))
         monitor.ingest(frame(at: 1, [down(1)]))
@@ -87,10 +87,10 @@ final class Reported {
         #expect(received.count == 2)
     }
 
-    @Test func aPermanentListenerReceivesRecognitions() {
+    @Test func aListenerReceivesRecognitions() {
         let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
         let tapped = tapping.tap(3, at: 0)
 
@@ -100,7 +100,7 @@ final class Reported {
         #expect(reported.recognitions.acceptances.count == 1)
     }
 
-    // MARK: - Temporary listeners, attached and dropped at will
+    // MARK: - Dropping a subscription
 
     @Test func unsubscribingStopsDelivery() {
         let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
@@ -114,6 +114,21 @@ final class Reported {
         #expect(received.count == 1)
     }
 
+    // MARK: - The order everyone is told in
+
+    /// Subscribe order, always; `TrackpadMonitor.listeners` says why it may not vary.
+    @Test func everyListenerIsToldInTheOrderItSubscribed() {
+        let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
+        var told: [String] = []
+        _ = monitor.subscribe(frame: { _ in told.append("first") })
+        _ = monitor.subscribe(frame: { _ in told.append("second") })
+        _ = monitor.subscribe(frame: { _ in told.append("third") })
+
+        monitor.ingest(frame(at: 0, [down(1)]))
+
+        #expect(told == ["first", "second", "third"])
+    }
+
     // MARK: - Setting the alarm, and moving it
 
     /// Nothing arrives from an untouched trackpad, so the gesture is the alarm's to deliver.
@@ -121,7 +136,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         let tapped = tapping.tap(3, at: 0)
@@ -169,13 +184,29 @@ final class Reported {
         #expect(alarm.setFor == (second.lifting.time + interval) - second.lifting.time)
     }
 
+    /// The alarm is wound before any listener is told; listener work must not delay the deadline.
+    /// Read inside a recognition closure, the only place the two orders differ.
+    @Test func theAlarmIsWoundBeforeAnyListenerIsTold() {
+        let alarm = HandWoundAlarm()
+        let monitor = TrackpadMonitor(alarm: alarm)
+        var woundFor: TimeInterval?
+        _ = monitor.subscribe(recognition: { _ in woundFor = alarm.setFor })
+        var tapping = Tapping()
+
+        let tapped = tapping.tap(3, at: 0)
+        monitor.ingest(tapped.landing)
+        monitor.ingest(tapped.lifting)
+
+        #expect(woundFor == interval)
+    }
+
     // MARK: - Taps counted into gestures
 
     @Test func aDoubleTapReportsTwoTapsRatherThanTwoSingles() {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         let first = tapping.tap(3, at: 0)
@@ -193,7 +224,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         for tap in 0 ..< 5 {
@@ -214,7 +245,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         let onFirst = tapping.tap(2, at: 0, on: 1)
@@ -234,7 +265,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         let onFirst = tapping.tap(3, at: 0, on: 1)
@@ -258,7 +289,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         let tapped = tapping.tap(3, at: 0, on: 1)
@@ -281,7 +312,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
         var tapping = Tapping()
 
         let tapped = tapping.tap(3, at: 0)
@@ -300,7 +331,7 @@ final class Reported {
         let alarm = HandWoundAlarm()
         let monitor = TrackpadMonitor(alarm: alarm)
         let reported = Reported()
-        monitor.permanent(recognition: reported.report)
+        _ = monitor.subscribe(recognition: reported.report)
 
         monitor.ingest(frame(at: 0, [down(1), down(2), down(3)]))
 
@@ -309,5 +340,89 @@ final class Reported {
         alarm.fire()
 
         #expect(reported.recognitions.refusals.map(\.reason) == [.neverLifted])
+    }
+
+    // MARK: - Who can still tap, for whoever draws it
+
+    @Test func theCandidatesFollowTheFrames() {
+        let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
+
+        monitor.ingest(frame(at: 0, [down(1), down(2)]))
+        #expect(monitor.candidates.keys.map(\.value).sorted() == [1, 2])
+
+        monitor.ingest(frame(at: 0.07, [up(1), up(2)]))
+        #expect(monitor.candidates.isEmpty)
+    }
+
+    /// The frame sits far from zero so a close read off a process clock would be visibly wrong.
+    @Test func aCandidatesCloseArrivesInTheCallersClock() throws {
+        let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
+
+        monitor.ingest(frame(at: 12_345.5, [down(1)]))
+
+        let close = try #require(monitor.candidates[ContactNumber(value: 1)])
+        #expect(abs(close.timeIntervalSinceNow - Thresholds().tapWindow) < 0.05)
+    }
+
+    /// A cohort times out with nothing arriving, so candidacy must end on the alarm or a resting
+    /// hand's dots stay lit.
+    @Test func theAlarmFiringOnARestingHandEndsItsCandidacies() {
+        let alarm = HandWoundAlarm()
+        let monitor = TrackpadMonitor(alarm: alarm)
+
+        monitor.ingest(frame(at: 0, [down(1), down(2), down(3)]))
+        #expect(!monitor.candidates.isEmpty)
+
+        alarm.fire()
+
+        #expect(monitor.candidates.isEmpty)
+    }
+
+    /// Forgetting answers with nothing, so clearing the kept copy is the one line `deliver` cannot
+    /// write.
+    @Test func trackpadsForgottenClearsTheCandidates() {
+        let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
+
+        monitor.ingest(frame(at: 0, [down(1), down(2)]))
+        monitor.notice(.trackpadsForgotten)
+
+        #expect(monitor.candidates.isEmpty)
+    }
+
+    // MARK: - A gap in the stream, and what the engine must forget across it
+
+    /// A contact kept across the gap would join the next cohort: a three-finger tap read as four,
+    /// never accepted.
+    @Test func aContactFromBeforeTheGapDoesNotJoinTheTapAfterIt() {
+        let monitor = TrackpadMonitor(alarm: HandWoundAlarm())
+        let reported = Reported()
+        _ = monitor.subscribe(recognition: reported.report)
+
+        monitor.ingest(frame(at: 0, [down(1)]))
+        monitor.notice(.tapReenabled)
+
+        // Numbers nobody has used, as the sensor hands out after a gap: it carries its count on.
+        monitor.ingest(frame(at: 0.020, [down(2), down(3), down(4)]))
+        monitor.ingest(frame(at: 0.090, [up(2), up(3), up(4)]))
+
+        #expect(reported.recognitions.acceptances.map(\.fingers) == [3])
+    }
+
+    /// A cohort kept across the gap would report `.neverLifted` for a hand that did lift.
+    @Test func aCohortFromBeforeTheGapIsNeverRefused() {
+        let alarm = HandWoundAlarm()
+        let monitor = TrackpadMonitor(alarm: alarm)
+        let reported = Reported()
+        _ = monitor.subscribe(recognition: reported.report)
+
+        monitor.ingest(frame(at: 0, [down(1), down(2), down(3)]))
+        monitor.notice(.tapReenabled)
+
+        #expect(alarm.setFor == nil)
+
+        // Past the tap window, when a cohort still down is given up on.
+        monitor.ingest(frame(at: 0.500, [down(4)]))
+
+        #expect(reported.recognitions.refusals.isEmpty)
     }
 }

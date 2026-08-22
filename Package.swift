@@ -53,14 +53,17 @@ let package = Package(
         // Out of `App/`: what it decides (drop an unchanged frame, forget what a departure
         // invalidated) fails by writing more, which no reader of a log would notice.
         .target(name: "Logging", dependencies: ["TrackpadSensor", "Recogniser", "Frames"]),
-        .testTarget(name: "LoggingTests", dependencies: ["Logging", "TrackpadSensor", "Recogniser", "Frames"]),
+        .testTarget(
+            name: "LoggingTests",
+            dependencies: ["Logging", "TrackpadSensor", "Recogniser", "Frames", "Authoring"]
+        ),
 
         // Depends on nothing: what is offered is a decision about the product, not about the glass.
         .target(name: "Mappings"),
         .testTarget(name: "MappingsTests", dependencies: ["Mappings"]),
 
         .target(name: "Recordings", dependencies: ["Frames"], path: "Tools/Recordings", resources: [.copy("Resources")]),
-        .testTarget(name: "RecordingsTests", dependencies: ["Recordings", "Frames"]),
+        .testTarget(name: "RecordingsTests", dependencies: ["Recordings", "Frames", "Authoring"]),
 
         // One implementation, used by the suite and by the instrument alike.
         .target(name: "Scoring", dependencies: ["Recordings", "Recogniser", "Frames", "Mappings"], path: "Tools/Scoring"),

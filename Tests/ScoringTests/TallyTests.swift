@@ -38,10 +38,10 @@ import Testing
 
     @Test func refusalsAreCountedByFingerCountAndReasonTogether() {
         let tally = tallied(
-            .tapRefused(cohort(fingers: 3), .travelled),
-            .tapRefused(cohort(fingers: 3), .travelled),
-            .tapRefused(cohort(fingers: 3), .staggeredLift),
-            .tapRefused(cohort(fingers: 4), .travelled)
+            .tapRefused(.travelled, cohort(fingers: 3)),
+            .tapRefused(.travelled, cohort(fingers: 3)),
+            .tapRefused(.staggeredLift, cohort(fingers: 3)),
+            .tapRefused(.travelled, cohort(fingers: 4))
         )
 
         #expect(tally.refusals[RefusalKind(fingers: 3, reason: .travelled)] == 2)
@@ -55,8 +55,8 @@ import Testing
             .gesture(Gesture(fingers: 1, taps: 1)),
             .gesture(Gesture(fingers: 2, taps: 1)),
             .gesture(three),
-            .tapRefused(cohort(fingers: 2), .travelled),
-            .tapRefused(cohort(fingers: 3), .travelled)
+            .tapRefused(.travelled, cohort(fingers: 2)),
+            .tapRefused(.travelled, cohort(fingers: 3))
         )
 
         #expect(tally.offeredGestures == [three])
@@ -71,12 +71,12 @@ import Testing
     /// All at the same instant; times are the corpus's question.
     private func tallied(_ outcomes: Recognition.Outcome...) -> Tally {
         var tally = Tally()
-        tally.absorb(outcomes.map { Recognition(time: 0, outcome: $0) })
+        tally.absorb(outcomes.map { Recognition(outcome: $0, time: 0) })
         return tally
     }
 
     /// Only the finger count matters here; `@testable` keeps the metrics' initialiser internal.
     private func cohort(fingers: Int) -> CohortMetrics {
-        CohortMetrics(fingers: fingers, duration: 0, liftSpread: 0, maxTravel: 0, span: 0)
+        CohortMetrics(fingers: fingers, maxTravel: 0, liftSpread: 0, duration: 0, span: 0)
     }
 }

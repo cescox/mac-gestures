@@ -118,6 +118,51 @@ import Scoring
         #expect(lifted.acceptances.map(\.maxTravel) == [0])
     }
 
+    // MARK: - Who is still a candidate
+
+    /// Candidacy is answered with the deadline, never read, so no caller can hold a stale one.
+    @Test func aCohortsMembersAreCandidatesUntilItResolves() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        let landed = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
+        #expect(landed.candidates.keys.map(\.value).sorted() == [1, 2, 3])
+        #expect(landed.candidates.values.allSatisfy { $0 == Thresholds().tapWindow })
+
+        let lifted = recogniser.ingest(frame(at: 0.07, [up(1), up(2), up(3)]))
+        #expect(lifted.candidates.isEmpty)
+    }
+
+    /// The lockout the live pad shows: a late contact stays on the glass, is no member, and opens
+    /// no cohort.
+    @Test func aContactLandingAfterTheLandWindowIsNoCandidate() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        _ = recogniser.ingest(frame(at: 0, [down(1), down(2)]))
+        let late = recogniser.ingest(frame(at: 0.081, [down(3)]))
+
+        #expect(late.candidates.keys.map(\.value).sorted() == [1, 2])
+    }
+
+    /// A cohort is judged whole once every member has left, so lifting first decides nothing.
+    @Test func aMemberThatLiftedEarlyIsStillACandidate() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
+        let oneUp = recogniser.ingest(frame(at: 0.03, [up(1)]))
+
+        #expect(oneUp.candidates.keys.map(\.value).sorted() == [1, 2, 3])
+    }
+
+    /// A wake with no frame in it must end candidacy: nothing more arrives from a resting hand.
+    @Test func aWakeAbandoningAStaleCohortEndsItsCandidacies() {
+        var recogniser = TrackpadRecogniser(trackpad: builtInTrackpad)
+
+        _ = recogniser.ingest(frame(at: 0, [down(1), down(2), down(3)]))
+        let woke = recogniser.wake(at: Thresholds().tapWindow)
+
+        #expect(woke.candidates.isEmpty)
+    }
+
     // MARK: - The four ways a cohort is refused
 
     @Test func aTapStayingInsideTheTravelCapIsStillATap() {
@@ -373,7 +418,7 @@ import Scoring
     /// The times are hours apart to show that a recogniser holds no absolute time of its own.
     @Test func aRecogniserHoldsNoAbsoluteTimeOfItsOwn() {
         var built = TrackpadRecogniser(trackpad: builtInTrackpad)
-        var external = TrackpadRecogniser(trackpad: Size(millimetresWide: 156, high: 110))
+        var external = TrackpadRecogniser(trackpad: externalTrackpad)
 
         _ = built.ingest(frame(at: 10, on: 1, [down(1), down(2), down(3)]))
         _ = external.ingest(frame(at: 90_000, on: 2, [down(4), down(5)]))

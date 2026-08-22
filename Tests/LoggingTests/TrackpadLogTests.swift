@@ -1,3 +1,4 @@
+import Authoring
 import Foundation
 import Frames
 import Testing
@@ -14,10 +15,10 @@ import Testing
     @Test func aFrameWithTheSameContactsAsTheLastIsNotLoggedAgain() {
         let (log, lines) = collecting()
 
-        log.report(frame(contacts: [down(1)]))
+        log.report(frame(at: 0, [down(1)]))
         let afterFirst = lines.count
-        log.report(frame(contacts: [down(1)], at: 0.1))
-        log.report(frame(contacts: [down(1)], at: 0.2))
+        log.report(frame(at: 0.1, [down(1)]))
+        log.report(frame(at: 0.2, [down(1)]))
 
         #expect(lines.count == afterFirst)
     }
@@ -25,9 +26,9 @@ import Testing
     @Test func aContactLandingIsAChangeAndIsLogged() {
         let (log, lines) = collecting()
 
-        log.report(frame(contacts: [down(1)]))
+        log.report(frame(at: 0, [down(1)]))
         let afterFirst = lines.count
-        log.report(frame(contacts: [down(1), down(2)], at: 0.1))
+        log.report(frame(at: 0.1, [down(1), down(2)]))
 
         #expect(lines.count == afterFirst + 1)
     }
@@ -35,9 +36,9 @@ import Testing
     @Test func aContactLiftingIsAChangeEvenThoughTheNumbersMatch() {
         let (log, lines) = collecting()
 
-        log.report(frame(contacts: [down(1)]))
+        log.report(frame(at: 0, [down(1)]))
         let afterFirst = lines.count
-        log.report(frame(contacts: [lifted(1)], at: 0.1))
+        log.report(frame(at: 0.1, [up(1)]))
 
         #expect(lines.count == afterFirst + 1)
     }
@@ -45,10 +46,10 @@ import Testing
     @Test func eachTrackpadIsComparedOnlyAgainstItself() {
         let (log, lines) = collecting()
 
-        log.report(frame(trackpad: 1, contacts: [down(1)]))
-        log.report(frame(trackpad: 2, contacts: [down(1)], at: 0.1))
+        log.report(frame(at: 0, on: 1, [down(1)]))
+        log.report(frame(at: 0.1, on: 2, [down(1)]))
         let afterBoth = lines.count
-        log.report(frame(trackpad: 1, contacts: [down(1)], at: 0.2))
+        log.report(frame(at: 0.2, on: 1, [down(1)]))
 
         #expect(lines.count == afterBoth)
     }
@@ -56,7 +57,7 @@ import Testing
     @Test func theFirstFrameFromATrackpadAnnouncesIt() {
         let (log, lines) = collecting()
 
-        log.report(frame(contacts: [down(1)]))
+        log.report(frame(at: 0, [down(1)]))
 
         #expect(lines.contains { $0.contains("first seen") })
     }
@@ -64,8 +65,8 @@ import Testing
     @Test func aSecondFrameFromTheSameTrackpadDoesNotAnnounceItAgain() {
         let (log, lines) = collecting()
 
-        log.report(frame(contacts: [down(1)]))
-        log.report(frame(contacts: [down(1), down(2)], at: 0.1))
+        log.report(frame(at: 0, [down(1)]))
+        log.report(frame(at: 0.1, [down(1), down(2)]))
 
         #expect(lines.filter { $0.contains("first seen") }.count == 1)
     }
@@ -75,21 +76,21 @@ import Testing
     /// Keyed on trackpad numbers that are never reissued: a stale shape would meet new hardware.
     @Test func trackpadsForgottenClearsWhatWasRemembered() {
         let (log, lines) = collecting()
-        log.report(frame(contacts: [down(1)]))
+        log.report(frame(at: 0, [down(1)]))
 
         log.report(Notice.trackpadsForgotten)
-        log.report(frame(contacts: [down(1)], at: 0.1))
+        log.report(frame(at: 0.1, [down(1)]))
 
         #expect(lines.filter { $0.contains("first seen") }.count == 2)
     }
 
     @Test func theOtherNoticesLeaveWhatWasRememberedStanding() {
         let (log, lines) = collecting()
-        log.report(frame(contacts: [down(1)]))
+        log.report(frame(at: 0, [down(1)]))
 
         log.report(Notice.tapReenabled)
         log.report(Notice.departuresUnwatched)
-        log.report(frame(contacts: [down(1)], at: 0.1))
+        log.report(frame(at: 0.1, [down(1)]))
 
         #expect(lines.filter { $0.contains("first seen") }.count == 1)
     }
@@ -112,7 +113,7 @@ import Testing
     @Test func aRefusalIsLoggedUnderTheNameItIsTalliedBy() {
         let (log, lines) = collecting()
 
-        log.report(recognition(at: 1, .tapRefused(cohort(fingers: 3), .staggeredLift)))
+        log.report(recognition(at: 1, .tapRefused(.staggeredLift, cohort(fingers: 3))))
 
         #expect(lines[0].contains("staggeredLift"), "logged as \"\(lines[0])\"")
     }
@@ -138,7 +139,7 @@ import Testing
     @Test func everyRecognitionIsLoggedAtTheInstantItSettled() {
         let outcomes: [Recognition.Outcome] = [
             .tapAccepted(cohort(fingers: 3), members: members(3)),
-            .tapRefused(cohort(fingers: 3), .travelled),
+            .tapRefused(.travelled, cohort(fingers: 3)),
             .gesture(Gesture(fingers: 3, taps: 1)),
         ]
         for outcome in outcomes {
@@ -201,39 +202,19 @@ import Testing
         #expect(lines.count == 2)
     }
 
-    // MARK: - Frames written by hand
+    // MARK: - Written by hand
 
-    /// A reference box, so reading it after the fact sees everything the log wrote.
     private func collecting() -> (TrackpadLog, Lines) {
         let lines = Lines()
         return (TrackpadLog { lines.append($0) }, lines)
     }
 
-    private func frame(
-        trackpad: Int = 1, contacts: [Contact], at time: TimeInterval = 0
-    ) -> Frame {
-        Frame(
-            trackpad: TrackpadNumber(value: trackpad),
-            size: Size(pointsWide: 442, pointsHigh: 312),
-            time: time,
-            contacts: contacts
-        )
-    }
-
-    private func down(_ number: Int) -> Contact {
-        Contact(number: ContactNumber(value: number), position: Point(x: 0.5, y: 0.5), phase: .down)
-    }
-
-    private func lifted(_ number: Int) -> Contact {
-        Contact(number: ContactNumber(value: number), position: Point(x: 0.5, y: 0.5), phase: .lifted)
-    }
-
     private func recognition(at time: TimeInterval, _ outcome: Recognition.Outcome) -> Recognition {
-        Recognition(time: time, outcome: outcome)
+        Recognition(outcome: outcome, time: time)
     }
 
     private func cohort(fingers: Int) -> CohortMetrics {
-        CohortMetrics(fingers: fingers, duration: 0.05, liftSpread: 0.01, maxTravel: 1.2, span: 40)
+        CohortMetrics(fingers: fingers, maxTravel: 1.2, liftSpread: 0.01, duration: 0.05, span: 40)
     }
 
     private func members(_ fingers: Int) -> [ContactNumber] {

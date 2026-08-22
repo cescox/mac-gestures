@@ -4,6 +4,9 @@ import Frames
 /// The 157×97 mm built-in pad most recordings were made on.
 public let builtInTrackpad = Size(millimetresWide: 157, high: 97)
 
+/// The external trackpad, for the tests about two trackpads that differ.
+public let externalTrackpad = Size(millimetresWide: 156, high: 110)
+
 /// Position is given only by tests about position: travel is measured from each contact's landing.
 public func down(_ number: Int, x: Double = 0.5, y: Double = 0.6) -> Contact {
     contact(number, x: x, y: y, phase: .down)
@@ -25,10 +28,17 @@ public func afterTravelling(_ distance: Millimetres) -> Double {
     0.5 + distance.value / builtInTrackpad.width
 }
 
-public func frame(at time: TimeInterval, on trackpad: Int = 1, _ contacts: [Contact]) -> Frame {
+/// A size is named only by a test about the size itself; everything else takes the built-in
+/// trackpad, so a millimetre means one thing in every suite.
+public func frame(
+    at time: TimeInterval,
+    on trackpad: Int = 1,
+    size: Size = builtInTrackpad,
+    _ contacts: [Contact]
+) -> Frame {
     Frame(
         trackpad: TrackpadNumber(value: trackpad),
-        size: builtInTrackpad,
+        size: size,
         time: time,
         contacts: contacts
     )

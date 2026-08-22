@@ -29,8 +29,8 @@ public extension [Recognition] {
         compactMap(\.acceptance)
     }
 
-    var refusals: [(metrics: CohortMetrics, reason: RefusalReason)] {
-        compactMap { if case let .tapRefused(metrics, reason) = $0.outcome { (metrics, reason) } else { nil } }
+    var refusals: [(reason: RefusalReason, metrics: CohortMetrics)] {
+        compactMap { if case let .tapRefused(reason, metrics) = $0.outcome { (reason, metrics) } else { nil } }
     }
 
     var gestures: [Gesture] {

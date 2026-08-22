@@ -97,7 +97,9 @@ struct Instrument {
         switch (fingers, taps, times, performed) {
         case let (fingers?, taps?, times?, nil):
             guard let established else {
-                fail("a count says how it was established — --established stated, read-back or recalled")
+                fail("""
+                a count says how it was established — --established \(words(of: Claim.Established.self))
+                """)
             }
             return .counted(.init(
                 fingers: fingers, taps: taps, times: times,
@@ -116,11 +118,9 @@ struct Instrument {
     }
 
     private static func uncounted(_ text: String) -> Claim.Uncounted {
-        switch text {
-        case "provocation": .provocation
-        case "staged-normality": .stagedNormality
-        case "incidental": .incidental
-        default: fail("--performed wants provocation, staged-normality or incidental, not \(text)")
+        guard let uncounted = Claim.Uncounted(rawValue: text) else {
+            fail("--performed wants \(words(of: Claim.Uncounted.self)), not \(text)")
         }
+        return uncounted
     }
 }

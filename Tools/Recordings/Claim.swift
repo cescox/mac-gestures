@@ -30,16 +30,18 @@ public enum Claim: Equatable, Sendable {
         }
     }
 
-    public enum Established: Sendable {
+    /// How the count was established, in the words a person types and reads back. `Format` keeps
+    /// its own copy for the wire, so a recording written now still decodes when this type changes.
+    public enum Established: String, CaseIterable, Sendable {
         case stated
-        case readBack
+        case readBack = "read-back"
         case recalled
     }
 
-    /// How a stretch with nothing countable in it was performed; this admits it as evidence.
-    public enum Uncounted: Sendable {
+    /// The raw values are the words a person types; `Format` keeps its own copy for the wire.
+    public enum Uncounted: String, CaseIterable, Sendable {
         case provocation
-        case stagedNormality
+        case stagedNormality = "staged-normality"
         case incidental
     }
 }

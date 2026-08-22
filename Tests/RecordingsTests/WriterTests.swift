@@ -1,5 +1,5 @@
+import Authoring
 import Foundation
-import Frames
 import Recordings
 import Testing
 
@@ -35,8 +35,8 @@ import Testing
     @Test func everyTrackpadInTheFileIsDeclaredWithItsSize() throws {
         try inATemporaryFile { url in
             let writer = try #require(Recording.Writer(at: url))
-            writer.write(frame(at: 1, on: 1, [down(1)], size: Size(millimetresWide: 157, high: 97)))
-            writer.write(frame(at: 2, on: 2, [down(2)], size: Size(millimetresWide: 156, high: 110)))
+            writer.write(frame(at: 1, on: 1, [down(1)]))
+            writer.write(frame(at: 2, on: 2, size: externalTrackpad, [down(2)]))
             writer.finish(note: "", claims: [])
 
             let declared = try Recording(at: url).declaration()
@@ -102,19 +102,4 @@ private func inATemporaryFile<Result>(_ body: (URL) throws -> Result) rethrows -
     let url = URL(filePath: NSTemporaryDirectory()).appending(path: "\(UUID().uuidString).jsonl")
     defer { try? FileManager.default.removeItem(at: url) }
     return try body(url)
-}
-
-private func frame(
-    at time: TimeInterval, on trackpad: Int, _ contacts: [Contact],
-    size: Size = Size(millimetresWide: 157, high: 97)
-) -> Frame {
-    Frame(trackpad: TrackpadNumber(value: trackpad), size: size, time: time, contacts: contacts)
-}
-
-private func down(_ number: Int, x: Double = 0.5, y: Double = 0.6) -> Contact {
-    Contact(number: ContactNumber(value: number), position: Point(x: x, y: y), phase: .down)
-}
-
-private func up(_ number: Int, x: Double = 0.5, y: Double = 0.6) -> Contact {
-    Contact(number: ContactNumber(value: number), position: Point(x: x, y: y), phase: .lifted)
 }

@@ -1,5 +1,6 @@
 import Authoring
 import Foundation
+import Frames
 
 @testable import Recogniser
 
@@ -11,7 +12,7 @@ extension Tapping {
         _ fingers: Int,
         at time: TimeInterval,
         on recogniser: inout TrackpadRecogniser
-    ) -> (recognitions: [Recognition], nextWake: TimeInterval?) {
+    ) -> (recognitions: [Recognition], candidates: [ContactNumber: TimeInterval], nextWake: TimeInterval?) {
         let tapped = tap(fingers, at: time)
         _ = recogniser.ingest(tapped.landing)
         return recogniser.ingest(tapped.lifting)
@@ -23,7 +24,7 @@ extension Tapping {
         on trackpad: Int = 1,
         at time: TimeInterval,
         through recogniser: inout Recogniser
-    ) -> (recognitions: [Recognition], nextWake: TimeInterval?) {
+    ) -> (recognitions: [Recognition], candidates: [ContactNumber: TimeInterval], nextWake: TimeInterval?) {
         let tapped = tap(fingers, at: time, on: trackpad)
         _ = recogniser.ingest(tapped.landing)
         return recogniser.ingest(tapped.lifting)

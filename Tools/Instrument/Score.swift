@@ -70,7 +70,7 @@ extension Instrument {
         let recognised = tally.gestures.count { $0 == gesture }
         return String(
             format: "%@  multi %.0f ms  %@  %d / %d  %.0f%%",
-            recording.name, thresholds.multiTapInterval * 1000, describe(gesture),
+            recording.name, thresholds.multiTapInterval * 1000, "\(gesture)",
             recognised, count, Double(recognised) / Double(count) * 100
         )
     }
@@ -81,7 +81,7 @@ extension Instrument {
         var lines = [heading(recording, over: frames, at: thresholds), "", "GESTURES"]
 
         lines += tally.streaks.isEmpty ? ["  nothing"] : tally.streaks.map {
-            "  \(describe($0.gesture))  ×\($0.times)"
+            "  \($0.gesture)  ×\($0.times)"
         }
 
         lines += ["", "REFUSALS"]
@@ -124,10 +124,6 @@ extension Instrument {
             recording.name, frames.count, last.time - first.time,
             trackpads.joined(separator: "  "), thresholds.multiTapInterval * 1000
         )
-    }
-
-    private static func describe(_ gesture: Gesture) -> String {
-        "\(gesture.fingers)F ×\(gesture.taps)"
     }
 
     /// Min to max: a median says how it usually goes, a maximum how close it came.

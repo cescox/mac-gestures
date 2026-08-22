@@ -58,6 +58,17 @@ struct Arguments {
     var unread: [String] { words }
 }
 
+/// The words a flag takes, listed as a person reads them: `stated, read-back or recalled`.
+///
+/// Built from the type the parse rejects against, so a message and the parse cannot come apart.
+func words<Word: CaseIterable & RawRepresentable>(of: Word.Type) -> String
+where Word.RawValue == String {
+    let all = Word.allCases.map(\.rawValue)
+    guard let last = all.last else { return "" }
+    guard all.count > 1 else { return last }
+    return all.dropLast().joined(separator: ", ") + " or " + last
+}
+
 /// Says what went wrong and stops: for a mistyped command, refusing beats guessing.
 func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("\(message)\n".utf8))

@@ -20,10 +20,10 @@ let sensor = TrackpadSensor(report: trackpadMonitor.ingest, notice: trackpadMoni
 let listening = Listening(start: { sensor.start() }, stop: { sensor.stop() }, retry: TimerRetry())
 let statusItem = StatusItem(listening: listening)
 
-// Each permanent listener is told directly, never one through the other. `permanent` is for a
-// listener that lives as long as the app; one that comes and goes subscribes.
-trackpadMonitor.permanent(frame: log.report, notice: log.report, recognition: log.report)
-trackpadMonitor.permanent(
+// Each listener is told directly. Neither token is kept, so these live as long as the app; a
+// listener that comes and goes spends its token when it goes.
+_ = trackpadMonitor.subscribe(frame: log.report, notice: log.report, recognition: log.report)
+_ = trackpadMonitor.subscribe(
     frame: statusItem.record,
     notice: statusItem.record,
     recognition: statusItem.record

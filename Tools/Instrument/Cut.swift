@@ -87,12 +87,10 @@ extension Instrument {
     }
 
     private static func established(_ text: String) -> Claim.Established {
-        switch text {
-        case "stated": .stated
-        case "read-back": .readBack
-        case "recalled": .recalled
-        default: fail("--established wants stated, read-back or recalled, not \(text)")
+        guard let established = Claim.Established(rawValue: text) else {
+            fail("--established wants \(words(of: Claim.Established.self)), not \(text)")
         }
+        return established
     }
 
     /// A day, which is all anyone knows about when an undeclared recording was made.

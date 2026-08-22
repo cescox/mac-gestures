@@ -41,7 +41,7 @@ enum Diagnosis {
     static func streaks(of tally: Tally) -> [String] {
         tally.streaks.isEmpty
             ? ["  nothing"]
-            : tally.streaks.map { "  \($0.gesture.fingers)F ×\($0.gesture.taps)  ×\($0.times)" }
+            : tally.streaks.map { "  \($0.gesture)  ×\($0.times)" }
     }
 
     /// Burst lines locate a run in the file; the silence before each is where a cut can honestly
@@ -79,10 +79,10 @@ enum Diagnosis {
         case let .tapAccepted(metrics, _):
             String(format: "tap %dF  travel %.1f mm  lift %.0f ms",
                    metrics.fingers, metrics.maxTravel.value, metrics.liftSpread * 1000)
-        case let .tapRefused(metrics, reason):
+        case let .tapRefused(reason, metrics):
             "refused \(metrics.fingers)F  \(reason)"
         case let .gesture(gesture):
-            "\(gesture.fingers)F ×\(gesture.taps)"
+            "\(gesture)"
         }
     }
 }
