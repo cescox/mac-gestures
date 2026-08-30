@@ -13,6 +13,7 @@ final class Assembly {
     let listening: Listening
     let inputMonitoring: InputMonitoring
     let trackpadMonitor: TrackpadMonitor
+    let settingsStore: SettingsStore
     let reported: Reported
     /// Debug builds only; nil in a release build.
     let summary: DebugSummary?
@@ -26,7 +27,12 @@ final class Assembly {
     private var settings: Window?
 
     init() {
+        // Before anything that judges by a setting: Debug Logging off must also silence the
+        // registry line.
+        let loaded = SettingsStore.load(from: .standard)
+
         log = TrackpadLog()
+        log.isOn = loaded.isLogging
         log.report(Trackpad.all())
 
         // Debug builds only: the summary and the recording are scaffolding, and these blocks are
@@ -34,7 +40,7 @@ final class Assembly {
         #if DEBUG
         summary = DebugSummary()
         recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
-        recording?.isOn = true
+        recording?.isOn = loaded.isRecording
         #else
         summary = nil
         recording = nil
@@ -48,8 +54,9 @@ final class Assembly {
         let recording = recording
         let log = log
         let reported = reported
+        // The monitor takes the loaded thresholds, not the shipped defaults.
         trackpadMonitor = TrackpadMonitor(
-            thresholds: Thresholds(),
+            thresholds: loaded.thresholds,
             clock: Clock(),
             stream: { readings, samples, time in
                 recording?.take(readings, at: time)
@@ -67,11 +74,26 @@ final class Assembly {
             summary?.record(outcome)
         }
 
+        // `isOn` starts wherever the store says: a relaunch with the switch left off must not
+        // attempt the tap.
         let monitor = trackpadMonitor
         listening = Listening(
             start: { monitor.start() },
             stop: { monitor.stop() },
-            clock: Clock()
+            clock: Clock(),
+            isOn: loaded.isOn
+        )
+
+        // Built after `listening` so it can push into it: the store is what tells `Listening` when
+        // the app is switched on or off.
+        let listening = listening
+        settingsStore = SettingsStore(
+            defaults: .standard,
+            loaded: loaded,
+            pushThresholds: { monitor.set(thresholds: $0) },
+            pushOn: { listening.isOn = $0 },
+            pushLogging: { log.isOn = $0 },
+            pushRecording: { recording?.isOn = $0 }
         )
 
         // The launch read of the permission: only a process that has not yet asked gets an honest
@@ -106,6 +128,7 @@ final class Assembly {
                 listening: listening,
                 trackpadMonitor: trackpadMonitor,
                 reported: reported,
+                settingsStore: settingsStore,
                 whenClosed: { [weak self] in
                     self?.settings = nil
                     // Back to the resting policy: the Dock icon belongs to the window, not the app.

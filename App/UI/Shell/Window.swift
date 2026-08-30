@@ -28,6 +28,8 @@ final class Window: NSWindowController {
     private static let frameName = NSWindow.FrameAutosaveName("Window")
 
     private let listening: Listening
+    /// Written to rather than `listening`, so the switch's position survives a relaunch.
+    private let settingsStore: SettingsStore
     private let split: NSSplitViewController
     private let whenClosed: @MainActor () -> Void
 
@@ -35,9 +37,11 @@ final class Window: NSWindowController {
         listening: Listening,
         trackpadMonitor: TrackpadMonitor,
         reported: Reported,
+        settingsStore: SettingsStore,
         whenClosed: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
+        self.settingsStore = settingsStore
         self.whenClosed = whenClosed
 
         // Built before its content so a selected row can retitle it. Captured weakly below, or the
@@ -156,7 +160,7 @@ final class Window: NSWindowController {
     }
 
     @objc private func toggle(_ sender: NSSwitch) {
-        listening.isOn = sender.state == .on
+        settingsStore.settings.isOn = sender.state == .on
     }
 }
 
