@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
-import TrackpadMonitor
-import TrackpadSensor
+import Trackpads
 
 /// The app's window, in the shape of System Settings: a sidebar of pages and an on/off switch.
 /// Built when asked for and dropped when closed; only the frame survives.
@@ -32,7 +31,12 @@ final class Window: NSWindowController {
     private let split: NSSplitViewController
     private let whenClosed: @MainActor () -> Void
 
-    init(listening: Listening, trackpadMonitor: TrackpadMonitor, whenClosed: @escaping @MainActor () -> Void) {
+    init(
+        listening: Listening,
+        trackpadMonitor: TrackpadMonitor,
+        reported: Reported,
+        whenClosed: @escaping @MainActor () -> Void
+    ) {
         self.listening = listening
         self.whenClosed = whenClosed
 
@@ -47,10 +51,10 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        let content = NSHostingController(rootView: Showing(page: .opening, trackpadMonitor: trackpadMonitor))
+        let content = NSHostingController(rootView: Showing(page: .opening, trackpadMonitor: trackpadMonitor, reported: reported))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
-                content.rootView = Showing(page: page, trackpadMonitor: trackpadMonitor)
+                content.rootView = Showing(page: page, trackpadMonitor: trackpadMonitor, reported: reported)
                 window?.title = page.title
             })
         )

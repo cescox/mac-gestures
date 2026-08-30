@@ -1,8 +1,9 @@
 import Foundation
-import Frames
+import Recognition
+import Trackpads
 // Scoped: `SwiftUI` declares a `Gesture` of its own, and the module name is shadowed by its type.
-import struct Recogniser.Gesture
-import struct Recogniser.Thresholds
+import struct Recognition.Gesture
+import struct Recognition.Thresholds
 import SwiftUI
 
 /// The scripted `Pad`: performs a gesture on a loop. It takes no monitor, so a hand on the

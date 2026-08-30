@@ -1,0 +1,92 @@
+import Recognition
+
+/// How a suite states what the stream reported, runs the engine dry, and reads what it answered.
+
+extension Recogniser {
+    /// Everything still owed once the stream stops. Not on the engine, because nothing in the
+    /// running app ever stops.
+    mutating func everythingStillOwed() -> [Outcome] {
+        var outcomes: [Outcome] = []
+        while let due = nextRead { outcomes += read([], at: due) }
+        return outcomes
+    }
+}
+
+extension [Outcome] {
+    var taps: [Tap] {
+        compactMap { if case let .tap(tap, _) = $0 { tap } else { nil } }
+    }
+
+    var gestures: [Gesture] {
+        compactMap { if case let .gesture(gesture, _) = $0 { gesture } else { nil } }
+    }
+
+    var travels: [Millimetres] {
+        compactMap { if case let .travelled(distance, _) = $0 { distance } else { nil } }
+    }
+
+    var instants: [Instant] {
+        map {
+            switch $0 {
+            case let .tap(_, at): at
+            case let .travelled(_, at): at
+            case let .gesture(_, at): at
+            }
+        }
+    }
+}
+
+/// What the stream is saying, so a suite names the change and this carries the rest.
+///
+/// One call is one whole report: a touch left out of it reads as a lift, so authoring touch by
+/// touch would pin the engine against a stream that does not exist.
+struct Reporting {
+    private struct Touching {
+        let touch: Int
+        let trackpad: Int
+        var position: Position
+    }
+
+    private var touching: [Touching] = []
+
+    mutating func lands(
+        _ touches: Int..., at position: Position = Position(x: 0, y: 0), on trackpad: Int = 1
+    ) -> [Sample] {
+        for touch in touches {
+            if let index = index(of: touch, on: trackpad) {
+                touching[index].position = position
+            } else {
+                touching.append(Touching(touch: touch, trackpad: trackpad, position: position))
+            }
+        }
+        return report()
+    }
+
+    mutating func lifts(
+        _ touches: Int..., at position: Position? = nil, on trackpad: Int = 1
+    ) -> [Sample] {
+        var leaving: [Sample] = []
+        for touch in touches {
+            guard let index = index(of: touch, on: trackpad) else { continue }
+            let left = touching.remove(at: index)
+            leaving.append(Sample(
+                touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
+                position: position ?? left.position, phase: .lifted
+            ))
+        }
+        return report() + leaving
+    }
+
+    private func index(of touch: Int, on trackpad: Int) -> Int? {
+        touching.firstIndex { $0.touch == touch && $0.trackpad == trackpad }
+    }
+
+    private func report() -> [Sample] {
+        touching.map {
+            Sample(
+                touch: Touch(value: $0.touch), trackpad: TrackpadNumber(value: $0.trackpad),
+                position: $0.position, phase: .down
+            )
+        }
+    }
+}

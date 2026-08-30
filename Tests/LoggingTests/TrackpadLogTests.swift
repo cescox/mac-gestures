@@ -1,72 +1,71 @@
-import Authoring
 import Foundation
-import Frames
+import Recognition
 import Testing
-@testable import TrackpadSensor
+@testable import Trackpads
 @testable import Logging
-@testable import Recogniser
+@testable import Recognition
 
 /// What the log decides to say, read off a collector rather than out of `os_log`.
 @Suite @MainActor struct TrackpadLogTests {
-    // MARK: - A frame is logged when it changes, and not otherwise
+    // MARK: - What is on a trackpad is logged when it changes, and not otherwise
 
     /// Mandatory, not tidiness: this runs inside the event tap's callback, and macOS disables a tap
     /// whose callback is slow.
-    @Test func aFrameWithTheSameContactsAsTheLastIsNotLoggedAgain() {
+    @Test func samplesWithTheSameTouchesAsTheLastAreNotLoggedAgain() {
         let (log, lines) = collecting()
 
-        log.report(frame(at: 0, [down(1)]))
-        let afterFirst = lines.count
-        log.report(frame(at: 0.1, [down(1)]))
-        log.report(frame(at: 0.2, [down(1)]))
+        log.report([down(1)], at: 0)
+        let after = lines.count
+        log.report([down(1)], at: 1)
 
-        #expect(lines.count == afterFirst)
+        #expect(lines.count == after)
     }
 
-    @Test func aContactLandingIsAChangeAndIsLogged() {
+    @Test func aTouchLandingIsAChangeAndIsLogged() {
         let (log, lines) = collecting()
 
-        log.report(frame(at: 0, [down(1)]))
-        let afterFirst = lines.count
-        log.report(frame(at: 0.1, [down(1), down(2)]))
+        log.report([down(1)], at: 0)
+        let after = lines.count
+        log.report([down(1), down(2)], at: 1)
 
-        #expect(lines.count == afterFirst + 1)
+        #expect(lines.count > after)
     }
 
-    @Test func aContactLiftingIsAChangeEvenThoughTheNumbersMatch() {
+    /// The numbers match on both sides of a lift, so the compared shape must carry the phase.
+    @Test func aTouchLiftingIsAChangeEvenThoughTheNumbersMatch() {
         let (log, lines) = collecting()
 
-        log.report(frame(at: 0, [down(1)]))
-        let afterFirst = lines.count
-        log.report(frame(at: 0.1, [up(1)]))
+        log.report([down(1)], at: 0)
+        let after = lines.count
+        log.report([up(1)], at: 1)
 
-        #expect(lines.count == afterFirst + 1)
+        #expect(lines.count > after)
     }
 
     @Test func eachTrackpadIsComparedOnlyAgainstItself() {
         let (log, lines) = collecting()
 
-        log.report(frame(at: 0, on: 1, [down(1)]))
-        log.report(frame(at: 0.1, on: 2, [down(1)]))
-        let afterBoth = lines.count
-        log.report(frame(at: 0.2, on: 1, [down(1)]))
+        log.report([down(1, on: 1)], at: 0)
+        log.report([down(2, on: 2)], at: 1)
+        let after = lines.count
+        log.report([down(1, on: 1)], at: 2)
 
-        #expect(lines.count == afterBoth)
+        #expect(lines.count == after)
     }
 
-    @Test func theFirstFrameFromATrackpadAnnouncesIt() {
+    @Test func theFirstSamplesFromATrackpadAnnounceIt() {
         let (log, lines) = collecting()
 
-        log.report(frame(at: 0, [down(1)]))
+        log.report([down(1, on: 3)], at: 0)
 
-        #expect(lines.contains { $0.contains("first seen") })
+        #expect(lines.contains { $0.contains("trackpad 3 first seen") })
     }
 
-    @Test func aSecondFrameFromTheSameTrackpadDoesNotAnnounceItAgain() {
+    @Test func aSecondReportFromTheSameTrackpadDoesNotAnnounceItAgain() {
         let (log, lines) = collecting()
 
-        log.report(frame(at: 0, [down(1)]))
-        log.report(frame(at: 0.1, [down(1), down(2)]))
+        log.report([down(1, on: 3)], at: 0)
+        log.report([down(1, on: 3), down(2, on: 3)], at: 1)
 
         #expect(lines.filter { $0.contains("first seen") }.count == 1)
     }
@@ -76,21 +75,21 @@ import Testing
     /// Keyed on trackpad numbers that are never reissued: a stale shape would meet new hardware.
     @Test func trackpadsForgottenClearsWhatWasRemembered() {
         let (log, lines) = collecting()
-        log.report(frame(at: 0, [down(1)]))
+        log.report([down(1)], at: 0)
 
         log.report(Notice.trackpadsForgotten)
-        log.report(frame(at: 0.1, [down(1)]))
+        log.report([down(1)], at: 0.1)
 
         #expect(lines.filter { $0.contains("first seen") }.count == 2)
     }
 
     @Test func theOtherNoticesLeaveWhatWasRememberedStanding() {
         let (log, lines) = collecting()
-        log.report(frame(at: 0, [down(1)]))
+        log.report([down(1)], at: 0)
 
         log.report(Notice.tapReenabled)
         log.report(Notice.departuresUnwatched)
-        log.report(frame(at: 0.1, [down(1)]))
+        log.report([down(1)], at: 0.1)
 
         #expect(lines.filter { $0.contains("first seen") }.count == 1)
     }
@@ -106,100 +105,95 @@ import Testing
         }
     }
 
-    // MARK: - What a recognition says
+    // MARK: - What an outcome says
 
-    /// The engine's own word for a refusal, never a sentence: refusals are tallied under these
-    /// names, and a reworded log could not be read against them.
-    @Test func aRefusalIsLoggedUnderTheNameItIsTalliedBy() {
+    @Test func aSwipeIsLoggedWithHowFarItWent() {
         let (log, lines) = collecting()
 
-        log.report(recognition(at: 1, .tapRefused(.staggeredLift, cohort(fingers: 3))))
+        log.report(.travelled(Millimetres(18.4), at: 0))
 
-        #expect(lines[0].contains("staggeredLift"), "logged as \"\(lines[0])\"")
+        #expect(lines.contains { $0.contains("travelled 18.4 mm") })
     }
 
     @Test func aGestureIsLoggedInTheNotationItIsCountedIn() {
         let (log, lines) = collecting()
 
-        log.report(recognition(at: 1, .gesture(Gesture(fingers: 3, taps: 2))))
+        log.report(.gesture(Gesture(fingers: 3, taps: 2), at: 0))
 
-        #expect(lines[0].contains("3F×2"), "logged as \"\(lines[0])\"")
+        #expect(lines.contains { $0.contains("gesture 3F×2") })
     }
 
-    @Test func anAcceptedTapCarriesWhatItWasJudgedOn() {
+    @Test func aTapCarriesWhatItWasJudgedOn() throws {
         let (log, lines) = collecting()
 
-        log.report(recognition(at: 1, .tapAccepted(cohort(fingers: 4), members: members(4))))
+        log.report(.tap(tap(fingers: 3), at: 0))
 
-        #expect(lines[0].contains("4F"), "logged as \"\(lines[0])\"")
-        #expect(lines[0].contains("ms"), "logged as \"\(lines[0])\"")
-        #expect(lines[0].contains("mm"), "logged as \"\(lines[0])\"")
+        let line = try #require(lines.filter { $0.contains("tap ") }.first)
+        #expect(line.contains("3F"))
+        #expect(line.contains("ms"))
+        #expect(line.contains("mm"))
     }
 
-    @Test func everyRecognitionIsLoggedAtTheInstantItSettled() {
-        let outcomes: [Recognition.Outcome] = [
-            .tapAccepted(cohort(fingers: 3), members: members(3)),
-            .tapRefused(.travelled, cohort(fingers: 3)),
-            .gesture(Gesture(fingers: 3, taps: 1)),
-        ]
-        for outcome in outcomes {
-            let (log, lines) = collecting()
-
-            log.report(recognition(at: 12.345, outcome))
-
-            #expect(lines[0].contains("12.345"), "logged as \"\(lines[0])\"")
-        }
-    }
-
-    // MARK: - The registry, read once at launch
-
-    /// Empty with a trackpad attached means the sandbox hides the registry.
-    @Test func anEmptyRegistryIsReportedRatherThanPassedOver() {
+    @Test func everyOutcomeIsLoggedAtTheInstantItSettled() {
         let (log, lines) = collecting()
 
-        log.report([Trackpad]())
+        log.report(.tap(tap(fingers: 2), at: 12.5))
+        log.report(.travelled(Millimetres(9), at: 13.25))
+        log.report(.gesture(Gesture(fingers: 2, taps: 1), at: 14))
 
-        #expect(lines.count == 1)
-        #expect(lines[0].contains("no trackpads"))
+        #expect(lines.filter { $0.contains("t=12.500") }.count == 1)
+        #expect(lines.filter { $0.contains("t=13.250") }.count == 1)
+        #expect(lines.filter { $0.contains("t=14.000") }.count == 1)
     }
 
-    @Test func aTrackpadIsLoggedWithWhatTheRegistryKnowsAboutIt() throws {
+    // MARK: - The registry, worded elsewhere
+
+    /// Lines, not trackpads: this module cannot see a `Trackpad`.
+    @Test func registryLinesAreWrittenAsTheyCome() {
         let (log, lines) = collecting()
-        let trackpad = try #require(Trackpad(properties: [
-            "Multitouch ID": NSNumber(value: 42),
-            "Product": "Magic Trackpad",
-            "Transport": "Bluetooth",
-            "SerialNumber": "aa-bb-cc",
-        ]))
 
-        log.report([trackpad])
-
-        #expect(lines.count == 1)
-        for known in ["42", "Magic Trackpad", "Bluetooth", "aa-bb-cc"] {
-            #expect(lines[0].contains(known), "\(known) is missing from \"\(lines[0])\"")
-        }
-    }
-
-    /// A line that left out a missing serial would read as a shorter trackpad, not a quieter one.
-    @Test func aFieldTheRegistryOmitsIsNamedRatherThanDropped() throws {
-        let (log, lines) = collecting()
-        let bare = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 7)]))
-
-        log.report([bare])
-
-        for absence in ["(no product name)", "(no transport)", "(no serial)"] {
-            #expect(lines[0].contains(absence), "\(absence) is missing from \"\(lines[0])\"")
-        }
-    }
-
-    @Test func everyAttachedTrackpadGetsItsOwnLine() throws {
-        let (log, lines) = collecting()
-        let one = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 1)]))
-        let two = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 2)]))
-
-        log.report([one, two])
+        log.report(registry: ["trackpad 1  Magic Trackpad", "trackpad 2  Built-in"])
 
         #expect(lines.count == 2)
+        #expect(lines[0].contains("Magic Trackpad"))
+    }
+
+    // MARK: - Switched off
+
+    /// Every kind of line, since one left ungated would keep a switched-off log writing.
+    @Test func nothingIsWrittenWhileLoggingIsSwitchedOff() throws {
+        let (log, lines) = collecting()
+        log.isOn = false
+
+        log.report([down(1)], at: 0)
+        log.report(.gesture(Gesture(fingers: 1, taps: 1), at: 0.1))
+        log.report(Notice.tapReenabled)
+        log.report(registry: ["trackpad 1"])
+
+        #expect(lines.isEmpty)
+    }
+
+    /// What a trackpad is is written once; a log turned on mid-session must introduce it again.
+    @Test func switchingLoggingBackOnIntroducesTheTrackpadAgain() {
+        let (log, lines) = collecting()
+
+        log.report([down(1)], at: 0)
+        log.isOn = false
+        log.report([down(1), down(2)], at: 0.1)
+        log.isOn = true
+        log.report([down(1), down(2), down(3)], at: 0.2)
+
+                #expect(lines.filter { $0.contains("first seen") }.count == 2)
+    }
+
+    @Test func settingTheSwitchToWhatItAlreadyIsForgetsNothing() {
+        let (log, lines) = collecting()
+
+        log.report([down(1)], at: 0)
+        log.isOn = true
+        log.report([down(1), down(2)], at: 0.1)
+
+        #expect(lines.filter { $0.contains("first seen") }.count == 1)
     }
 
     // MARK: - Written by hand
@@ -209,16 +203,31 @@ import Testing
         return (TrackpadLog { lines.append($0) }, lines)
     }
 
-    private func recognition(at time: TimeInterval, _ outcome: Recognition.Outcome) -> Recognition {
-        Recognition(outcome: outcome, time: time)
+    private func down(_ touch: Int, on trackpad: Int = 1) -> Sample {
+        Sample(
+            touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
+            position: Position(x: 10, y: 10), phase: .down
+        )
     }
 
-    private func cohort(fingers: Int) -> CohortMetrics {
-        CohortMetrics(fingers: fingers, maxTravel: 1.2, liftSpread: 0.01, duration: 0.05, span: 40)
+    private func up(_ touch: Int, on trackpad: Int = 1) -> Sample {
+        Sample(
+            touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
+            position: Position(x: 10, y: 10), phase: .lifted
+        )
     }
 
-    private func members(_ fingers: Int) -> [ContactNumber] {
-        (1...fingers).map { ContactNumber(value: $0) }
+    /// Built through the engine: nothing outside `Recognition` can make a `Tap`.
+    private func tap(fingers: Int) -> Tap {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        _ = recogniser.read((1 ... fingers).map { down($0) }, at: 0)
+        // A clear pad settles its group at the lift; one with a finger down waits the interval out.
+        let settled = recogniser.read((1 ... fingers).map { up($0) }, at: 0.070)
+            + recogniser.read([], at: 0.2)
+        for outcome in settled {
+            if case let .tap(tap, _) = outcome { return tap }
+        }
+        preconditionFailure("the engine settled no tap from a clean one")
     }
 }
 
@@ -228,6 +237,7 @@ private final class Lines {
     private var written: [String] = []
 
     var count: Int { written.count }
+    var isEmpty: Bool { written.isEmpty }
     subscript(index: Int) -> String { written[index] }
 
     func append(_ line: String) { written.append(line) }

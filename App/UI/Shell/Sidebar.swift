@@ -1,5 +1,4 @@
 import AppKit
-import Mappings
 import SwiftUI
 
 /// The pages, hosted inside the window's sidebar item: the offered gestures first, then the
@@ -105,7 +104,7 @@ private enum CountColumn {
     static let gap: CGFloat = 8
 
     static var width: CGFloat {
-        (1...Offered.tapCeiling)
+        Catalogue.tapCounts
             .map { NSString(string: Taps.label($0)).size(withAttributes: [.font: font]).width }
             .max() ?? 0
     }

@@ -1,0 +1,317 @@
+import Foundation
+
+/// Given what the stream reported and a time, says what happened. No clock, no run loop, no I/O.
+/// One door in: settle whatever fell due at this time, then take whatever arrived. The one owner of
+/// what is on the glass: a second would give one fact two lifetimes and deaths.
+public struct Recogniser {
+    /// One touch reported gone and down again inside this is one contact, not two. Also how long a
+    /// lifted contact is kept for its touch to come back while its group is still down. A group
+    /// that lifted whole is kept no time: a landing inside this interval is a new one.
+    public static let dropoutInterval: TimeInterval = 0.080
+
+    /// How near two contacts can be and still be two fingers: a touch reported farther than this
+    /// from its hidden contact is another finger that was given its number. A moving contact may
+    /// come back farther and be let go; travel refuses it anyway.
+    public static let fingerSpacing: Millimetres = 5
+
+    private var thresholds: Thresholds
+
+    /// Every contact in play: still down, or lifted and not yet in a settled tap.
+    private var contacts: [Contact] = []
+
+    /// The latest time any read has carried. Time must not run backwards, or passed deadlines
+    /// re-arm.
+    private var latest: Instant?
+
+    public private(set) var pending: PendingGesture?
+
+    public init(thresholds: Thresholds) {
+        self.thresholds = thresholds
+    }
+
+    // MARK: - The one door
+
+    /// Takes what the stream reported at `time`, and answers with everything that settled. An empty
+    /// read is time passing; reading early or twice is harmless.
+    public mutating func read(_ samples: [Sample], at time: Instant) -> [Outcome] {
+        let now = latest.map { max($0, time) } ?? time
+        latest = now
+
+        let owed = everythingOwed(by: now)
+        for sample in samples { take(sample, at: now) }
+        lift(whatIsMissingFrom: samples, at: now)
+        noteWhatWasHidden(at: now)
+        return owed + everythingOwed(by: now)
+    }
+
+    /// Settles every deadline due by `now`, in a loop: settling can create the next, already
+    /// overdue.
+    private mutating func everythingOwed(by now: Instant) -> [Outcome] {
+        var outcomes: [Outcome] = []
+        while let due = nextRead, due <= now { outcomes += settle(at: due) }
+        return outcomes
+    }
+
+    /// Applies to groups already in flight: membership is recomputed from the buffer on every read.
+    public mutating func set(thresholds: Thresholds) {
+        self.thresholds = thresholds
+    }
+
+    // MARK: - The readings
+
+    /// Every contact the engine has not concluded has left, each told when its group stops being
+    /// able to tap. A hidden or dropped one counts: reporting it gone would make its dot leave and
+    /// return. As of the last read, never live: a caller may hold a dropped contact one report too
+    /// long.
+    public var glass: [Contact] {
+        guard let now = latest else { return [] }
+
+        var expiry: [Int: Instant] = [:]
+        for group in groups(of: Array(contacts.indices), joinedBy: landedTogether) {
+            let expires = group.map { contacts[$0].landed }.min()! + thresholds.durationCap
+            for index in group { expiry[index] = expires }
+        }
+
+        return contacts.indices.compactMap { index in
+            guard isOnTheGlass(contacts[index], at: now) else { return nil }
+            var contact = contacts[index]
+            contact.expires = expiry[index]
+            return contact
+        }
+    }
+
+    /// Whether the engine still believes this contact is there. The reading and the merge both ask
+    /// it, so a contact cannot be off the glass yet still merge-able.
+    private func isOnTheGlass(_ contact: Contact, at now: Instant) -> Bool {
+        guard let lifted = contact.lifted else { return true }
+        return contact.hidden || now - lifted < Self.dropoutInterval
+    }
+
+    /// When to come back: the earlier of the next group settling and the counted gesture firing.
+    /// Nil when nothing is owed. A contact still down asks for nothing; its lift will.
+    public var nextRead: Instant? {
+        var due = settling.compactMap(settles)
+        if let pending, !isHeldBack(pending) { due.append(pending.fires) }
+        return due.min()
+    }
+
+    // MARK: - Reading the stream
+    private mutating func take(_ sample: Sample, at now: Instant) {
+        let index = contact(for: sample, at: now)
+        contacts[index].position = sample.position
+        contacts[index].travel = max(
+            contacts[index].travel, contacts[index].origin.distance(to: sample.position)
+        )
+        if sample.phase == .lifted { contacts[index].lifted = now }
+    }
+
+    /// Where this sample's contact sits: still down for that touch, else dropped or hidden, else
+    /// new. A hidden contact reported farther than a finger's spacing from where it was has left. A
+    /// touch number is reused across real lifts. The last eligible contact, not the first: one
+    /// touch's contacts never overlap.
+    private mutating func contact(for sample: Sample, at now: Instant) -> Int {
+        if let down = contacts.firstIndex(where: { $0.isOf(sample) && $0.lifted == nil }) {
+            return down
+        }
+        for index in contacts.indices
+        where contacts[index].isOf(sample) && contacts[index].hidden
+            && contacts[index].position.distance(to: sample.position) > Self.fingerSpacing {
+            contacts[index].hidden = false
+        }
+        if let dropped = contacts.lastIndex(where: {
+            $0.isOf(sample) && isOnTheGlass($0, at: now)
+        }) {
+            contacts[dropped].lifted = nil
+            contacts[dropped].hidden = false
+            return dropped
+        }
+        contacts.append(Contact(landing: sample, at: now))
+        return contacts.count - 1
+    }
+
+    /// Marks what this report hid: a contact gone that outlived the tap window while a younger one
+    /// is still down on its trackpad. Asked after the whole report is taken, so a same-report
+    /// landing counts.
+    private mutating func noteWhatWasHidden(at now: Instant) {
+        for index in contacts.indices where contacts[index].lifted == now {
+            let gone = contacts[index]
+            contacts[index].hidden = outlivedTheTapWindow(gone)
+                && contacts.contains { isYounger($0, than: gone) }
+        }
+    }
+
+    private func isYounger(_ contact: Contact, than other: Contact) -> Bool {
+        contact.trackpad == other.trackpad && contact.lifted == nil && contact.landed > other.landed
+    }
+
+    private func outlivedTheTapWindow(_ contact: Contact) -> Bool {
+        guard let lifted = contact.lifted else { return false }
+        return lifted - contact.landed > thresholds.durationCap
+    }
+
+    /// Lifts every contact the report left out, after `take`: a report lists every touch on the
+    /// glass. Scoped to the trackpads it is about, so an empty read never lifts a hand the stream
+    /// went quiet on: a dead stream must not read as a clean tap.
+    private mutating func lift(whatIsMissingFrom samples: [Sample], at now: Instant) {
+        let about = Set(samples.map(\.trackpad))
+
+        for index in contacts.indices
+        where contacts[index].lifted == nil
+            && about.contains(contacts[index].trackpad)
+            && !samples.contains(where: { contacts[index].isOf($0) }) {
+            contacts[index].lifted = now
+        }
+    }
+
+    // MARK: - Deciding
+
+    /// A group whose every contact has left, and when the last of them did.
+    private struct Settling {
+        /// Indices into `contacts`.
+        let held: [Int]
+        let lastLift: Instant
+        /// Whether a member outlived the tap window. Such a group can never be a tap, so it holds
+        /// nothing back and is kept a dropout interval past its lift for its touch to reopen.
+        let outlived: Bool
+        /// Whether the trackpad hid a member rather than the finger leaving.
+        let hidden: Bool
+    }
+
+    private var settling: [Settling] {
+        let lifted = contacts.indices.filter { contacts[$0].lifted != nil }
+        return groups(of: lifted, joinedBy: ofOneTap).map { held in
+            Settling(
+                held: held, lastLift: lastLift(of: held.map { contacts[$0] }),
+                outlived: held.contains { outlivedTheTapWindow(contacts[$0]) },
+                hidden: held.contains { contacts[$0].hidden }
+            )
+        }
+    }
+
+    /// When that group settles: its last lift, plus the dropout interval only while a member could
+    /// still flicker back. One that outlived the tap window can never be a tap: it is kept a
+    /// dropout interval past its own lift, never another's, since a rolling tap's first finger is
+    /// hidden like a thumb. A hidden one waits while a younger contact is down on its trackpad.
+    private func settles(_ group: Settling) -> Instant? {
+        if group.outlived {
+            // Members sit in landing order, so the first is what "younger" is measured from.
+            let first = contacts[group.held[0]]
+            if group.hidden, contacts.contains(where: { isYounger($0, than: first) }) { return nil }
+            return group.lastLift + Self.dropoutInterval
+        }
+        return mayFlickerBack(group) ? group.lastLift + Self.dropoutInterval : group.lastLift
+    }
+
+    /// Whether a member of that ended group could yet come back as a flicker rather than a new
+    /// landing: a companion is still down, or it is a lone contact and anything is. One that lifted
+    /// whole cannot flicker: a thumb lifts between a run's taps for less than a dropout interval,
+    /// and read as a flicker it would make every later tap count one finger short.
+    private func mayFlickerBack(_ group: Settling) -> Bool {
+        let companionDown = contacts.contains { other in
+            other.lifted == nil && group.held.contains { landedTogether(contacts[$0], other) }
+        }
+        return companionDown || group.held.count == 1 && contacts.contains { $0.lifted == nil }
+    }
+
+    /// Judges every group settled by `now`, in the order they finished.
+    private mutating func settle(at now: Instant) -> [Outcome] {
+        let ready = settling.filter { settles($0).map { $0 <= now } ?? false }
+            .sorted { $0.lastLift < $1.lastLift }
+        let groups = ready.map { $0.held.map { contacts[$0] } }
+        let settled = Set(ready.flatMap(\.held))
+        contacts = contacts.indices.filter { !settled.contains($0) }.map { contacts[$0] }
+
+        var outcomes = groups.flatMap { judge($0) }
+        if let pending, now >= pending.fires, !isHeldBack(pending) {
+            outcomes += fire(at: pending.fires)
+        }
+        return outcomes
+    }
+
+    /// What a settled group turns out to be. Whether it could ever tap is asked first; one that
+    /// could not publishes nothing, since anything drawing a contact has already shown that. Travel
+    /// is then the one refusal published, and only where it is the whole reason it failed.
+    private mutating func judge(_ members: [Contact]) -> [Outcome] {
+        let tap = Tap(contacts: members)
+        guard tap.duration <= thresholds.durationCap else { return [] }
+        guard tap.travel <= thresholds.travelCap else {
+            return [.travelled(tap.travel, at: tap.lifted)]
+        }
+        let displaced = count(tap)
+        return displaced + [.tap(tap, at: tap.lifted)]
+    }
+
+    /// Joins the tap to the gesture being counted, or starts a count and fires the one it
+    /// displaced, answered first because it ended first. Counted from the tap's own lift, so the
+    /// time a group spends settling comes out of the wait.
+    private mutating func count(_ tap: Tap) -> [Outcome] {
+        let fires = tap.lifted + thresholds.multiTapInterval
+
+        if let counted = pending, counted.joins(tap) {
+            pending = PendingGesture(
+                gesture: Gesture(fingers: tap.fingers, taps: counted.gesture.taps + 1),
+                trackpad: tap.trackpad, fires: fires
+            )
+            return []
+        }
+
+        let displaced = fire(at: tap.lifted)
+        pending = PendingGesture(
+            gesture: Gesture(fingers: tap.fingers, taps: 1), trackpad: tap.trackpad, fires: fires
+        )
+        return displaced
+    }
+
+    /// A group still settling whose last lift is at or before the deadline could still be the
+    /// joining tap, so the count waits. Anything still down cannot be, and nor can one that can
+    /// never tap.
+    private func isHeldBack(_ pending: PendingGesture) -> Bool {
+        settling.contains { !$0.outlived && $0.lastLift <= pending.fires }
+    }
+
+    /// Fires what is being counted, stamped at the instant that settled it.
+    private mutating func fire(at instant: Instant) -> [Outcome] {
+        guard let firing = pending else { return [] }
+        pending = nil
+        return [.gesture(firing.gesture, at: instant)]
+    }
+
+    // MARK: - The rule
+
+    /// Two contacts are of one tap when they landed within the together interval of each other and
+    /// lifted within it. Every pair must be close at both ends: chaining by landing is transitive,
+    /// so its landings could span far more than the interval.
+    private func ofOneTap(_ a: Contact, _ b: Contact) -> Bool {
+        guard let left = a.lifted, let right = b.lifted else { return false }
+        return landedTogether(a, b) && abs(left - right) <= thresholds.togetherInterval
+    }
+
+    /// The landing half alone, for contacts that have not lifted yet.
+    private func landedTogether(_ a: Contact, _ b: Contact) -> Bool {
+        a.trackpad == b.trackpad && abs(a.landed - b.landed) <= thresholds.togetherInterval
+    }
+
+    /// Returned in the order each group's first member appears, members in the order opened.
+    private func groups(
+        of indices: [Int], joinedBy related: (Contact, Contact) -> Bool
+    ) -> [[Int]] {
+        var groups: [[Int]] = []
+        for index in indices {
+            var merged = [index]
+            var unrelated: [[Int]] = []
+            for group in groups {
+                if group.contains(where: { related(contacts[$0], contacts[index]) }) {
+                    merged += group
+                } else {
+                    unrelated.append(group)
+                }
+            }
+            groups = unrelated + [merged.sorted()]
+        }
+        return groups.sorted { $0[0] < $1[0] }
+    }
+
+    private func lastLift(of members: [Contact]) -> Instant {
+        members.compactMap(\.lifted).max()!
+    }
+}

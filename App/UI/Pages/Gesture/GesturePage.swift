@@ -1,5 +1,5 @@
 // Scoped, because `SwiftUI` declares a `Gesture` of its own.
-import struct Recogniser.Gesture
+import struct Recognition.Gesture
 import SwiftUI
 
 /// A gesture page: the pad performing this page's gesture on a loop, and the tap counts the

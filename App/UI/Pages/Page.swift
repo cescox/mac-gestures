@@ -1,6 +1,5 @@
-import Mappings
 import SwiftUI
-import TrackpadMonitor
+import Trackpads
 
 /// A destination in the sidebar, and what fills the window beside it. Pages come from the offer and
 /// the utilities enum, so nothing is listed twice.
@@ -15,7 +14,7 @@ enum Page: Hashable {
 
     static let opening = Page.utility(.tapTuning)
 
-    static let gestures = Offered.fingers.map(Page.gesture)
+    static let gestures = Catalogue.fingerCounts.map(Page.gesture)
     static let utilities = Utility.allCases.map(Page.utility)
 
     /// Title case, as macOS titles a navigation row. The count is spelled out: the row's icon
@@ -34,7 +33,7 @@ enum Page: Hashable {
         case 3: String(localized: "Three Fingers", comment: "Sidebar title for the three-finger gesture page.")
         case 4: String(localized: "Four Fingers", comment: "Sidebar title for the four-finger gesture page.")
         case 5: String(localized: "Five Fingers", comment: "Sidebar title for the five-finger gesture page.")
-        default: fatalError("Page.title has no entry for \(fingers) fingers — add one when Offered.fingers changes.")
+        default: fatalError("Page.title has no entry for \(fingers) fingers — add one when Catalogue.fingerCounts changes.")
         }
     }
 }
@@ -54,6 +53,7 @@ extension Page.Utility {
 struct Showing: View {
     let page: Page
     let trackpadMonitor: TrackpadMonitor
+    let reported: Reported
 
     var body: some View {
         opened
@@ -68,7 +68,7 @@ struct Showing: View {
         case let .gesture(fingers):
             GesturePage(fingers: fingers)
         case .utility(.tapTuning):
-            TapTuningPage(monitor: trackpadMonitor)
+            TapTuningPage(monitor: trackpadMonitor, reported: reported)
         case .utility(.general):
             // Not built yet; it names itself so that a click is visible.
             Text(page.title).foregroundStyle(.tertiary)

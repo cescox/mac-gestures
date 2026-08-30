@@ -1,130 +1,200 @@
 import Foundation
-import Frames
 import Testing
-@testable import Recogniser
+import Recognition
+import Trackpads
 
-/// The live producer's membership machine, driven a draw at a time: not the drawing, but the
-/// decision behind it. Membership is concluded once and never revisited, and which ending a dot
-/// gets turns on a comparison against one frame's worth of time.
-@MainActor
-@Suite struct LivePadTests {
-    /// A contact the engine never called a candidate never lights, and cannot later: the dot must
-    /// not fade from a colour it never had.
-    @Test func aContactNeverOfferedAsACandidateStaysOut() {
-        let producer = Producer()
-        let contact = ContactNumber(value: 1)
-        producer.ingest(frame(with: [contact: .down]))
+/// What the live pad draws, given what is on the glass. The producer holds only what a redraw
+/// cannot recover: the light coming from `expires` alone, and a departed dot freezing where the eye
+/// last saw it.
+@Suite @MainActor struct LivePadTests {
+    private let trackpad = TrackpadNumber(value: 1)
+    private let size = Size(millimetresWide: 156, high: 110)
 
-        #expect(isOut(producer.moment(at: Date(), candidates: [:]).dots.first?.membership))
+    private var sizes: [TrackpadNumber: Size] { [trackpad: size] }
 
-        let later = producer.moment(at: Date(), candidates: [contact: Date().addingTimeInterval(1)])
-        #expect(isOut(later.dots.first?.membership))
-    }
-
-    /// A candidate whose cohort resolved is done: a number reappearing in `candidates` is the
-    /// engine talking about a cohort this contact is not in.
-    @Test func aMembershipThatEndedDoesNotResume() {
-        let producer = Producer()
-        let contact = ContactNumber(value: 1)
-        producer.ingest(frame(with: [contact: .down]))
-
-        let opened = Date()
-        _ = producer.moment(at: opened, candidates: [contact: opened.addingTimeInterval(0.5)])
-        // Gone well before its window would have closed: a lift ended it.
-        _ = producer.moment(at: opened.addingTimeInterval(0.01), candidates: [:])
-
-        let after = producer.moment(
-            at: opened.addingTimeInterval(0.02),
-            candidates: [contact: opened.addingTimeInterval(1)]
+    /// What the engine publishes with those fingers down, built through the engine: `expires` is
+    /// the engine's to decide, and one set by a test would be a shape the engine never produces.
+    private func glass(_ xs: [Double], landed: Instant = 0, on trackpad: TrackpadNumber? = nil) -> [Contact] {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        _ = recogniser.read(
+            xs.enumerated().map { index, x in
+                Sample(
+                    touch: Touch(value: index + 1), trackpad: trackpad ?? self.trackpad,
+                    position: Position(x: x, y: 55), phase: .down
+                )
+            },
+            at: landed
         )
-        #expect(isEnded(after.dots.first?.membership))
+        return recogniser.glass
     }
 
-    /// A membership still open when the pad last drew has been fading toward its deadline on
-    /// screen; ending it as a lift would replay the fade from full colour. An ending within a frame
-    /// of the deadline is read as the deadline arriving.
-    @Test func aClosingWindowEndsAContactDifferentlyFromALift() {
-        let closing = producerWithACandidate(closingIn: 0.001)
-        #expect(isOut(closing.producer.moment(at: closing.opened, candidates: [:]).dots.first?.membership))
-
-        let lifted = producerWithACandidate(closingIn: 0.5)
-        #expect(isEnded(lifted.producer.moment(at: lifted.opened, candidates: [:]).dots.first?.membership))
+    private func moment(
+        _ producer: Producer, _ glass: [Contact], at now: Date, rung: [Reported.Rung] = []
+    ) -> Pad.Moment {
+        producer.moment(
+            at: now, glass: glass, sizes: sizes, rung: rung,
+            date: { Date(timeIntervalSinceNow: $0.value) }
+        )
     }
 
-    /// A cohort is judged only once every member has lifted, and fingers rarely leave on the same
-    /// frame, so pruning a contact at its lift would drop the early leavers.
-    @Test func aContactIsStillDrawnAfterItLifts() {
+    // MARK: - The light comes from the expiry
+
+    /// A finger with nothing beside it is lit, because one finger is enough to be a tap; a lone
+    /// resting palm lights too.
+    @Test func aContactWithNothingBesideItIsLit() {
         let producer = Producer()
-        let contact = ContactNumber(value: 1)
-        producer.ingest(frame(with: [contact: .down]))
-        producer.ingest(frame(with: [contact: .lifted]))
 
-        let dots = producer.moment(at: Date(), candidates: [:]).dots
-        #expect(dots.count == 1)
-        if case .lifted = dots.first?.presence {} else {
-            Issue.record("a lifted contact should draw as lifted, not \(String(describing: dots.first?.presence))")
+        let drawn = moment(producer, glass([78]), at: Date())
+
+        #expect(drawn.dots.count == 1)
+        guard case let .member(closesIn) = drawn.dots[0].membership else {
+            Issue.record("a lone contact was not lit")
+            return
         }
+        #expect(closesIn > 0.2 && closesIn < 0.3)
     }
 
-    /// Positions come from where each dot was last drawn, so a frame is drawn between landing and
-    /// lift: otherwise the freeze picks a spot the screen never painted.
-    @Test func anAcceptedTapMarksEveryMemberIncludingTheFirstToLift() {
+    /// A contact whose group still has time is lit, and the pad is told how long it has, so the
+    /// light dies through the close rather than blinking out at it.
+    @Test func aContactWithAnExpiryIsLitUntilItCloses() {
         let producer = Producer()
-        let members = (1...5).map(ContactNumber.init(value:))
 
-        producer.ingest(frame(with: Dictionary(uniqueKeysWithValues: members.map { ($0, .down) })))
-        _ = producer.moment(at: Date(), candidates: [:])
-        // One at a time, in the order fingers actually leave.
-        for member in members { producer.ingest(frame(with: [member: .lifted])) }
-        producer.ingest(tapAccepted(by: members))
+        let drawn = moment(producer, glass([30, 60]), at: Date())
 
-        let taps = producer.moment(at: Date(), candidates: [:]).taps
-        #expect(taps.count == 1)
-        #expect(taps.first?.positions.count == members.count)
+        guard case let .member(closesIn) = drawn.dots[0].membership else {
+            Issue.record("a dot with an expiry was not lit")
+            return
+        }
+        #expect(closesIn > 0.2 && closesIn < 0.3)
     }
 
-    // MARK: -
+    // MARK: - What a departure freezes
 
-    /// An accepted tap built through the engine's own type, so the producer gets the shape it
-    /// really receives. Only `members` decides which dots the tap marks.
-    private func tapAccepted(by members: [ContactNumber]) -> Recognition {
-        Recognition(
-            outcome: .tapAccepted(
-                CohortMetrics(
-                    fingers: members.count, maxTravel: Millimetres(1),
-                    liftSpread: 0.02, duration: 0.06, span: Millimetres(60)
-                ),
-                members: members
-            ),
-            time: 0
-        )
-    }
-
-    /// A producer with one contact already concluded a candidate, and the instant its window
-    /// opened.
-    private func producerWithACandidate(closingIn closes: TimeInterval) -> (producer: Producer, opened: Date) {
+    /// The pad holds nothing back: a contact the trackpad merely dropped is on the glass until the
+    /// engine concludes otherwise, so anything missing has gone and its fade begins on the next
+    /// frame.
+    @Test func aDotOffTheGlassDepartsAtOnce() {
         let producer = Producer()
-        let contact = ContactNumber(value: 1)
-        producer.ingest(frame(with: [contact: .down]))
-        let opened = Date()
-        _ = producer.moment(at: opened, candidates: [contact: opened.addingTimeInterval(closes)])
-        return (producer, opened)
+        let now = Date()
+
+        _ = moment(producer, glass([30, 60]), at: now)
+        let after = moment(producer, [], at: now.addingTimeInterval(0.01))
+
+        #expect(after.dots.count == 2)
+        #expect(after.dots.allSatisfy { if case .lifted = $0.presence { true } else { false } })
     }
 
-    private func frame(with contacts: [ContactNumber: Contact.Phase]) -> Frame {
-        Frame(
-            trackpad: TrackpadNumber(value: 1),
-            size: Size(millimetresWide: 156, high: 110),
-            time: 0,
-            contacts: contacts.map { Contact(number: $0.key, position: Point(x: 0.5, y: 0.5), phase: $0.value) }
+    /// The stream reports faster than the pad redraws, so the engine's newer position is a spot the
+    /// screen never showed: freezing from it is a jump.
+    @Test func aDepartedDotFreezesWhereItWasLastDrawn() {
+        let producer = Producer()
+        let now = Date()
+
+        _ = moment(producer, glass([30, 60]), at: now)
+        // The finger moves, but the pad never redraws before it lifts.
+        let after = moment(producer, [], at: now.addingTimeInterval(0.01))
+
+        #expect(after.dots.count == 2)
+        #expect(after.dots.contains { abs($0.position.x - 30 / 156) < 1e-9 })
+        if case .lifted = after.dots[0].presence {} else { Issue.record("a departed dot was not lifting") }
+    }
+
+    @Test func aDotThatWasLitEndsAtTheLift() {
+        let producer = Producer()
+        let now = Date()
+
+        _ = moment(producer, glass([30, 60]), at: now)
+        let after = moment(producer, [], at: now.addingTimeInterval(0.01))
+
+        if case .ended = after.dots[0].membership {} else { Issue.record("a lit dot did not end at its lift") }
+    }
+
+    /// A group held past the duration cap keeps its expiry, so a departure must report the true,
+    /// possibly negative figure: anything else would flare the dot at the moment it should be
+    /// dimmest.
+    @Test func aDotHeldPastItsExpiryLeavesWithItsWindowAlreadyClosed() {
+        let producer = Producer()
+        let now = Date()
+        let past = Thresholds().durationCap + 0.05
+
+        _ = moment(producer, glass([30, 60]), at: now)
+        // Still down, but its window has closed: the light has reached grey.
+        _ = moment(producer, glass([30, 60]), at: now.addingTimeInterval(past))
+        let after = moment(producer, [], at: now.addingTimeInterval(past + 0.01))
+
+        guard case let .ended(closingFrom, _) = after.dots[0].membership else {
+            Issue.record("a dot that had left was not ending")
+            return
+        }
+        #expect(closingFrom < 0)
+    }
+
+    // MARK: - How long a departure is kept
+
+    /// Whatever the pad still draws is still held: break the order and a ring vanishes part-way
+    /// through its flight. A tap is drawn for longer than a dot, so `fadeOut` alone understates the
+    /// span.
+    @Test func whatThePadStillDrawsIsStillHeld() {
+        #expect(Pad.drawsTapFor <= Reported.retention)
+    }
+
+    // MARK: - The ring
+
+    /// Every member is rung, including the first to lift: positions come from the tap itself, not
+    /// from anything the pad remembered.
+    @Test func aTapRingsAtEveryPositionItCarries() {
+        let producer = Producer()
+        let now = Date()
+        let rung = Reported.Rung(tap: settled(fingers: 3), at: now)
+
+        let drawn = moment(producer, [], at: now, rung: [rung])
+
+        #expect(drawn.taps.count == 1)
+        #expect(drawn.taps[0].positions.count == 3)
+        #expect(drawn.dots.count == 3)
+    }
+
+    @Test func aTapOnAnUnknownTrackpadIsNotDrawn() {
+        let producer = Producer()
+        let now = Date()
+        let rung = Reported.Rung(tap: settled(fingers: 2, on: 9), at: now)
+
+        #expect(moment(producer, [], at: now, rung: [rung]).taps.isEmpty)
+    }
+
+    // MARK: - The rectangle drawn behind the dots
+
+    @Test func neverAdoptsATouchedTrackpadsOwnShape() {
+        let producer = Producer()
+        let builtIn = TrackpadNumber(value: 2)
+
+        let drawn = producer.moment(
+            at: Date(), glass: glass([78], on: builtIn),
+            sizes: [builtIn: Size(millimetresWide: 157, high: 97)],
+            rung: [], date: { Date(timeIntervalSinceNow: $0.value) }
         )
+
+        #expect(drawn.proportions == nil)
     }
 
-    private func isOut(_ membership: Pad.Moment.Dot.Membership?) -> Bool {
-        if case .out = membership { true } else { false }
-    }
-
-    private func isEnded(_ membership: Pad.Moment.Dot.Membership?) -> Bool {
-        if case .ended = membership { true } else { false }
+    /// Built through the engine: nothing outside `Recognition` makes a `Tap`.
+    private func settled(fingers: Int, on trackpad: Int = 1) -> Tap {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        let touching: (Sample.Phase) -> [Sample] = { phase in
+            (1 ... fingers).map {
+                Sample(
+                    touch: Touch(value: $0), trackpad: TrackpadNumber(value: trackpad),
+                    position: Position(x: Double($0) * 30, y: 55), phase: phase
+                )
+            }
+        }
+        _ = recogniser.read(touching(.down), at: 0)
+        // A clear pad settles its group at the lift; one with a finger down waits the interval out.
+        let settled = recogniser.read(touching(.lifted), at: 0.070)
+            + recogniser.read([], at: 0.2)
+        for outcome in settled {
+            if case let .tap(tap, _) = outcome { return tap }
+        }
+        preconditionFailure("the engine settled no tap from a clean one")
     }
 }

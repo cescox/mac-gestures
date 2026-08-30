@@ -1,8 +1,7 @@
 import Foundation
-import Mappings
 import Testing
-import struct Recogniser.Gesture
-import struct Recogniser.Thresholds
+import struct Recognition.Gesture
+import struct Recognition.Thresholds
 
 /// The Demo pad's script, read off what it draws: not how it looks, but whether it teaches a
 /// gesture that works. The rhythm answers to a threshold the recogniser owns, and only a test in
@@ -12,7 +11,7 @@ import struct Recogniser.Thresholds
     /// Every rhythm the product performs is one the recogniser would accept. The gap between two
     /// taps is read from what the pad is told to draw, not from the constant behind it: nothing on
     /// screen would show a rhythm the engine refuses.
-    @Test(arguments: 2...Offered.tapCeiling) func everyPerformedRhythmIsOneTheEngineAccepts(taps: Int) {
+    @Test(arguments: 2...Catalogue.tapCounts.upperBound) func everyPerformedRhythmIsOneTheEngineAccepts(taps: Int) {
         let demo = Demo(gesture: Gesture(fingers: 3, taps: taps))
 
         // Found, not written down: the first instant every tap has fired. A hand-picked sample
@@ -34,7 +33,7 @@ import struct Recogniser.Thresholds
     /// A hand already up stays up when the row changes; one that is not there has to land first, or
     /// the pad posts a dot at full brightness having never arrived.
     @Test func theHandIsUpForTheWholeOfItsPerformance() {
-        let demo = Demo(gesture: Gesture(fingers: 5, taps: Offered.tapCeiling))
+        let demo = Demo(gesture: Gesture(fingers: 5, taps: Catalogue.tapCounts.upperBound))
         #expect(demo.handIsUp(at: 1.5))
         // The top of a loop is the arrival itself: nothing is up yet to be kept.
         #expect(!demo.handIsUp(at: 0))

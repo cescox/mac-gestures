@@ -1,13 +1,12 @@
 import CoreGraphics
-import Mappings
 import Testing
 
 /// The hand diagram, checked as a shape rather than as a set of numbers. Counts come from
-/// `Offered.fingers`, so a newly offered count is checked the day it is offered.
+/// `Catalogue.fingerCounts`, so a newly offered count is checked the day it is offered.
 @Suite struct HandDiagramTests {
     /// No two fingertips are closer than `gap`, the unit a caller sizes its dot against, so dots
     /// cannot collide at any offered count or scale. Four and five fingers meet the bound exactly.
-    @Test(arguments: Offered.fingers) func noTwoFingertipsAreCloserThanAGap(fingers: Int) {
+    @Test(arguments: Catalogue.fingerCounts) func noTwoFingertipsAreCloserThanAGap(fingers: Int) {
         let tips = HandDiagram(fingers: fingers).fingertips
         for near in tips.indices {
             for far in tips.indices where far > near {
@@ -17,7 +16,7 @@ import Testing
     }
 
     /// Stated over the whole set, so it says nothing about the order `fingertips` answers in.
-    @Test(arguments: Offered.fingers) func everyFingertipIsMirroredAcrossTheCentre(fingers: Int) {
+    @Test(arguments: Catalogue.fingerCounts) func everyFingertipIsMirroredAcrossTheCentre(fingers: Int) {
         let tips = HandDiagram(fingers: fingers).fingertips
         for tip in tips {
             #expect(tips.contains { Self.distance($0, CGVector(dx: -tip.dx, dy: tip.dy)) < Self.tolerance })
@@ -26,7 +25,7 @@ import Testing
 
     /// Structural, and weaker than the claims above on purpose: it fails only when the centring
     /// goes away, for instance a hand anchored by one fingertip at a fixed height.
-    @Test(arguments: Offered.fingers) func aHandIsCentredOnItsOwnExtent(fingers: Int) {
+    @Test(arguments: Catalogue.fingerCounts) func aHandIsCentredOnItsOwnExtent(fingers: Int) {
         let tips = HandDiagram(fingers: fingers).fingertips
         #expect(abs(Self.centre(of: tips.map(\.dx))) < Self.tolerance)
         #expect(abs(Self.centre(of: tips.map(\.dy))) < Self.tolerance)

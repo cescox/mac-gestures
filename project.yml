@@ -56,17 +56,11 @@ targets:
       - package: Engine
         product: Clocks
       - package: Engine
-        product: TrackpadSensor
+        product: Recognition
+      - package: Engine
+        product: Trackpads
       - package: Engine
         product: Logging
-      - package: Engine
-        product: Frames
-      - package: Engine
-        product: Mappings
-      - package: Engine
-        product: Recogniser
-      - package: Engine
-        product: TrackpadMonitor
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
@@ -74,7 +68,7 @@ targets:
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: 1
 
-        # The accessory policy, in the generated Info.plist. `main.swift` sets it again at
+        # The accessory policy, in the generated Info.plist. `AppDelegate` sets it again at
         # launch so it holds however the binary starts.
         INFOPLIST_KEY_LSUIElement: YES
 
@@ -99,11 +93,10 @@ targets:
   # the bundle rather than linking a module. Nothing is `@testable` because nothing is
   # imported: the files are in this target, so `internal` is simply visible.
   #
-  # main.swift is the one file that must stay out. Swift initialises a top-level file's
-  # globals as statements of `main`, `main` is never called in a loaded bundle, and a test
-  # that reads one of those globals takes the whole run down with it rather than failing.
-  # XcodeGen turns this exclusion into the synchronized folder's membershipExceptions, so the
-  # file stays in the app target and leaves this one.
+  # Nothing is excluded, and that is worth stating: it used to be, because `main.swift` put the
+  # app's objects in top-level globals, `main` is never called in a loaded bundle, and a test
+  # that read one took the whole run down. `MainApp` is a `@main` struct instead, and `Assembly`
+  # is built by the app's delegate — so there are no globals for a test to trip over.
   #
   #   xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS' \
   #     -only-testing:AppTests
@@ -113,8 +106,6 @@ targets:
     sources:
       - path: App
         type: syncedFolder
-        excludes:
-          - "main.swift"
       - path: AppTests/Unit
         type: syncedFolder
     dependencies: *engineProducts

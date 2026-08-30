@@ -1,238 +1,147 @@
 import Foundation
-import Frames
-import Recogniser
+import Recognition
 import SwiftUI
-import TrackpadMonitor
+import Trackpads
 
-/// The live version of `Pad`: attaches to a `TrackpadMonitor` while on screen and draws what it
-/// hears. Unsubscribes in `Subscription`'s `deinit`, because closing the window tears the view
-/// graph down without calling `.onDisappear`.
+/// The live version of `Pad`: reads the monitor as it draws, so a page attaching mid-stream draws
+/// what is on the glass.
 struct LivePad: View {
     let monitor: TrackpadMonitor
+    let reported: Reported
 
     @State private var producer = Producer()
-    @State private var subscription: Subscription?
 
     var body: some View {
-        // Candidacy is pulled at draw time, not pushed and cached: a page attaching mid-stream then
-        // reads the current value.
-        Pad { producer.moment(at: $0, candidates: monitor.candidates) }
-        .onAppear {
-            let token = monitor.subscribe(
-                frame: producer.ingest,
-                // Both invalidate every contact number in flight: a contact still down at a disable
-                // would reappear under a fresh number, and its old visit would never depart.
-                notice: {
-                    switch $0 {
-                    case .trackpadsForgotten, .tapReenabled: producer.reset()
-                    case .departuresUnwatched: break
-                    }
-                },
-                recognition: producer.ingest
+        Pad {
+            producer.moment(
+                at: $0, glass: monitor.glass, sizes: monitor.sizes,
+                rung: reported.rung(at: $0), date: monitor.date(of:)
             )
-            subscription = Subscription(monitor: monitor, token: token)
-        }
-        .onDisappear {
-            subscription = nil
         }
     }
 }
 
-/// Unsubscribes in `deinit`, which runs even when `.onDisappear` does not.
-@MainActor
-private final class Subscription {
-    private let monitor: TrackpadMonitor
-    private let token: TrackpadMonitor.Token
-
-    init(monitor: TrackpadMonitor, token: TrackpadMonitor.Token) {
-        self.monitor = monitor
-        self.token = token
-    }
-
-    // Nonisolated: `deinit` cannot run on the main actor, so a `Task` hops back for the one call
-    // that needs it.
-    deinit {
-        let monitor = monitor
-        let token = token
-        Task { @MainActor in monitor.unsubscribe(token) }
-    }
-}
-
-/// Turns the live trackpad stream into the moment `Pad` draws: one `Visit` per contact, plus the
-/// accepted taps still playing, frozen where their dots were last drawn. Frozen here so `Pad` stays
-/// a pure function of one moment. Not `private`: the rules are decided across draws, so a test
-/// hands it frames from elsewhere.
+/// Turns what is on the glass into the moment `Pad` draws. It holds only where each dot was last
+/// painted, so a departure fades from where the eye left it. Whether a finger is still there is the
+/// engine's to say, in `glass`: a hold of its own would give a contact a second lifetime of a
+/// guessed length.
 @MainActor
 final class Producer {
-    private struct Acknowledgement {
-        let positions: [Point]
-        let startedAt: Date
+    private struct Drawn {
+        /// Where the dot actually went on screen: the stream reports faster than the pad redraws,
+        /// so the engine's newer position may never have been shown.
+        let position: Point
+        /// In the reader's clock, converted once so the fade-in does not re-cross it every draw.
+        let landed: Date
+        /// When this dot's group stops being able to tap, in the reader's clock; nil if it never
+        /// was in one. An instant, not a colour: a held dot keeps counting down, and a departure
+        /// leaves from where the countdown had reached, so a dot never brightens on its way out.
+        let expires: Date?
     }
 
-    /// One contact's visit to the glass, pruned as one thing on `lastSeenAt`. Down is not having a
-    /// `departedAt`, so a contact cannot be both down and departing. Positions are written only
-    /// while down, so a departed dot fades from where the finger left it.
-    private struct Visit {
-        /// As of the contact's last `.down` report; the stream can run faster than the pad redraws.
-        var position: Point
-        /// As of the last moment actually drawn: `position` can be a step ahead of what the eye
-        /// saw, and freezing from it would start an acknowledgement or fade at a spot never
-        /// painted.
-        var lastDrawn: Point?
-        let landedAt: Date
-        var departedAt: Date?
-        var lastSeenAt: Date
-        /// What the last draw concluded, nil before any. Kept because the pull alone cannot say
-        /// whether the dot was ever lit, when the light went out, or whether the window's close put
-        /// it out.
-        var membership: Membership?
+    private struct Departed {
+        let dot: Drawn
+        let lifted: Date
     }
 
-    /// Decided monotonically: a member can stop and nothing comes back, since a contact lands once
-    /// and joins at most one cohort.
-    private enum Membership {
-        /// Whose window closes at `until`, kept so the ending can tell what caused it.
-        case member(until: Date)
-        case ended(at: Date)
-        /// Its own case, not `ended`: the light has already died into the close and must not play
-        /// again from full colour.
-        case timedOut
-        case never
-    }
+    /// Two collections, and they may not become one: a finger lifting and landing again within the
+    /// retention window would, in one map keyed on the touch, evict the ghost of its own previous
+    /// life mid-fade. A dropout never reaches `departed`: the engine reports it as still on the
+    /// glass.
+    private var drawn: [Touch: Drawn] = [:]
+    private var departed: [Touch: Departed] = [:]
 
-    /// How long a visit stays reachable after the contact was last mentioned, in case it proves to
-    /// be an accepted tap's member. A cohort is judged only once every member has lifted, so early
-    /// lifters must outlast several frames or they miss the ripple. Generous rather than the
-    /// recogniser's own tap window, which is user-adjustable and not a producer's business.
-    private static let retention: TimeInterval = 1.0
-
-    private var visits: [ContactNumber: Visit] = [:]
-    /// Accepted taps still playing, oldest first. All shed rings; only the newest marks dots: two
-    /// sets of nearly coincident dots would show, but dropping the older tap would cut its
-    /// travelling ring short.
-    private var acknowledgements: [Acknowledgement] = []
-    private var proportions: Size?
-
-    /// Runs ahead of the recognition for the same frame: a tap is reported only after its members
-    /// lift, and their last-down positions must already be here to freeze. `TrackpadMonitor`
-    /// guarantees the order.
-    func ingest(_ frame: Frame) {
-        let now = Date()
-        // Pruned by how long ago the contact was last mentioned, never by whether it is down: a
-        // lifted contact stays reachable for `retention`.
-        visits = visits.filter { now.timeIntervalSince($0.value.lastSeenAt) < Self.retention }
-
-        proportions = frame.size
-        for contact in frame.contacts {
-            switch contact.phase {
-            case .down:
-                if var visit = visits[contact.number], visit.departedAt == nil {
-                    visit.position = contact.position
-                    visit.lastSeenAt = now
-                    visits[contact.number] = visit
-                } else {
-                    // A number the sensor hands out again is a new finger, not the old one still
-                    // fading: its visit starts over whole.
-                    visits[contact.number] = Visit(
-                        position: contact.position, lastDrawn: nil,
-                        landedAt: now, departedAt: nil, lastSeenAt: now, membership: nil)
-                }
-            case .lifted:
-                guard var visit = visits[contact.number] else { break }
-                if visit.departedAt == nil { visit.departedAt = now }
-                visit.lastSeenAt = now
-                visits[contact.number] = visit
-            }
-        }
-        // Dropped on this class's own `retention`: how long a tap is worth drawing is the pad's
-        // business.
-        acknowledgements.removeAll { now.timeIntervalSince($0.startedAt) >= Self.retention }
-    }
-
-    /// Only an accepted tap leaves anything behind; a refused tap's members fade the ordinary way.
-    /// Freezes from `lastDrawn`, not `position`, so the acknowledgement starts where the eye left
-    /// off. Joins acknowledgements still playing: their rings are still travelling.
-    func ingest(_ recognition: Recognition) {
-        guard case let .tapAccepted(_, members) = recognition.outcome else { return }
-        let positions = members.compactMap { visits[$0].map { $0.lastDrawn ?? $0.position } }
-        guard !positions.isEmpty else { return }
-        // The members' visits end here: the acknowledgement owns the rest of their life, or the
-        // tap's dots and their departing dots would both draw.
-        for member in members { visits.removeValue(forKey: member) }
-        acknowledgements.append(Acknowledgement(positions: positions, startedAt: Date()))
-    }
-
-    /// Every number this tracks was just invalidated: they come back, but never for the same
-    /// contact. `proportions` stays: it is nearly always the same hardware returning, so the
-    /// rectangle keeps its shape, and a differently shaped trackpad corrects it with its first
-    /// frame.
-    func reset() {
-        visits.removeAll()
-        acknowledgements.removeAll()
-    }
-
-    /// What `Pad` should draw at `now`; the one place `lastDrawn` is written. Two dots at one place
-    /// must never reach the pad: a visit cannot be down and departed at once, and an acknowledged
-    /// member's visit is gone. `candidates` is the engine's answer, handed in because a cohort's
-    /// window runs from when the group opened, which no age kept here could stand in for.
-    func moment(at now: Date, candidates: [ContactNumber: Date]) -> Pad.Moment {
+    /// The light comes from `expires` and nothing else: lit while a contact has one, out when it
+    /// has none.
+    func moment(
+        at now: Date, glass: [Contact], sizes: [TrackpadNumber: Size],
+        rung: [Reported.Rung], date: (Instant) -> Date
+    ) -> Pad.Moment {
+        let onGlass = Set(glass.map(\.touch))
         var dots: [Pad.Moment.Dot] = []
 
-        for (number, visit) in visits {
-            // Absent from the candidates at first drawing means never in the cohort: it must not
-            // fade from a colour it never had. A membership ending within a frame of its close
-            // ended because of it, the light having already died; a lift's ending starts its fade
-            // here.
-            let membership: Membership = switch (visit.membership, candidates[number]) {
-            case let (nil, closes?): .member(until: closes)
-            case (nil, nil): .never
-            case let (.member(until), nil):
-                until.timeIntervalSince(now) < Pad.redrawsEvery ? .timedOut : .ended(at: now)
-            case let (decided?, _): decided
-            }
-            visits[number]?.membership = membership
+        // Off the glass is gone: the engine reports every contact it has not concluded has left, so
+        // what is missing is not coming back, and a lift, which ends a membership unannounced,
+        // fades here.
+        for (touch, last) in drawn where !onGlass.contains(touch) {
+            departed[touch] = Departed(dot: last, lifted: now)
+            drawn[touch] = nil
+        }
+        // Kept for exactly as long as it is drawn: a figure of this file's own could hold an
+        // invisible entry, or fall behind a longer fade unnoticed.
+        departed = departed.filter { now.timeIntervalSince($0.value.lifted) < Pad.fadeOut }
 
-            if let departedAt = visit.departedAt {
-                let since = now.timeIntervalSince(departedAt)
-                dots.append(Pad.Moment.Dot(
-                    position: visit.lastDrawn ?? visit.position,
-                    presence: .lifted(since: since, after: departedAt.timeIntervalSince(visit.landedAt)),
-                    tapAge: nil, membership: reported(membership, at: now)))
-            } else {
-                visits[number]?.lastDrawn = visit.position
-                let since = now.timeIntervalSince(visit.landedAt)
-                dots.append(Pad.Moment.Dot(
-                    position: visit.position, presence: .landed(since: since),
-                    tapAge: nil, membership: reported(membership, at: now)))
-            }
+        for contact in glass {
+            guard let size = sizes[contact.trackpad] else { continue }
+            let position = size.point(of: contact.position)
+            let landed = drawn[contact.touch]?.landed ?? date(contact.landed)
+
+            let expires = contact.expires.map(date)
+            drawn[contact.touch] = Drawn(position: position, landed: landed, expires: expires)
+
+            dots.append(Pad.Moment.Dot(
+                position: position,
+                presence: .landed(since: now.timeIntervalSince(landed)),
+                tapAge: nil,
+                membership: Self.membership(closing: expires, at: now)
+            ))
         }
 
-        // Only the newest acknowledgement marks dots. Members still: these were lit until their tap
-        // resolved, and handed over grey the acknowledgement would blink dark for a frame.
-        if let newest = acknowledgements.last {
-            let age = now.timeIntervalSince(newest.startedAt)
+        // Sorted by touch: a dictionary's order differs between runs and what the pad draws must
+        // not.
+        for (_, departure) in departed.sorted(by: { $0.key.value < $1.key.value }) {
+            let since = now.timeIntervalSince(departure.lifted)
+            dots.append(Pad.Moment.Dot(
+                position: departure.dot.position,
+                // A lift before the fade-in completes leaves from the opacity the arrival reached:
+                // a dot never brightens by leaving.
+                presence: .lifted(
+                    since: since, after: departure.lifted.timeIntervalSince(departure.dot.landed)
+                ),
+                tapAge: nil,
+                membership: Self.ending(departure, since: since)
+            ))
+        }
+
+        // Every ring still travelling is drawn, but only the newest marks dots: two nearly
+        // coincident sets of dots read worse than one.
+        let taps = rung.compactMap { heard -> Pad.Moment.Tap? in
+            guard let size = sizes[heard.tap.trackpad] else { return nil }
+            return Pad.Moment.Tap(
+                positions: heard.tap.contacts.map { size.point(of: $0.position) },
+                age: now.timeIntervalSince(heard.at)
+            )
+        }
+        if let newest = taps.last {
             dots += newest.positions.map {
-                // `after: .infinity` is fully arrived: the tap's own opacity speaks for these dots
-                // while drawn.
+                // Members still: lit until their tap settled, and handed over grey they would blink
+                // dark for a frame.
                 Pad.Moment.Dot(
-                    position: $0, presence: .lifted(since: age, after: .infinity), tapAge: age,
-                    membership: .member(closesIn: .infinity))
+                    position: $0, presence: .lifted(since: newest.age, after: .infinity),
+                    tapAge: newest.age, membership: .member(closesIn: .infinity)
+                )
             }
         }
 
-        let taps = acknowledgements.map {
-            Pad.Moment.Tap(positions: $0.positions, age: now.timeIntervalSince($0.startedAt))
-        }
-
-        return Pad.Moment(dots: dots, taps: taps, proportions: proportions)
+        // Never a touched trackpad's own shape: several can be attached, and none is the one to
+        // pick.
+        return Pad.Moment(dots: dots, taps: taps, proportions: nil)
     }
 
-    /// Instants become a countdown and an age, so the producer and the pad never share a clock.
-    private func reported(_ membership: Membership, at now: Date) -> Pad.Moment.Dot.Membership {
-        switch membership {
-        case let .member(until): .member(closesIn: until.timeIntervalSince(now))
-        case let .ended(at): .ended(since: now.timeIntervalSince(at))
-        case .timedOut, .never: .out
-        }
+    private static func membership(
+        closing expires: Date?, at now: Date
+    ) -> Pad.Moment.Dot.Membership {
+        guard let expires else { return .out }
+        return .member(closesIn: expires.timeIntervalSince(now))
+    }
+
+    /// How a departed dot's light dies, from whatever its countdown had left when the finger went.
+    /// Not guarded against a closed window: a negative reading is how far past it went, which the
+    /// pad's curve reads as grey.
+    private static func ending(
+        _ departure: Departed, since: TimeInterval
+    ) -> Pad.Moment.Dot.Membership {
+        guard let expires = departure.dot.expires else { return .out }
+        return .ended(closingFrom: expires.timeIntervalSince(departure.lifted), since: since)
     }
 }

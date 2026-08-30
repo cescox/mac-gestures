@@ -1,4 +1,3 @@
-import Mappings
 import SwiftUI
 
 /// One row per tap count the product offers, in the shape System Settings gives a list. A grouped
@@ -16,7 +15,7 @@ struct TapActions: View {
     var body: some View {
         Form {
             Section {
-                ForEach(1...Offered.tapCeiling, id: \.self, content: row)
+                ForEach(Catalogue.tapCounts, id: \.self, content: row)
             }
         }
         .formStyle(.grouped)

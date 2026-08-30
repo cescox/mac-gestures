@@ -1,0 +1,249 @@
+import Clocks
+import Foundation
+import Testing
+import Recognition
+
+@testable import Trackpads
+
+private let interval = Thresholds().multiTapInterval
+private let together = Thresholds().togetherInterval
+
+/// The clock wound by hand: it never fires on its own, so a test chooses when it comes round.
+@MainActor
+final class HandWoundClock: Scheduling {
+    private(set) var setFor: TimeInterval?
+    private var pending: (@MainActor () -> Void)?
+
+    func schedule(
+        in seconds: TimeInterval, repeats: Bool, _ fire: @escaping @MainActor () -> Void
+    ) {
+        setFor = seconds
+        pending = fire
+    }
+
+    func cancel() {
+        setFor = nil
+        pending = nil
+    }
+
+    func fire() {
+        let scheduled = pending
+        cancel()
+        scheduled?()
+    }
+}
+
+private func down(_ touch: Int, at x: Double = 20, on trackpad: Int = 1) -> Sample {
+    Sample(
+        touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
+        position: Position(x: x, y: 20), phase: .down
+    )
+}
+
+private func up(_ touch: Int, at x: Double = 20, on trackpad: Int = 1) -> Sample {
+    Sample(
+        touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
+        position: Position(x: x, y: 20), phase: .lifted
+    )
+}
+
+@MainActor
+private func tap(
+    _ fingers: Int, at landing: Instant, on trackpad: Int = 1, through monitor: TrackpadMonitor
+) {
+    let touches = (0 ..< fingers).map { $0 + Int(landing.value * 1000) * 10 + 1 }
+    monitor.read(touches.map { down($0, at: Double($0 % 10) * 20 + 10, on: trackpad) }, at: landing)
+    monitor.read(
+        touches.map { up($0, at: Double($0 % 10) * 20 + 10, on: trackpad) }, at: landing + 0.070
+    )
+}
+
+@Suite @MainActor struct TrackpadMonitorTests {
+    private func watching(
+        clock: HandWoundClock = HandWoundClock(), thresholds: Thresholds = Thresholds()
+    ) -> (TrackpadMonitor, HandWoundClock, () -> [Outcome]) {
+        // Boxed, so the closure and the reading below see the same array.
+        var outcomes: [Outcome] = []
+        let monitor = TrackpadMonitor(
+            thresholds: thresholds, clock: clock, report: { outcomes.append($0) }
+        )
+        return (monitor, clock, { outcomes })
+    }
+
+    @Test func everyOutcomeReachesTheReport() async {
+        let (monitor, timer, outcomes) = watching()
+
+        tap(3, at: 0, through: monitor)
+        timer.fire()
+
+        #expect(outcomes().taps.map(\.fingers) == [3])
+    }
+
+    @Test func aTapBecomesAGestureWhenTheTimerFires() async {
+        let (monitor, timer, outcomes) = watching()
+
+        tap(3, at: 0, through: monitor)
+        timer.fire()
+        timer.fire()
+
+        #expect(outcomes().gestures == [Gesture(fingers: 3, taps: 1)])
+    }
+
+    @Test func aDoubleTapReportsOneGestureOfTwoTaps() async {
+        let (monitor, timer, outcomes) = watching()
+
+        tap(3, at: 0, through: monitor)
+        tap(3, at: 0.2, through: monitor)
+        while timer.setFor != nil { timer.fire() }
+
+        #expect(outcomes().taps.count == 2)
+        #expect(outcomes().gestures == [Gesture(fingers: 3, taps: 2)])
+    }
+
+    @Test func theTimerIsWoundForTheDeadlineLessTheReadThatMovedIt() throws {
+        let (monitor, timer, _) = watching()
+
+        monitor.read([down(1), down(2), down(3)], at: 10)
+
+        // Touch 3 is still down and could still join, so the group owes its settling.
+        monitor.read([up(1), up(2), down(3)], at: 10.070)
+        #expect(abs(try #require(timer.setFor) - together) < 1e-9)
+
+        // With the pad clear the group settles as it lifts, so the gesture is what is owed.
+        monitor.read([up(3)], at: 10.100)
+        #expect(abs(try #require(timer.setFor) - interval) < 1e-9)
+    }
+
+    @Test func nothingOwedCancelsTheTimer() {
+        let (monitor, timer, _) = watching()
+
+        monitor.read([down(1)], at: 0)
+
+        #expect(timer.setFor == nil)
+    }
+
+    /// A `Timer` cannot take a negative delay.
+    @Test func aReadLongPastADeadlineSettlesItAndLeavesNothingWound() {
+        let (monitor, timer, outcomes) = watching()
+
+        monitor.read([down(1), down(2)], at: 0)
+        monitor.read([up(1), up(2)], at: 0.070)
+        monitor.read([], at: 5)
+
+        #expect(outcomes().taps.map(\.fingers) == [2])
+        #expect(outcomes().gestures == [Gesture(fingers: 2, taps: 1)])
+        #expect(timer.setFor == nil)
+    }
+
+    /// The timer first, then the report: the deadline is not the code hung off a report to delay.
+    @Test func theTimerIsWoundBeforeAnythingIsReported() async {
+        let timer = HandWoundClock()
+        var woundWhenReported: [TimeInterval?] = []
+        let monitor = TrackpadMonitor(
+            thresholds: Thresholds(), clock: timer,
+            report: { _ in woundWhenReported.append(timer.setFor) }
+        )
+
+        tap(3, at: 0, through: monitor)
+        timer.fire()
+
+        #expect(woundWhenReported.first??.isFinite == true)
+    }
+
+    // MARK: - The readings
+
+    @Test func theGlassFollowsWhatTheStreamReported() {
+        let (monitor, _, _) = watching()
+
+        monitor.read([down(1), down(2)], at: 0)
+
+        #expect(monitor.glass.map(\.touch) == [Touch(value: 1), Touch(value: 2)])
+    }
+
+    /// Read once the dropout interval has closed: until then the engine would reopen the contact.
+    @Test func aContactGoneLongerThanTheDropoutIntervalIsNoLongerOnTheGlass() {
+        let (monitor, _, _) = watching()
+
+        monitor.read([down(1), down(2)], at: 0)
+        // A report lists every touch down, so leaving touch 2 out would state a lift.
+        monitor.read([up(1), down(2)], at: 0.05)
+        monitor.read([down(2)], at: Instant(0.05) + Recogniser.dropoutInterval)
+
+        #expect(monitor.glass.map(\.touch) == [Touch(value: 2)])
+    }
+
+    @Test func thePendingGestureFollowsTheTaps() {
+        let (monitor, timer, _) = watching()
+
+        #expect(monitor.pending == nil)
+
+        tap(3, at: 0, through: monitor)
+        #expect(monitor.pending?.gesture == Gesture(fingers: 3, taps: 1))
+
+        timer.fire()
+        #expect(monitor.pending == nil)
+    }
+
+    @Test func anInstantCrossesIntoTheCallersClock() throws {
+        let (monitor, _, _) = watching()
+
+        tap(3, at: 500, through: monitor)
+
+        let fires = try #require(monitor.pending?.fires)
+        #expect(monitor.date(of: fires).timeIntervalSinceNow > interval - 1)
+        #expect(monitor.date(of: fires).timeIntervalSinceNow < interval + 1)
+    }
+
+    @Test func anInstantBeforeAnyReadCrossesToNow() {
+        let (monitor, _, _) = watching()
+
+        #expect(abs(monitor.date(of: 900).timeIntervalSinceNow) < 1)
+    }
+
+    // MARK: - A break in the stream
+
+    /// A break needs no answer: synthesising the missing lifts would read a resting hand as a tap.
+    @Test func contactsStrandedByABreakInTheStreamFireNothing() {
+        let (monitor, timer, outcomes) = watching()
+
+        monitor.read([down(1), down(2), down(3)], at: 0)
+        monitor.read([], at: 60)
+
+        #expect(outcomes().isEmpty)
+        #expect(timer.setFor == nil)
+    }
+
+    @Test func replacingTheThresholdsReachesTheRunningEngine() async {
+        let (monitor, timer, outcomes) = watching()
+        var strict = Thresholds()
+        strict.durationCap = 0.020
+
+        monitor.set(thresholds: strict)
+        tap(3, at: 0, through: monitor)
+        while timer.setFor != nil { timer.fire() }
+
+        // Seventy milliseconds is now a hold rather than a tap.
+        #expect(outcomes().taps.isEmpty)
+    }
+
+    @Test func replacingTheThresholdsLeavesAWoundTimerStanding() throws {
+        let (monitor, timer, _) = watching()
+
+        tap(3, at: 0, through: monitor)
+        let wound = try #require(timer.setFor)
+        monitor.set(thresholds: Thresholds())
+
+        #expect(timer.setFor == wound)
+    }
+}
+
+/// Written again rather than shared: two test targets cannot see each other.
+extension [Outcome] {
+    var taps: [Tap] {
+        compactMap { if case let .tap(tap, _) = $0 { tap } else { nil } }
+    }
+
+    var gestures: [Gesture] {
+        compactMap { if case let .gesture(gesture, _) = $0 { gesture } else { nil } }
+    }
+}
