@@ -55,10 +55,10 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        let content = NSHostingController(rootView: Showing(page: .opening, trackpadMonitor: trackpadMonitor, reported: reported))
+        let content = NSHostingController(rootView: DetailPane(page: .opening, trackpadMonitor: trackpadMonitor, reported: reported))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
-                content.rootView = Showing(page: page, trackpadMonitor: trackpadMonitor, reported: reported)
+                content.rootView = DetailPane(page: page, trackpadMonitor: trackpadMonitor, reported: reported)
                 window?.title = page.title
             })
         )
