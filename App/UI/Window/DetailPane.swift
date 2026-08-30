@@ -39,7 +39,7 @@ struct DetailPane: View {
     @ViewBuilder private var opened: some View {
         switch page {
         case let .gesture(fingers):
-            GesturePage(fingers: fingers)
+            GesturePage(fingers: fingers, multiTapInterval: settingsStore.settings.thresholds.multiTapInterval)
         case .utility(.tapTuning):
             TapTuningPage(
                 monitor: trackpadMonitor, reported: reported, listening: listening,

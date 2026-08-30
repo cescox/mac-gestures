@@ -17,4 +17,8 @@ import Testing
         let titles = (Page.gestures + Page.utilities).map(\.title)
         #expect(Set(titles).count == titles.count)
     }
+
+    @Test func theOpeningPageIsOneTheSidebarDraws() {
+        #expect((Page.gestures + Page.utilities).contains(Page.opening))
+    }
 }

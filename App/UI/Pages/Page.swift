@@ -11,7 +11,7 @@ enum Page: Hashable {
         case general
     }
 
-    static let opening = Page.utility(.tapTuning)
+    static let opening = gestures[0]
 
     static let gestures = Catalogue.fingerCounts.map(Page.gesture)
     static let utilities = Utility.allCases.map(Page.utility)
