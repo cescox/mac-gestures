@@ -29,6 +29,9 @@ struct TapActions: View {
         Picker(Taps.label(count), selection: .constant(0)) {
             Text(verbatim: "Off").tag(0)
         }
+        // Dimmed because it cannot be used: a menu would open on the answer it already shows. Goes
+        // with the constant above once there are actions to bind.
+        .disabled(true)
         // Claimed, never released, as a System Settings row is: it stays lit until another row
         // takes it, so the gap between two rows is crossed with the row behind still lit.
         .onHover { if $0 { highlighted = count } }

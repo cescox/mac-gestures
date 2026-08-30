@@ -1,8 +1,6 @@
 import XCTest
 
-/// The app's menu bar, driven on the running app. Menus are in the hierarchy from launch whether or
-/// not drawn, so these pin what is installed, not what is on screen. The window is opened first: a
-/// menu of an app that is not frontmost cannot be clicked.
+/// The app's menu bar, driven on the running app.
 @MainActor
 final class MainMenuTests: UITestCase {
     /// The two menus the app installs, and what its own one holds. macOS titles the first menu with
@@ -31,8 +29,9 @@ final class MainMenuTests: UITestCase {
 }
 
 private extension XCUIApplication {
-    /// One menu bar menu's lines, read without opening it: `MainMenu` builds every item up front,
-    /// and a synthetic click never makes this app frontmost.
+    /// Read without opening: a synthetic click never makes the app frontmost, so no menu bar is
+    /// drawn. `MainMenu` builds every item up front, so the whole menu is in the hierarchy from
+    /// launch.
     func titles(ofMenu name: String) -> [String] {
         menuBars.firstMatch.menuBarItems[name].menus.firstMatch.menuItems
             .allElementsBoundByIndex.map(\.title)

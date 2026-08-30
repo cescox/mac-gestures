@@ -14,7 +14,7 @@
       }
     },
     "%1$@, %2$@": {
-      "comment": "The menu bar icon's spoken description while something is wrong: the app's name, then what is wrong. Never drawn — it is what the mark on the icon says to somebody who cannot see it.",
+      "comment": "What VoiceOver reads for the pad demonstrating a gesture, as \"Three Fingers, 2 Taps\". The page's title for the finger count, then the tap count being performed. Never drawn on screen: it is the drawing put into words.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -497,6 +497,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Off"
+          }
+        }
+      }
+    },
+    "Pages": {
+      "comment": "The name VoiceOver reads for the window's sidebar, which holds one row per page — the gestures the app offers, then the utility pages under them. Named for what it holds rather than \"Sidebar\", as macOS names its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pages"
           }
         }
       }

@@ -2,46 +2,41 @@ import XCTest
 
 @MainActor
 final class SidebarTests: UITestCase {
-    /// Everything the rows say, off one opened window: the launch is the cost, so the claims share
-    /// it. Every gesture reads its empty state, as no action exists to bind; a utility has no
-    /// second line.
+    /// Each row reads as one line: a gesture says its empty state after its title, a utility its
+    /// title alone. The comma is SwiftUI's, joining the parts of a combined element; a macOS that
+    /// joins differently should fail.
     func testTheRowsReadTheirTwoGroupsAndTheirEmptyState() {
         let window = XCUIApplication.launched().openSettings()
-        let rows = window.allRows
-        let titles = rows.map(\.rowTitle)
 
-        XCTAssertEqual(titles, ["Three Fingers", "Four Fingers", "Five Fingers", "Tap Tuning", "General"])
-
-        for title in ["Three Fingers", "Four Fingers", "Five Fingers"] {
-            guard let row = zip(titles, rows).first(where: { $0.0 == title })?.1 else {
-                XCTFail("no row reads \(title) — the sidebar reads \(titles)")
-                continue
-            }
-            XCTAssertEqual(row.rowDetail, "No actions set", "\(title) reads \"\(row.rowDetail)\"")
-        }
-
-        guard let general = zip(titles, rows).first(where: { $0.0 == "General" })?.1 else {
-            return XCTFail("no General row — the sidebar reads \(titles)")
-        }
-        XCTAssertEqual(general.rowDetail, "", "General carries a second line")
+        XCTAssertEqual(
+            window.rowIDs,
+            [RowID.gesture(3), RowID.gesture(4), RowID.gesture(5), RowID.tapTuning, RowID.general]
+        )
+        XCTAssertEqual(
+            window.rowAnnouncements,
+            [
+                "Three Fingers, No actions set",
+                "Four Fingers, No actions set",
+                "Five Fingers, No actions set",
+                "Tap Tuning",
+                "General",
+            ]
+        )
     }
 
-    /// Selecting a row moves the selection and the window's title together. Across the groups,
-    /// since a selection surviving in the other group would look right in whichever the eye landed
-    /// on first.
     func testSelectingARowMovesTheSelectionAndTheTitleTogether() {
         let window = XCUIApplication.launched().openSettings()
-        XCTAssertEqual(window.title, "Tap Tuning")
+        XCTAssertEqual(window.title, "Three Fingers")
 
-        window.staticTexts["Four Fingers"].click()
+        window.row(forPage: RowID.gesture(4)).click()
 
         XCTAssertEqual(window.title, "Four Fingers")
-        XCTAssertEqual(window.selectedRow, "Four Fingers")
+        XCTAssertEqual(window.selectedRowID, RowID.gesture(4))
 
-        window.staticTexts["General"].click()
+        window.row(forPage: RowID.general).click()
 
         XCTAssertEqual(window.title, "General")
-        XCTAssertEqual(window.selectedRow, "General")
+        XCTAssertEqual(window.selectedRowID, RowID.general)
     }
 
     /// A split item held to a width can be laid out off the edge, so containment is asserted.

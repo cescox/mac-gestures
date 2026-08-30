@@ -143,11 +143,8 @@ final class Assembly {
     func showSettings() {
         if settings == nil {
             settings = Window(
-                listening: listening,
-                trackpadMonitor: trackpadMonitor,
-                reported: reported,
-                settingsStore: settingsStore,
-                inputMonitoring: inputMonitoring,
+                listening: listening, inputMonitoring: inputMonitoring,
+                trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
                 recording: recording,
                 isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
                 whenPermissionSheetShown: { [weak self] in self?.permissionSheetShown = true },

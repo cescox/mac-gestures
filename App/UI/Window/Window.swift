@@ -1,16 +1,15 @@
 import AppKit
 import Recognition
+import Trackpads
 import Recordings
 import SwiftUI
-import Trackpads
 
-/// The app's window, in the shape of System Settings: a sidebar of pages and an on/off switch.
-/// Built when asked for and dropped when closed; only the frame survives.
-/// Built in AppKit: only `NSSplitViewItem` makes a sidebar's width fixed rather than draggable.
+/// The app's window, in the shape of System Settings: a fixed-width sidebar of pages and an
+/// on/off switch in the titlebar. Built in AppKit because `NSSplitViewItem` is the only place a
+/// sidebar's width is a width rather than a draggable preference that outlives the launch.
 @MainActor
 final class Window: NSWindowController {
-    /// System Settings' own window dimensions, so this one lands where that one does. They describe
-    /// one OS version and drift with each release.
+    /// System Settings' own window, so this one lands where that one lands, on the macOS measured.
     private enum Measured {
         static let width: CGFloat = 723
         static let minimumHeight: CGFloat = 470
@@ -26,40 +25,42 @@ final class Window: NSWindowController {
     /// choice.
     private static let switchInset: CGFloat = 12
 
-    /// The frame is remembered across launches; the divider is not (see the split view below).
+    /// The frame is remembered across launches; the divider is not.
     private static let frameName = NSWindow.FrameAutosaveName("Window")
 
     private let listening: Listening
-    /// Written to rather than `listening`, so the switch's position survives a relaunch.
-    private let settingsStore: SettingsStore
     private let inputMonitoring: InputMonitoring
+    private let settingsStore: SettingsStore
     /// Asked rather than held: a run can have more than one window.
     private let isPermissionSheetOwed: @MainActor () -> Bool
     private let whenPermissionSheetShown: @MainActor () -> Void
     private var permissionSheet: NSWindow?
+    /// The titlebar's on/off switch, held so it can follow `isOn`: the status menu may have written
+    /// it.
+    private let onOffControl = NSSwitch()
     private let split: NSSplitViewController
     private let whenClosed: @MainActor () -> Void
 
     init(
         listening: Listening,
+        inputMonitoring: InputMonitoring,
         trackpadMonitor: TrackpadMonitor,
         reported: Reported,
         settingsStore: SettingsStore,
-        inputMonitoring: InputMonitoring,
         recording: Recording.Writer?,
         isPermissionSheetOwed: @escaping @MainActor () -> Bool,
         whenPermissionSheetShown: @escaping @MainActor () -> Void,
         whenClosed: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
-        self.settingsStore = settingsStore
         self.inputMonitoring = inputMonitoring
+        self.settingsStore = settingsStore
         self.isPermissionSheetOwed = isPermissionSheetOwed
         self.whenPermissionSheetShown = whenPermissionSheetShown
         self.whenClosed = whenClosed
 
-        // Built before its content so a selected row can retitle it. Captured weakly below, or the
-        // window would own the closure that owns it.
+        // Built before its content so a selection can retitle it. Held weakly below, or the window
+        // would own a closure that owns it.
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
             // Lets the sidebar run up behind the traffic lights; otherwise it is an inset floating
@@ -69,18 +70,19 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        let content = NSHostingController(rootView: DetailPane(
-            page: .opening, trackpadMonitor: trackpadMonitor, reported: reported,
-            listening: listening, inputMonitoring: inputMonitoring,
-                    settingsStore: settingsStore, recording: recording
-        ))
+        // Said once: the sidebar rebuilds the detail pane on every selection, and two spellings of
+        // the same collaborators would drift.
+        let detail = { (page: Page) in
+            DetailPane(
+                page: page, trackpadMonitor: trackpadMonitor, reported: reported,
+                listening: listening, inputMonitoring: inputMonitoring,
+                settingsStore: settingsStore, recording: recording)
+        }
+        let content = NSHostingController(rootView: detail(.opening))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
-                content.rootView = DetailPane(
-                    page: page, trackpadMonitor: trackpadMonitor, reported: reported,
-                    listening: listening, inputMonitoring: inputMonitoring,
-                    settingsStore: settingsStore, recording: recording
-                )
+                content.rootView = detail(page)
+                content.view.setAccessibilityLabel(page.title)
                 window?.title = page.title
             })
         )
@@ -88,6 +90,9 @@ final class Window: NSWindowController {
         // sidebar thickness set below.
         content.sizingOptions = []
         sidebar.sizingOptions = []
+        // On the panes, not the SwiftUI inside them: VoiceOver lands on the split item's wrapper.
+        sidebar.view.setAccessibilityLabel(Sidebar.name)
+        content.view.setAccessibilityLabel(Page.opening.title)
 
         // The sidebar factory, never a plain item: that drops the sidebar below the titlebar and
         // its material goes flat grey.
@@ -122,16 +127,17 @@ final class Window: NSWindowController {
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
 
-        // Asked, not stated: the titlebar's height is macOS's, and reads correctly only once the
-        // toolbar is installed.
+        // The titlebar's height is macOS's to decide, and reads correctly only once the toolbar is
+        // installed.
         let titlebar = window.frame.height - window.contentLayoutRect.height
         window.addTitlebarAccessoryViewController(onOff(centredIn: titlebar))
+        followListening()
 
         // After the toolbar: sized before it, the window opens taller by the toolbar's height.
         window.setContentSize(NSSize(width: Measured.width, height: Measured.height))
 
-        // No rule under the titlebar: transparency is what removes it; `titlebarSeparatorStyle`
-        // does not.
+        // Transparency is what removes the rule under the titlebar; `titlebarSeparatorStyle` does
+        // not, on the window or on either split item.
         window.titlebarAppearsTransparent = true
 
         // Centred first, so a launch with nothing remembered does not open in the corner.
@@ -143,18 +149,9 @@ final class Window: NSWindowController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Opens the window and brings it forward. Uses `ignoringOtherApps:` because
-    /// `NSApp.activate()` can leave it unfocused; it is not deprecated in any shipping release, and
-    /// `NSRunningApplication`'s equivalent has no effect. Nothing else may open the system's
-    /// permission dialog at launch: this window would come up in front of it.
-    func show() {
-        showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        presentThePermissionSheet()
-    }
-
-    /// Only for the denial where the app sees nothing: a permission turned off after being allowed
-    /// keeps working until quit, so a screen saying it is needed would be untrue.
+    /// Raises the permission sheet, if this run still owes one. Marked shown when it goes up, not
+    /// when dismissed: closing the window takes the sheet with it. Only for the denial where the
+    /// app sees nothing.
     private func presentThePermissionSheet() {
         guard permissionSheet == nil, isPermissionSheetOwed(), let window else { return }
         guard case .notAllowed = inputMonitoring.denial(whileOn: listening)
@@ -198,17 +195,28 @@ final class Window: NSWindowController {
         self.permissionSheet = nil
     }
 
+    /// Opens the window and brings it forward. Uses `ignoringOtherApps:` because
+    /// `NSApp.activate()` can leave it unfocused; it is not deprecated in any shipping release, and
+    /// `NSRunningApplication`'s equivalent has no effect. Nothing else may open the system's
+    /// permission dialog at launch: this window would come up in front of it.
+    func show() {
+        showWindow(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        presentThePermissionSheet()
+    }
+
     /// The on/off control, as a titlebar accessory: a toolbar item wraps a custom view in a bezel
     /// and stretches it, drawing `.large` smaller than `.regular`.
     private func onOff(centredIn titlebar: CGFloat) -> NSTitlebarAccessoryViewController {
-        let control = NSSwitch()
-        control.controlSize = .large
-        control.state = listening.isOn ? .on : .off
-        control.target = self
-        control.action = #selector(toggle)
+        onOffControl.controlSize = .large
+        onOffControl.target = self
+        onOffControl.action = #selector(toggle)
+        // The name alone, as `StatusHeader`'s switch has it: only the name, so nothing to
+        // translate.
+        onOffControl.setAccessibilityLabel(Bundle.main.name)
         // Frames, not constraints: Auto Layout puts the accessory at the window's corner, and a
         // container only as tall as the switch drops it to the row's bottom.
-        control.frame = NSRect(
+        onOffControl.frame = NSRect(
             origin: NSPoint(x: 0, y: (titlebar - Measured.switchSize.height) / 2),
             size: Measured.switchSize
         )
@@ -219,7 +227,7 @@ final class Window: NSWindowController {
             width: Measured.switchSize.width + Self.switchInset,
             height: titlebar
         ))
-        container.addSubview(control)
+        container.addSubview(onOffControl)
 
         let accessory = NSTitlebarAccessoryViewController()
         accessory.layoutAttribute = .trailing
@@ -227,16 +235,28 @@ final class Window: NSWindowController {
         return accessory
     }
 
+    /// Moves the titlebar switch to what `isOn` says, and keeps moving it.
+    ///
+    /// Mandatory: the status menu carries a switch too, and this window stays open to show a stale
+    /// one. `withObservationTracking` reports one change, so it is armed again on the next turn.
+    private func followListening() {
+        withObservationTracking {
+            onOffControl.state = listening.isOn ? .on : .off
+        } onChange: {
+            Task { @MainActor [weak self] in self?.followListening() }
+        }
+    }
+
+    /// Writes the store and nothing else: `SettingsStore` owns what "on" means, so this switch and
+    /// the status menu's agree.
     @objc private func toggle(_ sender: NSSwitch) {
         settingsStore.settings.isOn = sender.state == .on
     }
 }
 
 extension Window: NSWindowDelegate {
-    /// A close is the end of this object: the owner drops its reference and everything here goes.
-    /// Told on the next run-loop turn, which is mandatory: reporting inline would free this object
-    /// while AppKit is still inside the close. The closure is captured, not `self`, for the same
-    /// reason.
+    /// A close ends this object. The owner is told on the next run-loop turn: inline would free the
+    /// window while AppKit is still inside the close.
     func windowWillClose(_ notification: Notification) {
         DispatchQueue.main.async { [whenClosed] in whenClosed() }
     }
@@ -244,8 +264,7 @@ extension Window: NSWindowDelegate {
 
 extension Window: NSToolbarDelegate {
     /// The toolbar's one item: the separator that keeps the titlebar's divider over the sidebar's.
-    /// It tracks the split view, which also stops the toolbar recomputing its regions as the
-    /// sidebar animates.
+    /// It tracks the split view, so sidebar animation cannot push a trailing item into overflow.
     func toolbar(
         _ toolbar: NSToolbar,
         itemForItemIdentifier identifier: NSToolbarItem.Identifier,

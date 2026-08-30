@@ -21,4 +21,11 @@ import Testing
     @Test func theOpeningPageIsOneTheSidebarDraws() {
         #expect((Page.gestures + Page.utilities).contains(Page.opening))
     }
+
+    /// `Page.rowID` is what the UI suite finds a row by; a shared one clicks whichever row came
+    /// first.
+    @Test func everyPageHasADistinctRowID() {
+        let ids = (Page.gestures + Page.utilities).map(\.rowID)
+        #expect(Set(ids).count == ids.count)
+    }
 }

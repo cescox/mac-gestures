@@ -14,12 +14,33 @@ struct GesturePage: View {
 
     private static let atRest = 1
 
+    private static func performance(fingers: Int, taps: Int) -> String {
+        String(
+            localized: "\(Page.gesture(fingers: fingers).title), \(Taps.label(taps))",
+            comment: """
+                What VoiceOver reads for the pad demonstrating a gesture, as "Three Fingers, 2 \
+                Taps". The page's title for the finger count, then the tap count being performed. \
+                Never drawn on screen: it is the drawing put into words.
+                """
+        )
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             DemoPad(
                 gesture: Gesture(fingers: fingers, taps: highlighted ?? Self.atRest),
-                multiTapInterval: multiTapInterval
-            )
+                multiTapInterval: multiTapInterval)
+                // Said, never drawn: nothing on screen labels the hand, so this gives the same fact
+                // to a screen reader.
+                .accessibilityElement()
+                .accessibilityLabel(Self.performance(fingers: fingers, taps: highlighted ?? Self.atRest))
+                // A name is not enough: an element with no role reads as unknown, which Apple's
+                // audit reports.
+                .accessibilityAddTraits(.isImage)
+                // A handle for whoever drives the window, since the name changes with the row. Safe
+                // only because the pad has no descendants: an identifier renames every descendant
+                // leaf.
+                .accessibilityIdentifier("demoPad")
             TapActions(highlighted: $highlighted)
         }
     }

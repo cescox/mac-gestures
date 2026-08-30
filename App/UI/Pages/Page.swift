@@ -1,7 +1,6 @@
 import Foundation
 
-/// A destination in the sidebar, and what fills the window beside it. Pages come from the offer and
-/// the utilities enum, so nothing is listed twice.
+/// A destination in the sidebar.
 enum Page: Hashable {
     case gesture(fingers: Int)
     case utility(Utility)
@@ -11,10 +10,11 @@ enum Page: Hashable {
         case general
     }
 
-    static let opening = gestures[0]
-
     static let gestures = Catalogue.fingerCounts.map(Page.gesture)
     static let utilities = Utility.allCases.map(Page.utility)
+
+    /// A gesture, since binding one is what the app is for. Offering none traps.
+    static let opening = gestures[0]
 
     /// Title case, as macOS titles a navigation row. The count is spelled out: the row's icon
     /// already carries the number. One catalogue entry per count, never a spelled number glued to a
@@ -33,6 +33,16 @@ enum Page: Hashable {
         case 4: String(localized: "Four Fingers", comment: "Sidebar title for the four-finger gesture page.")
         case 5: String(localized: "Five Fingers", comment: "Sidebar title for the five-finger gesture page.")
         default: fatalError("Page.title has no entry for \(fingers) fingers — add one when Catalogue.fingerCounts changes.")
+        }
+    }
+
+    /// A locale-independent name for the row, never shown. An `accessibilityIdentifier` replaces
+    /// the same attribute on every descendant, so it is set on the row's own element.
+    var rowID: String {
+        switch self {
+        case let .gesture(fingers): "row.gesture.\(fingers)"
+        case .utility(.tapTuning): "row.utility.tapTuning"
+        case .utility(.general): "row.utility.general"
         }
     }
 }
