@@ -13,6 +13,18 @@
         }
       }
     },
+    "%1$@, %2$@": {
+      "comment": "The menu bar icon's spoken description while something is wrong: the app's name, then what is wrong. Never drawn — it is what the mark on the icon says to somebody who cannot see it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
     "%1$lld × %2$lld mm": {
       "comment": "A trackpad's size on its card in General, as \"156 × 110 mm\". Both values are whole millimetres, width first.",
       "extractionState": "manual",
@@ -453,26 +465,38 @@
         }
       }
     },
+    "Not seeing your taps": {
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, while macOS has never allowed the app to see taps. The lines directly below say what that means and offer the remedy, so this one only names the situation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not seeing your taps"
+          }
+        }
+      }
+    },
+    "Not started": {
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the app is switched on and allowed but its trackpad tap did not start. Rare, and retried every second, so the line usually replaces itself.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not started"
+          }
+        }
+      }
+    },
     "Off": {
-      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the switch is off. The app is not watching the trackpad because the person turned it off — this is not a fault and nothing below offers a remedy.",
+      "comment": "That the app is switched off. Under the app's name at the top of the status-bar menu beside the switch, and spoken after the app's name as the menu bar icon's description. The app is not watching the trackpad because the person turned it off — this is not a fault and nothing offers a remedy.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Off"
-          }
-        }
-      }
-    },
-    "Open Input Monitoring Settings…": {
-      "comment": "Status-bar menu item that opens System Settings to the Input Monitoring pane.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Open Input Monitoring Settings…"
           }
         }
       }
@@ -701,6 +725,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trackpads"
+          }
+        }
+      }
+    },
+    "Watching for taps": {
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the app is on and working. Says what the app is doing rather than that it is \"on\", which the switch beside it already shows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Watching for taps"
           }
         }
       }

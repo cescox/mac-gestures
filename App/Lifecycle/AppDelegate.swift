@@ -18,8 +18,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         MainMenu.install()
         statusItem = StatusItem(
             listening: assembly.listening,
+            inputMonitoring: assembly.inputMonitoring,
+            settingsStore: assembly.settingsStore,
+            recording: assembly.recording,
             summary: assembly.summary,
-            showSettings: { [assembly] in assembly.showSettings() }
+            showSettings: { [assembly] in assembly.showSettings() },
+            allowInputMonitoring: { [assembly] in assembly.allow() }
         )
     }
 
