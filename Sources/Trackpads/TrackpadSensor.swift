@@ -14,10 +14,21 @@ private let gestureEventTypes: [NSEvent.EventType] = [
 /// it is a decision a watcher could never replay differently.
 public struct Reading {
     public let identity: NSObject
-    public let device: NSObject?
+    /// Nil when the touch reports no device. Not handed out: `trackpad` is what a numbering asks
+    /// for, so the stand-in is chosen once rather than at each caller.
+    let device: NSObject?
     public let position: Point
     public let phase: NSTouch.Phase
     public let size: Size
+
+    /// The trackpad this touch is on, or one stand-in where it reported no device: a dropped touch
+    /// reads downstream as a trackpad that delivers nothing. Answered here so the sensor and a
+    /// recording number the same things.
+    public var trackpad: NSObject { device ?? Self.unattributed }
+
+    /// `nonisolated(unsafe)`: it is only a key, compared by `isEqual:` and hashed by address, with
+    /// nothing on it to race over.
+    private nonisolated(unsafe) static let unattributed = NSObject()
 
     public init(
         identity: NSObject, device: NSObject?, position: Point, phase: NSTouch.Phase, size: Size
@@ -54,10 +65,6 @@ public final class TrackpadSensor {
     public private(set) var sizes: [TrackpadNumber: Size] = [:]
 
     private var departures: TrackpadDepartures?
-
-    /// Stands in for a touch that reports no `device`: reported under one stand-in trackpad rather
-    /// than dropped, since a dropped touch reads downstream as a trackpad that delivers nothing.
-    private static let unattributedTrackpad = NSObject()
 
     /// How long a touch is remembered after the stream last mentioned it: the ceiling on how long a
     /// finger may rest. Unreported for longer, it comes back with a fresh number as a new tap
@@ -195,8 +202,8 @@ public final class TrackpadSensor {
 
     /// What the stream said, in the engine's own words. A touch too old to still be itself is
     /// retired before anything is numbered. A touch outlives its lift, since the trackpad ends and
-    /// begins it again while the finger stays put. Public so readings kept on disk replay through
-    /// it.
+    /// begins it again while the finger stays put. Public so readings replay through it; scoring
+    /// does not, so a replayed touch keeps its number.
     public func samples(from readings: [Reading], at time: Instant) -> [Sample] {
         touches.forgetAnythingNotSeen(since: time - Self.touchMemory)
 
@@ -205,9 +212,7 @@ public final class TrackpadSensor {
             // bit is still on the glass; `contains` would ask for all three.
             let phase: Sample.Phase =
                 reading.phase.intersection(.touching).isEmpty ? .lifted : .down
-            let trackpad = TrackpadNumber(
-                value: trackpads.number(for: reading.device ?? Self.unattributedTrackpad)
-            )
+            let trackpad = TrackpadNumber(value: trackpads.number(for: reading.trackpad))
             sizes[trackpad] = reading.size
 
             return Sample(

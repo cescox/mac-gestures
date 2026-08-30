@@ -2,6 +2,7 @@ import AppKit
 import Clocks
 import Logging
 import Recognition
+import Recordings
 import Trackpads
 
 /// Every part of the app, built in the one order that works and held for the life of the process.
@@ -15,6 +16,8 @@ final class Assembly {
     let reported: Reported
     /// Debug builds only; nil in a release build.
     let summary: DebugSummary?
+    /// Nil in a release build, and when Application Support cannot be reached.
+    let recording: Recording.Writer?
 
     private let log: TrackpadLog
 
@@ -26,11 +29,15 @@ final class Assembly {
         log = TrackpadLog()
         log.report(Trackpad.all())
 
-        // Debug builds only; deleting the summary is deleting this block and `DebugSummary.swift`.
+        // Debug builds only: the summary and the recording are scaffolding, and these blocks are
+        // the one place that decides it.
         #if DEBUG
         summary = DebugSummary()
+        recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
+        recording?.isOn = true
         #else
         summary = nil
+        recording = nil
         #endif
 
         reported = Reported()
@@ -38,12 +45,14 @@ final class Assembly {
         // Captured as locals: a closure that captured `self` would be one the monitor holds and
         // this holds back.
         let summary = summary
+        let recording = recording
         let log = log
         let reported = reported
         trackpadMonitor = TrackpadMonitor(
             thresholds: Thresholds(),
             clock: Clock(),
-            stream: { _, samples, time in
+            stream: { readings, samples, time in
+                recording?.take(readings, at: time)
                 log.report(samples, at: time)
                 summary?.record(samples)
             },
@@ -53,6 +62,7 @@ final class Assembly {
             }
         ) { outcome in
             log.report(outcome)
+            recording?.mark(outcome)
             reported.heard(outcome)
             summary?.record(outcome)
         }

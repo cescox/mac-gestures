@@ -61,6 +61,8 @@ targets:
         product: Trackpads
       - package: Engine
         product: Logging
+      - package: Engine
+        product: Recordings
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)

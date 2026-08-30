@@ -1,0 +1,17 @@
+import Foundation
+
+/// How much of the past a `Recording` keeps: an age and a size, whichever binds first, and how big
+/// one file grows before the next is opened. None affects recognition.
+public struct Retention: Equatable, Sendable {
+    public let days: Int
+    /// The most disk every file together may take. Decimal, as Finder counts.
+    public let bytes: Int
+    /// How big one file grows before the next one is opened.
+    public let fileBytes: Int
+
+    public init(days: Int = 7, bytes: Int = 1_000_000_000, fileBytes: Int = 16 << 20) {
+        self.days = days
+        self.bytes = bytes
+        self.fileBytes = fileBytes
+    }
+}

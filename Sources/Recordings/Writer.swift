@@ -1,0 +1,258 @@
+import Foundation
+import Recognition
+import Trackpads
+
+public extension Recording {
+    /// Writes the raw stream into a recording as it arrives, and keeps the recording inside its
+    /// retention. Nothing is encoded or written where readings arrive: `take` runs in the event
+    /// tap's callback, and macOS disables a tap whose callback is slow. Numbers standing in for
+    /// identities are handed out once and never reused, so no number ever reaches a second thing.
+    final class Writer: @unchecked Sendable {
+        private let recording: Recording
+
+        /// Everything the callback touches, and nothing that touches the disk: held for a lookup
+        /// and an append, never across a write.
+        private let lock = NSLock()
+        private var on = false
+        private var pending: [Line] = []
+        /// Two number spaces, so a gap in one never shows where the other took a number. Permanent:
+        /// a number dropped and handed out again would tell a reader that two visits to the glass
+        /// were one, or one was two.
+        private var touches = Numbering.Permanent()
+        private var trackpads = Numbering.Permanent()
+        /// Every trackpad this writer has seen and how big it is, keyed on the wire's number. Kept
+        /// so each file can restate them as it opens.
+        private var sizes: [Int: (width: Double, height: Double)] = [:]
+        /// The last instant the stream mentioned, which is where a manual mark lands.
+        private var lastSeen: Instant?
+
+        /// Everything the disk touches. Reached only from `queue`.
+        private let queue = DispatchQueue(label: "recording")
+        private var handle: FileHandle?
+        private var open: URL?
+        /// The instant the open file runs from, so its times are its own: it belongs to the file,
+        /// not the writer.
+        private var origin: Instant?
+        private var written = 0
+        /// Which trackpads the open file has already stated the size of. Queue-side only, emptied
+        /// with the file.
+        private var declared: Set<Int> = []
+        private var timer: DispatchSourceTimer?
+
+        /// A nil `flushingEvery` leaves the caller to flush, as a test wants; the app takes the
+        /// default.
+        public init(_ recording: Recording, flushingEvery seconds: TimeInterval? = 1) {
+            self.recording = recording
+            guard let seconds else { return }
+            let timer = DispatchSource.makeTimerSource(queue: queue)
+            timer.schedule(deadline: .now() + seconds, repeating: seconds)
+            timer.setEventHandler { [weak self] in self?.drain() }
+            timer.resume()
+            self.timer = timer
+        }
+
+        deinit {
+            timer?.cancel()
+        }
+
+        /// What the recording is kept inside. Answered here rather than by handing out the
+        /// `Recording`, so nothing else can prune or purge it.
+        public var retention: Retention { recording.retention }
+
+        public func bytes() -> Int { recording.bytes() }
+
+        public var directory: URL { recording.directory }
+
+        /// Whether anything is being kept: General's *Record Touches*, which the app is told about
+        /// rather than asked for.
+        public var isOn: Bool {
+            get { lock.withLock { on } }
+            set {
+                lock.withLock {
+                    on = newValue
+                    // A mark on an instant from before a long gap would point into a file that no
+                    // longer exists.
+                    if !newValue { lastSeen = nil }
+                }
+                // Off writes what was buffered and closes. On prunes instead: what is on disk may
+                // have aged past the retention while it was off.
+                queue.async { [weak self] in
+                    guard let self else { return }
+                    if newValue { recording.prune(keeping: open) } else { drain() }
+                }
+            }
+        }
+
+        /// What the stream said at one instant, straight from the event tap's callback. Written
+        /// below the sensor's numbering and phase collapse, so a cut span can be replayed through a
+        /// sensor that has since changed. Identities are numbered here, not on the way to the disk:
+        /// the objects are the callback's, and keeping them would outlive the stream's use of them.
+        public func take(_ readings: [Reading], at time: Instant) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard on else { return }
+
+            lastSeen = time
+
+            // The size is only noted here: which file has yet to state it is the writing side's
+            // question.
+            var written: [Int: [Line.Report.Touch]] = [:]
+            for reading in readings {
+                let trackpad = trackpads.number(for: reading.trackpad)
+                if sizes[trackpad] == nil {
+                    sizes[trackpad] = (reading.size.width, reading.size.height)
+                }
+                written[trackpad, default: []].append(Line.Report.Touch(
+                    identity: touches.number(for: reading.identity),
+                    phase: Line.word(for: reading.phase),
+                    x: Line.position(reading.position.x),
+                    y: Line.position(reading.position.y)
+                ))
+            }
+            // One report per trackpad, in number order: an event mentioning two would be two
+            // complete reports, not one line nothing downstream could read.
+            for (trackpad, touches) in written.sorted(by: { $0.key < $1.key }) {
+                pending.append(.report(
+                    Line.Report(at: time.value, trackpad: trackpad, touches: touches)
+                ))
+            }
+        }
+
+        /// Writes what the engine just settled as a line, at the instant it settled. Respelled in
+        /// the wire's own words, so a rename in `Recognition` does not change the file.
+        public func mark(_ outcome: Outcome) {
+            switch outcome {
+            case let .tap(tap, at):
+                append(Line.Mark(
+                    at: at.value, mark: "tap", reason: nil, fingers: tap.fingers, taps: nil
+                ))
+            case let .travelled(distance, at):
+                append(Line.Mark(
+                    at: at.value, mark: "travelled",
+                    reason: String(format: "%.1f mm", distance.value), fingers: nil, taps: nil
+                ))
+            case let .gesture(gesture, at):
+                append(Line.Mark(
+                    at: at.value, mark: "gesture", reason: nil,
+                    fingers: gesture.fingers, taps: gesture.taps
+                ))
+            }
+        }
+
+        /// Somebody said "look here". Lands on the last instant the stream mentioned, not on now:
+        /// the stream's clock can only be read off something it delivered. Nothing is written
+        /// before it has spoken.
+        public func mark() {
+            guard let time = lock.withLock({ lastSeen }) else { return }
+            append(Line.Mark(at: time.value, mark: "marked", reason: nil, fingers: nil, taps: nil))
+        }
+
+        private func append(_ marked: Line.Mark) {
+            lock.lock()
+            defer { lock.unlock() }
+            guard on else { return }
+            pending.append(.mark(marked))
+        }
+
+        /// Writes what is buffered, now. A test calls it instead of owning a timer.
+        public func flush() {
+            queue.sync { drain() }
+        }
+
+        /// Closes the file first, so nothing writes into an inode the directory no longer names.
+        public func purge() {
+            lock.withLock {
+                pending = []
+                lastSeen = nil
+            }
+            queue.sync {
+                close()
+                recording.purge()
+            }
+        }
+
+        // MARK: - On the queue
+
+        private func drain() {
+            lock.lock()
+            let batch = pending
+            let known = sizes
+            let running = on
+            pending = []
+            lock.unlock()
+
+            if let first = batch.first {
+                write(batch, from: first.at, declaring: known)
+            }
+            if !running { close() }
+        }
+
+        private func write(
+            _ batch: [Line], from first: Instant,
+            declaring known: [Int: (width: Double, height: Double)]
+        ) {
+            if handle == nil { openFile(from: first) }
+            guard let handle, let origin else { return }
+
+            var data = Data()
+            // Every trackpad is declared before the lines that stand on it, so a reader going
+            // forward never meets a trackpad number it has no size for.
+            for (trackpad, size) in known.sorted(by: { $0.key < $1.key })
+            where !declared.contains(trackpad) {
+                declared.insert(trackpad)
+                let stated = Line.Trackpad(
+                    at: first.value, height: Line.millimetres(size.height),
+                    trackpad: trackpad, width: Line.millimetres(size.width)
+                )
+                guard var line = try? Line.data(of: stated.running(from: origin))
+                else { continue }
+                line.append(0x0A)
+                data += line
+            }
+            for line in batch {
+                guard let encoded = try? Line.data(of: line.running(from: origin)) else { continue }
+                data += encoded
+                data.append(0x0A)
+            }
+            handle.write(data)
+            written += data.count
+
+            // Pruning right after a rotation keeps the recording inside its retention.
+            if written >= recording.retention.fileBytes {
+                close()
+                recording.prune()
+            } else {
+                recording.prune(keeping: open)
+            }
+        }
+
+        /// Opens a file running from `first`, the earliest instant it will hold. The name is the
+        /// recording's only wall clock; a span cut out of the file carries none of it.
+        private func openFile(from first: Instant) {
+            try? FileManager.default.createDirectory(
+                at: recording.directory, withIntermediateDirectories: true
+            )
+            let now = Date()
+            let url = recording.directory.appending(path: Recording.name(openedAt: now))
+            FileManager.default.createFile(atPath: url.path(percentEncoded: false), contents: nil)
+            guard let opened = try? FileHandle(forWritingTo: url),
+                  (try? opened.seekToEnd()) != nil
+            else { return }
+
+            handle = opened
+            self.open = url
+            origin = first
+            written = 0
+        }
+
+        private func close() {
+            try? handle?.close()
+            handle = nil
+            open = nil
+            origin = nil
+            written = 0
+            declared = []
+        }
+
+    }
+}

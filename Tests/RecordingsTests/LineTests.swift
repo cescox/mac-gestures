@@ -1,0 +1,96 @@
+import AppKit
+import Foundation
+import Testing
+
+@testable import Recordings
+
+/// The shape a recording has on disk, checked at the wire rather than through the writer. The
+/// shapes are told apart by a key each has and the others do not; nothing tags a line with its
+/// kind.
+@Suite struct LineTests {
+    /// A phase the file cannot say back is a decision baked in at recording, which no reading can
+    /// undo.
+    @Test(arguments: [
+        NSTouch.Phase.began, .moved, .stationary, .ended, .cancelled,
+    ])
+    func everyPhaseTheStreamReportsSurvivesTheWire(phase: NSTouch.Phase) throws {
+        let written = Line.Report(
+            at: 1, trackpad: 1,
+            touches: [Line.Report.Touch(
+                identity: 1, phase: Line.word(for: phase), x: 0.5, y: 0.5
+            )]
+        )
+
+        let read = try Line.from(Line.data(of: written))
+
+        guard case let .report(back) = read else { Issue.record("not a report"); return }
+        #expect(Line.phase(from: back.touches[0].phase) == phase)
+    }
+
+    /// The stream reports one phase per touch; if it ever stops, the raw value is kept rather than
+    /// rounded to whichever single phase looked closest.
+    @Test func aPhaseThatIsNotOneOfTheFiveKeepsItsRawValue() {
+        let both: NSTouch.Phase = [.began, .ended]
+
+        #expect(Line.phase(from: Line.word(for: both)) == both)
+    }
+
+    @Test func aLineIsToldApartByAKeyItHasAndTheOthersDoNot() throws {
+        let trackpad = try Line.data(of: Line.Trackpad(at: 1, height: 110, trackpad: 1, width: 156))
+        let report = try Line.data(of: Line.Report(at: 1, trackpad: 1, touches: []))
+        let mark = try Line.data(of: Line.Mark(
+            at: 1, mark: "marked", reason: nil, fingers: nil, taps: nil
+        ))
+
+        #expect(isTrackpad(try Line.from(trackpad)))
+        #expect(isReport(try Line.from(report)))
+        #expect(isMark(try Line.from(mark)))
+    }
+
+    /// Every shape's bytes in full, written out rather than round-tripped: a round trip renames
+    /// both sides at once and stays green, while a renamed key would make every new recording
+    /// unreadable with the old corpus still passing. Sorted keys keep a recording diffable.
+    @Test func everyShapeIsWrittenExactly() throws {
+        let trackpad = try Line.data(of: Line.Trackpad(
+            at: 1, height: 110, trackpad: 1, width: 156
+        ))
+        #expect(String(decoding: trackpad, as: UTF8.self) == #"""
+        {"at":1,"height":110,"trackpad":1,"width":156}
+        """#)
+
+        let report = try Line.data(of: Line.Report(
+            at: 1.5, trackpad: 1,
+            touches: [Line.Report.Touch(identity: 2, phase: "began", x: 0.5, y: 0.25)]
+        ))
+        // The trackpad is the report's, once, rather than a field on every touch.
+        #expect(String(decoding: report, as: UTF8.self) == #"""
+        {"at":1.5,"touches":[{"identity":2,"phase":"began","x":0.5,"y":0.25}],"trackpad":1}
+        """#)
+
+        let mark = try Line.data(of: Line.Mark(
+            at: 2, mark: "gesture", reason: nil, fingers: 3, taps: 2
+        ))
+        #expect(String(decoding: mark, as: UTF8.self) == #"""
+        {"at":2,"fingers":3,"mark":"gesture","taps":2}
+        """#)
+
+        // `word(for:)` and `phase(from:)` are a pair, so a round trip through both survives a
+        // rename.
+        #expect(
+            [NSTouch.Phase.began, .moved, .stationary, .ended, .cancelled].map(Line.word(for:))
+                == ["began", "moved", "stationary", "ended", "cancelled"]
+        )
+    }
+
+    private func isTrackpad(_ line: Line) -> Bool {
+        if case .trackpad = line { true } else { false }
+    }
+
+    private func isReport(_ line: Line) -> Bool {
+        if case .report = line { true } else { false }
+    }
+
+    private func isMark(_ line: Line) -> Bool {
+        if case .mark = line { true } else { false }
+    }
+}

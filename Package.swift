@@ -3,8 +3,8 @@ import PackageDescription
 
 /// The modules that can be tested without a trackpad or a display. The app itself is an Xcode
 /// target (see `project.yml`): SwiftPM has no `.app` product.
-/// `Trackpads` imports `Recognition` and never the reverse, so the engine imports nothing and
-/// cannot reach AppKit or IOKit. Only `Sources/` is a product.
+/// `Trackpads` imports `Recognition` and never the reverse, so the engine imports nothing.
+/// `Logging` and `Recordings` are debug scaffolding but still products: the app needs one.
 let package = Package(
     name: "Engine",
     platforms: [.macOS(.v14)],
@@ -13,6 +13,7 @@ let package = Package(
         .library(name: "Recognition", targets: ["Recognition"]),
         .library(name: "Trackpads", targets: ["Trackpads"]),
         .library(name: "Logging", targets: ["Logging"]),
+        .library(name: "Recordings", targets: ["Recordings"]),
     ],
     targets: [
         // The run loop's timer, and the seam that replaces it in tests.
@@ -39,6 +40,15 @@ let package = Package(
         .testTarget(
             name: "LoggingTests",
             dependencies: ["Logging", "Trackpads", "Recognition"]
+        ),
+
+        // The raw touch stream kept on disk for a retention period. It imports AppKit, so
+        // `RecognitionTests` may not import it, or a sensor change could silently move the tallies;
+        // the file is read on both sides of that fence.
+        .target(name: "Recordings", dependencies: ["Trackpads", "Recognition"]),
+        .testTarget(
+            name: "RecordingsTests",
+            dependencies: ["Recordings", "Trackpads", "Recognition"]
         ),
     ]
 )
