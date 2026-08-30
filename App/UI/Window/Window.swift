@@ -1,5 +1,6 @@
 import AppKit
 import Recognition
+import Recordings
 import SwiftUI
 import Trackpads
 
@@ -45,6 +46,7 @@ final class Window: NSWindowController {
         reported: Reported,
         settingsStore: SettingsStore,
         inputMonitoring: InputMonitoring,
+        recording: Recording.Writer?,
         isPermissionSheetOwed: @escaping @MainActor () -> Bool,
         whenPermissionSheetShown: @escaping @MainActor () -> Void,
         whenClosed: @escaping @MainActor () -> Void
@@ -70,14 +72,14 @@ final class Window: NSWindowController {
         let content = NSHostingController(rootView: DetailPane(
             page: .opening, trackpadMonitor: trackpadMonitor, reported: reported,
             listening: listening, inputMonitoring: inputMonitoring,
-                    settingsStore: settingsStore
+                    settingsStore: settingsStore, recording: recording
         ))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
                 content.rootView = DetailPane(
                     page: page, trackpadMonitor: trackpadMonitor, reported: reported,
                     listening: listening, inputMonitoring: inputMonitoring,
-                    settingsStore: settingsStore
+                    settingsStore: settingsStore, recording: recording
                 )
                 window?.title = page.title
             })

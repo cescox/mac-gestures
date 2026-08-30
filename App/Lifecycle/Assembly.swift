@@ -148,6 +148,7 @@ final class Assembly {
                 reported: reported,
                 settingsStore: settingsStore,
                 inputMonitoring: inputMonitoring,
+                recording: recording,
                 isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
                 whenPermissionSheetShown: { [weak self] in self?.permissionSheetShown = true },
                 whenClosed: { [weak self] in

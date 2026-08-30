@@ -1,4 +1,5 @@
 import Recognition
+import Recordings
 import SwiftUI
 import Trackpads
 
@@ -13,6 +14,9 @@ struct DetailPane: View {
     let listening: Listening
     let inputMonitoring: InputMonitoring
     let settingsStore: SettingsStore
+    /// General's alone, carried through here because this is the one view every page is opened
+    /// inside.
+    let recording: Recording.Writer?
 
     var body: some View {
         // No spacing stated: the stack's own gap is the only air a page gets under the strip.
@@ -42,8 +46,7 @@ struct DetailPane: View {
                 settingsStore: settingsStore
             )
         case .utility(.general):
-            // Not built yet; it names itself so that a click is visible.
-            Text(page.title).foregroundStyle(.tertiary)
+            GeneralPage(settingsStore: settingsStore, recording: recording)
         }
     }
 }

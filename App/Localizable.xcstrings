@@ -13,6 +13,18 @@
         }
       }
     },
+    "%1$lld × %2$lld mm": {
+      "comment": "A trackpad's size on its card in General, as \"156 × 110 mm\". Both values are whole millimetres, width first.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld × %2$lld mm"
+          }
+        }
+      }
+    },
     "%@ can't see your taps yet": {
       "comment": "Shown while macOS has not allowed the app to see taps — in the status-bar menu, and as the banner across the settings window. Says nothing about the app seeing taps inside its own window: on a first launch it has created no tap at all, and this one line has to be true either way. %@ is the app's name.",
       "extractionState": "manual",
@@ -205,6 +217,18 @@
         }
       }
     },
+    "Built-in Trackpad": {
+      "comment": "Names the machine's own trackpad in General's list of them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Built-in Trackpad"
+          }
+        }
+      }
+    },
     "Close": {
       "comment": "Window menu item that closes the settings window (⌘W).",
       "extractionState": "manual",
@@ -213,6 +237,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "Debug Logging": {
+      "comment": "General's toggle: whether the app records what it sees in the system log.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Debug Logging"
           }
         }
       }
@@ -345,6 +381,18 @@
         }
       }
     },
+    "Launch at Login": {
+      "comment": "General's toggle: start the app automatically when you log in.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Launch at Login"
+          }
+        }
+      }
+    },
     "Long": {
       "comment": "The long end of Tap Tuning's Tap length slider.",
       "extractionState": "manual",
@@ -377,6 +425,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No actions set"
+          }
+        }
+      }
+    },
+    "No trackpads found": {
+      "comment": "General's Trackpads group when the list is empty. Deliberately says only that none were found, since the app cannot tell an empty machine from a reading it was not allowed to make.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No trackpads found"
           }
         }
       }
@@ -449,6 +509,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quit %@"
+          }
+        }
+      }
+    },
+    "Records what %@ sees in the system log. Open Console and search for %@ to read it.": {
+      "comment": "The line under General's Debug Logging toggle. Console is the macOS app that reads the system log, and keeps its name in every language. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records what %@ sees in the system log. Open Console and search for %@ to read it."
           }
         }
       }
@@ -605,6 +677,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Three Fingers"
+          }
+        }
+      }
+    },
+    "Trackpad": {
+      "comment": "Names a trackpad in General's list when nothing identifies which model it is. The plain noun on purpose — it is all that is actually known.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trackpad"
+          }
+        }
+      }
+    },
+    "Trackpads": {
+      "comment": "Heading of General's group listing the trackpads attached right now.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trackpads"
           }
         }
       }
