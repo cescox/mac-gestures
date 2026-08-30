@@ -21,6 +21,14 @@ final class Assembly {
     let recording: Recording.Writer?
 
     private let log: TrackpadLog
+    /// What was wrong at launch, if anything. Read once: only `start()` judges by it.
+    private let denialAtLaunch: InputMonitoring.Denial?
+    /// True once in the app's life on this Mac. Asked here because asking records the answer.
+    private let isFirstLaunch: Bool
+
+    /// Whether the permission sheet has been raised yet this run: owed once per run, not per
+    /// window.
+    private var permissionSheetShown = false
 
     /// The settings window while it is open, and nothing between times. Built on the first ask,
     /// since most launches of a login item never open it.
@@ -113,12 +121,22 @@ final class Assembly {
             clock: Clock(),
             granted: listening.permissionGranted
         )
+
+        denialAtLaunch = inputMonitoring.denial(whileOn: listening)
+        isFirstLaunch = FirstLaunch.isThis(.standard)
     }
 
-    /// Puts the tap in the run loop. Last, deliberately: the tap reaches the run loop only once
-    /// everything a sample or a notice arrives at has been built.
+    /// Puts the tap in the run loop, and opens the window if this launch should. Last,
+    /// deliberately: the tap reaches the run loop only once everything it reports to has been
+    /// built. On a first launch without the permission the tap waits: creating it raises macOS's
+    /// one-time dialog, which would fight the window. `InputMonitoring.allow` spends it instead.
     func start() {
-        listening.attempt()
+        if isFirstLaunch || denialAtLaunch != nil {
+            showSettings()
+        }
+        if !(isFirstLaunch && denialAtLaunch != nil) {
+            listening.attempt()
+        }
         Task { await inputMonitoring.askAgain() }
     }
 
@@ -129,6 +147,9 @@ final class Assembly {
                 trackpadMonitor: trackpadMonitor,
                 reported: reported,
                 settingsStore: settingsStore,
+                inputMonitoring: inputMonitoring,
+                isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
+                whenPermissionSheetShown: { [weak self] in self?.permissionSheetShown = true },
                 whenClosed: { [weak self] in
                     self?.settings = nil
                     // Back to the resting policy: the Dock icon belongs to the window, not the app.

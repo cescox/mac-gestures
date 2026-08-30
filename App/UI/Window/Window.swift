@@ -1,4 +1,5 @@
 import AppKit
+import Recognition
 import SwiftUI
 import Trackpads
 
@@ -30,6 +31,11 @@ final class Window: NSWindowController {
     private let listening: Listening
     /// Written to rather than `listening`, so the switch's position survives a relaunch.
     private let settingsStore: SettingsStore
+    private let inputMonitoring: InputMonitoring
+    /// Asked rather than held: a run can have more than one window.
+    private let isPermissionSheetOwed: @MainActor () -> Bool
+    private let whenPermissionSheetShown: @MainActor () -> Void
+    private var permissionSheet: NSWindow?
     private let split: NSSplitViewController
     private let whenClosed: @MainActor () -> Void
 
@@ -38,10 +44,16 @@ final class Window: NSWindowController {
         trackpadMonitor: TrackpadMonitor,
         reported: Reported,
         settingsStore: SettingsStore,
+        inputMonitoring: InputMonitoring,
+        isPermissionSheetOwed: @escaping @MainActor () -> Bool,
+        whenPermissionSheetShown: @escaping @MainActor () -> Void,
         whenClosed: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
         self.settingsStore = settingsStore
+        self.inputMonitoring = inputMonitoring
+        self.isPermissionSheetOwed = isPermissionSheetOwed
+        self.whenPermissionSheetShown = whenPermissionSheetShown
         self.whenClosed = whenClosed
 
         // Built before its content so a selected row can retitle it. Captured weakly below, or the
@@ -55,10 +67,16 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        let content = NSHostingController(rootView: DetailPane(page: .opening, trackpadMonitor: trackpadMonitor, reported: reported))
+        let content = NSHostingController(rootView: DetailPane(
+            page: .opening, trackpadMonitor: trackpadMonitor, reported: reported,
+            listening: listening, inputMonitoring: inputMonitoring
+        ))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
-                content.rootView = DetailPane(page: page, trackpadMonitor: trackpadMonitor, reported: reported)
+                content.rootView = DetailPane(
+                    page: page, trackpadMonitor: trackpadMonitor, reported: reported,
+                    listening: listening, inputMonitoring: inputMonitoring
+                )
                 window?.title = page.title
             })
         )
@@ -121,13 +139,59 @@ final class Window: NSWindowController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Opens the window and brings it forward.
-    /// Uses `ignoringOtherApps:` because `NSApp.activate()` can leave the window unfocused; it is
-    /// not deprecated in any shipping release, and `NSRunningApplication`'s equivalent has no
-    /// effect.
+    /// Opens the window and brings it forward. Uses `ignoringOtherApps:` because
+    /// `NSApp.activate()` can leave it unfocused; it is not deprecated in any shipping release, and
+    /// `NSRunningApplication`'s equivalent has no effect. Nothing else may open the system's
+    /// permission dialog at launch: this window would come up in front of it.
     func show() {
         showWindow(nil)
         NSApp.activate(ignoringOtherApps: true)
+        presentThePermissionSheet()
+    }
+
+    /// Only for the denial where the app sees nothing: a permission turned off after being allowed
+    /// keeps working until quit, so a screen saying it is needed would be untrue.
+    private func presentThePermissionSheet() {
+        guard permissionSheet == nil, isPermissionSheetOwed(), let window else { return }
+        guard case .notAllowed = inputMonitoring.denial(whileOn: listening)
+        else { return }
+
+        let host = NSHostingController(
+            rootView: PermissionSheet(listening: listening, dismiss: { [weak self] in
+                self?.endThePermissionSheet()
+            })
+        )
+        // The sheet's own view carries the label: a hosting controller's view is what VoiceOver
+        // lands on.
+        host.view.setAccessibilityLabel(PermissionSheet.name)
+        let sheet = NSWindow(contentViewController: host)
+        permissionSheet = sheet
+        whenPermissionSheetShown()
+        window.beginSheet(sheet)
+        watchForThePermissionSheetEnding()
+    }
+
+    /// Ends the sheet once the denial is gone. `withObservationTracking` reports one change, so it
+    /// is armed again after each.
+    private func watchForThePermissionSheetEnding() {
+        withObservationTracking {
+            _ = inputMonitoring.denial(whileOn: listening)
+        } onChange: {
+            Task { @MainActor [weak self] in
+                guard let self, permissionSheet != nil else { return }
+                if inputMonitoring.denial(whileOn: listening) == nil {
+                    endThePermissionSheet()
+                } else {
+                    watchForThePermissionSheetEnding()
+                }
+            }
+        }
+    }
+
+    private func endThePermissionSheet() {
+        guard let permissionSheet else { return }
+        window?.endSheet(permissionSheet)
+        self.permissionSheet = nil
     }
 
     /// The on/off control, as a titlebar accessory: a toolbar item wraps a custom view in a bezel

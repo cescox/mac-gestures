@@ -2,21 +2,33 @@ import Recognition
 import SwiftUI
 import Trackpads
 
-/// The window's detail pane: the page that is showing, opened as the view built for it.
-/// Every case is named, so adding a page stops this compiling until it has a view.
-/// Anchored to the top, not centred: a page's first element must start at the same height on every
-/// window.
+/// The window's detail pane: the page showing, and the banner above it while something is wrong.
+/// The banner sits outside the page's identity, so opening another page does not restart it.
+/// No `default:` case: a new `Page` must stop this compiling until its view exists.
+/// Anchored to the top, not centred: a page's first element starts at the same height.
 struct DetailPane: View {
     let page: Page
     let trackpadMonitor: TrackpadMonitor
     let reported: Reported
+    let listening: Listening
+    let inputMonitoring: InputMonitoring
 
     var body: some View {
-        opened
-            // A page is a destination, not a view that mutates into the next: its own identity
-            // makes opening one start fresh instead of inheriting the last page's animation.
-            .id(page)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // No spacing stated: the stack's own gap is the only air a page gets under the strip.
+        VStack {
+            // Asked whatever the switch says: a banner that left with the switch would hide the
+            // permission exactly when it is being read.
+            if let denial = inputMonitoring.denial {
+                PermissionBanner(denial: denial, listening: listening)
+            }
+            opened
+                // A page is a destination: an identity apiece makes opening one start it afresh.
+                .id(page)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        }
+        .onAppearOrActivate {
+            Task { await inputMonitoring.askAgain() }
+        }
     }
 
     @ViewBuilder private var opened: some View {

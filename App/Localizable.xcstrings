@@ -13,6 +13,30 @@
         }
       }
     },
+    "%@ needs one permission": {
+      "comment": "Heading of the sheet the app puts over its settings window while macOS has not allowed it to watch the trackpad. The paragraph under it says which permission and why. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs one permission"
+          }
+        }
+      }
+    },
+    "%@ turns deliberate taps on your trackpad into actions. macOS only lets an app watch the trackpad once you allow Input Monitoring.": {
+      "comment": "The paragraph on the sheet that asks for Input Monitoring. Input Monitoring is named exactly as System Settings names it, so it can be found there. Nothing here says what the app can still do without the permission: the answer differs by launch, and this has to be true on all of them. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ turns deliberate taps on your trackpad into actions. macOS only lets an app watch the trackpad once you allow Input Monitoring."
+          }
+        }
+      }
+    },
     "%@ won't see taps the next time it starts": {
       "comment": "Under \"Input Monitoring was turned off\", in the banner across the settings window. The app keeps the permission until this quits, so it is still working and the line above this one says so — this is the deadline, and the only place it is said. \"Starts\" rather than \"is opened\" because quitting, rebooting and logging out all reach it. %@ is the app's name.",
       "extractionState": "manual",
@@ -165,6 +189,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "No actions set"
+          }
+        }
+      }
+    },
+    "Not Now": {
+      "comment": "Button that puts away the sheet asking for Input Monitoring, without allowing anything. Named as macOS names it in its own prompts. The bar across the window goes on saying what is missing.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not Now"
           }
         }
       }
