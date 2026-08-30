@@ -36,7 +36,7 @@ struct DetailPane: View {
         case let .gesture(fingers):
             GesturePage(fingers: fingers)
         case .utility(.tapTuning):
-            TapTuningPage(monitor: trackpadMonitor, reported: reported)
+            TapTuningPage(monitor: trackpadMonitor, reported: reported, listening: listening)
         case .utility(.general):
             // Not built yet; it names itself so that a click is visible.
             Text(page.title).foregroundStyle(.tertiary)

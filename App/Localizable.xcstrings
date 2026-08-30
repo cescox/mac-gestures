@@ -1,6 +1,18 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%1$@ · %2$@": {
+      "comment": "Two counts joined on one line, as \"3 Fingers · 2 Taps\" on Tap Tuning's readout. Both values arrive already pluralised, so only the separator is yours. The key is the format itself, so anything else joining two values this way shares it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
     "%@ can't see your taps yet": {
       "comment": "Shown while macOS has not allowed the app to see taps — in the status-bar menu, and as the banner across the settings window. Says nothing about the app seeing taps inside its own window: on a first launch it has created no tap at all, and this one line has to be true either way. %@ is the app's name.",
       "extractionState": "manual",
@@ -9,6 +21,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ can't see your taps yet"
+          }
+        }
+      }
+    },
+    "%@ isn't listening right now": {
+      "comment": "Tap Tuning's readout while the app is switched off, or on but not yet reading the trackpad — the same line either way, since this page cannot tell the two apart. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ isn't listening right now"
           }
         }
       }
@@ -45,6 +69,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ won't see taps the next time it starts"
+          }
+        }
+      }
+    },
+    "%lld Fingers": {
+      "comment": "How many fingers a gesture is made of, on Tap Tuning's readout — as \"3 Fingers\" in \"3 Fingers · 2 Taps\". Every count the trackpad reports reaches this, one included.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Finger"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Fingers"
+                }
+              }
+            }
           }
         }
       }
@@ -277,6 +325,18 @@
         }
       }
     },
+    "Tap your trackpad to try it out": {
+      "comment": "Tap Tuning's readout before anything has been tapped, inviting the first try.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap your trackpad to try it out"
+          }
+        }
+      }
+    },
     "Three Fingers": {
       "comment": "Sidebar title for the three-finger gesture page.",
       "extractionState": "manual",
@@ -300,6 +360,10 @@
           }
         }
       }
+    },
+    "Your fingers moved %lld mm — too far for a tap": {
+      "comment": "Tap Tuning's readout when a tap was refused for moving too far, with how far the fingers actually went in millimetres — for example \"Your fingers moved 18 mm — too far for a tap\". Finger drift's caption echoes this wording.",
+      "extractionState": "manual"
     }
   },
   "version": "1.0"
