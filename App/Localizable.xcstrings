@@ -37,6 +37,18 @@
         }
       }
     },
+    "%@ mm": {
+      "comment": "The travel cap's live value on Tap Tuning, in millimetres — for example \"2.5 mm\". Formatted before it is interpolated, so the decimal separator is the reader's own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ mm"
+          }
+        }
+      }
+    },
     "%@ needs one permission": {
       "comment": "Heading of the sheet the app puts over its settings window while macOS has not allowed it to watch the trackpad. The paragraph under it says which permission and why. %@ is the app's name.",
       "extractionState": "manual",
@@ -121,6 +133,18 @@
         }
       }
     },
+    "%lld ms": {
+      "comment": "A duration threshold's live value on Tap Tuning, in milliseconds — for example \"80 ms\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ms"
+          }
+        }
+      }
+    },
     "About %@": {
       "comment": "App menu item that opens the standard About panel. the app's name is the app's name. %@ is the app's name.",
       "extractionState": "manual",
@@ -129,6 +153,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "About %@"
+          }
+        }
+      }
+    },
+    "Advanced": {
+      "comment": "Heading of Tap Tuning's sheet of thresholds a tap is judged by.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced"
+          }
+        }
+      }
+    },
+    "Advanced…": {
+      "comment": "Tap Tuning's button opening the sheet of thresholds a tap is judged by. The trailing ellipsis is macOS's convention for a button that opens a dialog, and belongs in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Advanced…"
           }
         }
       }
@@ -145,6 +193,18 @@
         }
       }
     },
+    "Brief": {
+      "comment": "The short end of Tap Tuning's Tap length slider.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brief"
+          }
+        }
+      }
+    },
     "Close": {
       "comment": "Window menu item that closes the settings window (⌘W).",
       "extractionState": "manual",
@@ -157,6 +217,26 @@
         }
       }
     },
+    "Done": {
+      "comment": "Closes Tap Tuning's Advanced sheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "Finger drift": {
+      "comment": "Tap Tuning row label: how far fingers may slide during a tap.",
+      "extractionState": "manual"
+    },
+    "Finger timing": {
+      "comment": "Tap Tuning row label: how far apart fingers may land and lift and still be one tap.",
+      "extractionState": "manual"
+    },
     "Five Fingers": {
       "comment": "Sidebar title for the five-finger gesture page.",
       "extractionState": "manual",
@@ -165,6 +245,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Five Fingers"
+          }
+        }
+      }
+    },
+    "Forgiving": {
+      "comment": "The tolerant end of a Tap Tuning slider.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forgiving"
           }
         }
       }
@@ -193,6 +285,42 @@
         }
       }
     },
+    "How %@ decides whether what you did was a tap. Change these if your taps are being missed or refused.": {
+      "comment": "The line under Tap Tuning's Advanced heading, saying what the three sliders below it are for. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How %@ decides whether what you did was a tap. Change these if your taps are being missed or refused."
+          }
+        }
+      }
+    },
+    "How far apart your fingers may land and lift and still be one tap. Loosen it if %@ counts fewer fingers than you used.": {
+      "comment": "Tap Tuning caption under Finger timing. It is the only one of the three that is not a property of a tap but a relation between fingers, so the caption says what it measures before it says what to do about it. %@ is the app's name.",
+      "extractionState": "manual"
+    },
+    "How far your fingers may slide during a tap. Loosen it if taps are refused for going too far.": {
+      "comment": "Tap Tuning caption under Finger drift. \"Going too far\" echoes the readout's own wording for the one refusal the app explains, and the two should be translated to match.",
+      "extractionState": "manual"
+    },
+    "How long %@ waits for a further tap before it acts.": {
+      "comment": "Tap Tuning caption under Tap speed, drawn under the row on the page itself — the same place the three behind Advanced draw theirs. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How long %@ waits for a further tap before it acts."
+          }
+        }
+      }
+    },
+    "How long your fingers may stay down before it's a hold. Raise it if a tap you meant goes dark under your fingers before you lift.": {
+      "comment": "Tap Tuning caption under Tap length. \"Goes dark\" describes the pad's own dots losing their light, which is this threshold's only feedback.",
+      "extractionState": "manual"
+    },
     "Input Monitoring was turned off": {
       "comment": "Shown after the permission was turned off in System Settings while the app was running — in the status-bar menu, and as the banner across the settings window. The app keeps working until it quits, so this says what happened rather than that the app stopped.",
       "extractionState": "manual",
@@ -213,6 +341,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "It only sees taps in its own window"
+          }
+        }
+      }
+    },
+    "Long": {
+      "comment": "The long end of Tap Tuning's Tap length slider.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Long"
           }
         }
       }
@@ -277,6 +417,18 @@
         }
       }
     },
+    "Quick": {
+      "comment": "The hurried end of Tap Tuning's Tap speed slider.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick"
+          }
+        }
+      }
+    },
     "Quit": {
       "comment": "Status-bar menu item that quits the app.",
       "extractionState": "manual",
@@ -301,6 +453,42 @@
         }
       }
     },
+    "Restore Defaults": {
+      "comment": "Puts the settings of the view it is in back to their shipped values. Appears on Tap Tuning under Tap speed, and again in the Advanced sheet for the three thresholds there — and on each alert confirming one.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore Defaults"
+          }
+        }
+      }
+    },
+    "Restore the default Tap speed?": {
+      "comment": "Title of the alert confirming Tap Tuning's Tap speed reset.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the default Tap speed?"
+          }
+        }
+      }
+    },
+    "Restore the default values?": {
+      "comment": "Title of the alert confirming Tap Tuning's Advanced reset.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restore the default values?"
+          }
+        }
+      }
+    },
     "Settings…": {
       "comment": "Status-bar menu item that opens the settings window.",
       "extractionState": "manual",
@@ -309,6 +497,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings…"
+          }
+        }
+      }
+    },
+    "Slow": {
+      "comment": "The unhurried end of Tap Tuning's Tap speed slider.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow"
+          }
+        }
+      }
+    },
+    "Strict": {
+      "comment": "The unforgiving end of a Tap Tuning slider.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Strict"
           }
         }
       }
@@ -325,6 +537,42 @@
         }
       }
     },
+    "Tap length": {
+      "comment": "Tap Tuning row label: how long fingers may stay down before it is a hold.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap length"
+          }
+        }
+      }
+    },
+    "Tap speed": {
+      "comment": "Tap Tuning's row label for how long the app waits for a further tap.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap speed"
+          }
+        }
+      }
+    },
+    "Tap speed goes back to what %@ ships with. The values behind Advanced are not affected.": {
+      "comment": "Body of the alert confirming Tap Tuning's Tap speed reset. Says what is not affected because the three thresholds behind Advanced have a reset of their own. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap speed goes back to what %@ ships with. The values behind Advanced are not affected."
+          }
+        }
+      }
+    },
     "Tap your trackpad to try it out": {
       "comment": "Tap Tuning's readout before anything has been tapped, inviting the first try.",
       "extractionState": "manual",
@@ -333,6 +581,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap your trackpad to try it out"
+          }
+        }
+      }
+    },
+    "The three values here go back to what %@ ships with. Tap speed is not affected.": {
+      "comment": "Body of the alert confirming Tap Tuning's Advanced reset. Says what is not affected because Tap speed is on the page behind this sheet and has a reset of its own. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The three values here go back to what %@ ships with. Tap speed is not affected."
           }
         }
       }

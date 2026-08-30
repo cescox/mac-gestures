@@ -12,6 +12,7 @@ struct DetailPane: View {
     let reported: Reported
     let listening: Listening
     let inputMonitoring: InputMonitoring
+    let settingsStore: SettingsStore
 
     var body: some View {
         // No spacing stated: the stack's own gap is the only air a page gets under the strip.
@@ -36,7 +37,10 @@ struct DetailPane: View {
         case let .gesture(fingers):
             GesturePage(fingers: fingers)
         case .utility(.tapTuning):
-            TapTuningPage(monitor: trackpadMonitor, reported: reported, listening: listening)
+            TapTuningPage(
+                monitor: trackpadMonitor, reported: reported, listening: listening,
+                settingsStore: settingsStore
+            )
         case .utility(.general):
             // Not built yet; it names itself so that a click is visible.
             Text(page.title).foregroundStyle(.tertiary)

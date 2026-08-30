@@ -69,13 +69,15 @@ final class Window: NSWindowController {
 
         let content = NSHostingController(rootView: DetailPane(
             page: .opening, trackpadMonitor: trackpadMonitor, reported: reported,
-            listening: listening, inputMonitoring: inputMonitoring
+            listening: listening, inputMonitoring: inputMonitoring,
+                    settingsStore: settingsStore
         ))
         let sidebar = NSHostingController(
             rootView: Sidebar(show: { [weak window] page in
                 content.rootView = DetailPane(
                     page: page, trackpadMonitor: trackpadMonitor, reported: reported,
-                    listening: listening, inputMonitoring: inputMonitoring
+                    listening: listening, inputMonitoring: inputMonitoring,
+                    settingsStore: settingsStore
                 )
                 window?.title = page.title
             })
