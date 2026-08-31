@@ -65,7 +65,7 @@ public final class TrackpadSensor {
     /// with the numbers.
     public private(set) var sizes: [TrackpadNumber: Size] = [:]
 
-    private var departures: TrackpadDepartures?
+    private var departures: TrackpadWatch?
 
     /// How long a touch is remembered after the stream last mentioned it: the ceiling on how long a
     /// finger may rest. Unreported for longer, it comes back with a fresh number as a new tap
@@ -119,7 +119,7 @@ public final class TrackpadSensor {
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
         CGEvent.tapEnable(tap: port, enable: true)
 
-        departures = TrackpadDepartures { [weak self] in self?.forgetTrackpads() }
+        departures = TrackpadWatch(.departed) { [weak self] in self?.forgetTrackpads() }
         if departures == nil { notice(.departuresUnwatched) }
         return true
     }

@@ -66,7 +66,7 @@ struct GeneralPage: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(heading).font(.headline)
 
-            TrackpadCards(attached: attached.trackpads)
+            TrackpadCards(attached: Trackpad.inListOrder(attached.trackpads))
                 // A container, not an element: as an element the grid has no description, which the
                 // audit flags.
                 .accessibilityElement(children: .contain)

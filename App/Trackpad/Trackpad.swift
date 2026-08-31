@@ -67,7 +67,7 @@ extension Trackpad {
 }
 
 /// Empties an IOKit iterator, handing each service to `visit` and releasing every one.
-func drain(_ iterator: io_iterator_t, each visit: (io_service_t) -> Void) {
+private func drain(_ iterator: io_iterator_t, each visit: (io_service_t) -> Void) {
     while case let service = IOIteratorNext(iterator), service != 0 {
         visit(service)
         IOObjectRelease(service)
