@@ -28,7 +28,7 @@ final class StatusHeader: NSView {
     private let control = NSSwitch()
 
     private let listening: Listening
-    private let inputMonitoring: InputMonitoring
+    private let permission: AccessibilityPermission
     /// Told when the switch moves. The row never writes `Listening`: `SettingsStore` owns what "on"
     /// means.
     private let whenToggled: @MainActor (Bool) -> Void
@@ -39,11 +39,11 @@ final class StatusHeader: NSView {
 
     init(
         listening: Listening,
-        inputMonitoring: InputMonitoring,
+        permission: AccessibilityPermission,
         whenToggled: @escaping @MainActor (Bool) -> Void
     ) {
         self.listening = listening
-        self.inputMonitoring = inputMonitoring
+        self.permission = permission
         self.whenToggled = whenToggled
         super.init(frame: .zero)
 
@@ -110,14 +110,13 @@ final class StatusHeader: NSView {
     /// switch is used.
     func refresh() {
         control.state = listening.isOn ? .on : .off
-        stateLine.stringValue = Self.words(
-            listening: listening, inputMonitoring: inputMonitoring)
+        stateLine.stringValue = Self.words(listening: listening, permission: permission)
     }
 
-    /// What the row says the app is doing, in four states; a denial writes its own line below.
-    /// Switched off is answered first; never allowed before the tap, since a first launch made
-    /// none.
-    /// The line for an app turned off, shared with `StatusItem`.
+    /// What the row says the app is doing, in four states; short, since a denial writes its own
+    /// line below.
+    /// Switched off is answered first; the permission before the tap, never made while denied.
+    /// The line for an app turned off, shared with `StatusItem` so both word it alike.
     static let switchedOff = String(
         localized: "Off",
         comment: """
@@ -128,14 +127,14 @@ final class StatusHeader: NSView {
             """
     )
 
-    static func words(listening: Listening, inputMonitoring: InputMonitoring) -> String {
+    static func words(listening: Listening, permission: AccessibilityPermission) -> String {
         guard listening.isOn else { return switchedOff }
-        if case .notAllowed = inputMonitoring.denial(whileOn: listening) {
+        if !permission.isTrusted {
             return String(
                 localized: "Not seeing your taps",
                 comment: """
                     Under the app's name at the top of the status-bar menu, beside the switch, while \
-                    macOS has never allowed the app to see taps. The lines directly below say what \
+                    macOS is not allowing the app to see taps. The lines directly below say what \
                     that means and offer the remedy, so this one only names the situation.
                     """
             )

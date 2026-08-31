@@ -11,7 +11,7 @@ import Trackpads
 @MainActor
 final class Assembly {
     let listening: Listening
-    let inputMonitoring: InputMonitoring
+    let permission: AccessibilityPermission
     let trackpadMonitor: TrackpadMonitor
     let settingsStore: SettingsStore
     let reported: Reported
@@ -21,8 +21,9 @@ final class Assembly {
     let recording: Recording.Writer?
 
     private let log: TrackpadLog
-    /// What was wrong at launch, if anything. Read once: only `start()` judges by it.
-    private let denialAtLaunch: InputMonitoring.Denial?
+    /// Whether the permission was stopping the app at launch. Read once: only `start()` judges by
+    /// it.
+    private let isDeniedAtLaunch: Bool
     /// True once in the app's life on this Mac. Asked here because asking records the answer.
     private let isFirstLaunch: Bool
 
@@ -82,14 +83,35 @@ final class Assembly {
             summary?.record(outcome)
         }
 
+        // First of the pair, because `Listening` below asks it whether it may start. The launch
+        // read is taken here and never again: it is honest only in a process that has just started.
+        // A debug build can be told to answer no, for every read, so a refusal is not contradicted
+        // by the next one.
+        #if DEBUG
+        let refused = CommandLine.arguments.contains("--refuse-accessibility")
+        #else
+        let refused = false
+        #endif
+        permission = AccessibilityPermission(
+            isTrusted: refused ? false : AccessibilityPermission.readTheSystem(),
+            ask: {
+                if refused { return false }
+                return await PermissionChecker.check()
+            },
+            clock: Clock()
+        )
+
         // `isOn` starts wherever the store says: a relaunch with the switch left off must not
-        // attempt the tap.
+        // attempt the tap. `isAllowed` is asked at every attempt, so switching the app on while
+        // macOS has allowed nothing creates no tap either.
         let monitor = trackpadMonitor
+        let permission = permission
         listening = Listening(
             start: { monitor.start() },
             stop: { monitor.stop() },
             clock: Clock(),
-            isOn: loaded.isOn
+            isOn: loaded.isOn,
+            isAllowed: { permission.isTrusted }
         )
 
         // Built after `listening` so it can push into it: the store is what tells `Listening` when
@@ -104,46 +126,30 @@ final class Assembly {
             pushRecording: { recording?.isOn = $0 }
         )
 
-        // The launch read of the permission: only a process that has not yet asked gets an honest
-        // answer, and creating the tap below asks. A debug build can be told to answer no, for
-        // every ask after the first as well, so a refusal is never contradicted by a later read.
-        #if DEBUG
-        let refused = CommandLine.arguments.contains("--refuse-input-monitoring")
-        #else
-        let refused = false
-        #endif
-        inputMonitoring = InputMonitoring(
-            isGranted: refused ? false : InputMonitoring.askTheSystem(),
-            ask: {
-                if refused { return false }
-                return await InputMonitoringChild.ask()
-            },
-            clock: Clock(),
-            granted: listening.permissionGranted
-        )
+        // The loop closed: `listening` asks the permission whether it may start, and this is how it
+        // hears that the answer turned yes.
+        permission.whenGranted = listening.permissionGranted
 
-        denialAtLaunch = inputMonitoring.denial(whileOn: listening)
+        isDeniedAtLaunch = permission.isDenied(whileOn: listening)
         isFirstLaunch = FirstLaunch.isThis(.standard)
     }
 
     /// Puts the tap in the run loop, and opens the window if this launch should. Last,
-    /// deliberately: the tap reaches the run loop only once everything it reports to has been
-    /// built. On a first launch without the permission the tap waits: creating it raises macOS's
-    /// one-time dialog, which would fight the window. `InputMonitoring.allow` spends it instead.
+    /// deliberately: the tap reaches the run loop only once everything a sample or a notice arrives
+    /// at has been built. The tap is attempted unconditionally; `Listening` refuses it, so the rule
+    /// lives in one place.
     func start() {
-        if isFirstLaunch || denialAtLaunch != nil {
+        if isFirstLaunch || isDeniedAtLaunch {
             showSettings()
         }
-        if !(isFirstLaunch && denialAtLaunch != nil) {
-            listening.attempt()
-        }
-        Task { await inputMonitoring.askAgain() }
+        listening.attempt()
+        Task { await permission.askAgain() }
     }
 
     func showSettings() {
         if settings == nil {
             settings = Window(
-                listening: listening, inputMonitoring: inputMonitoring,
+                listening: listening, permission: permission,
                 trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
                 recording: recording,
                 isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
@@ -163,6 +169,6 @@ final class Assembly {
     }
 
     func allow() {
-        InputMonitoring.allow(listening)
+        AccessibilityPermission.allow()
     }
 }

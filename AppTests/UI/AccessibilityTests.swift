@@ -33,7 +33,7 @@ final class AccessibilityTests: UITestCase {
 
     /// The permission sheet and the banner a refused permission puts up, in a launch of its own.
     func testWhatTheAppShowsWhenItCannotWorkPassesApplesAudit() throws {
-        let app = XCUIApplication.launched(refusingInputMonitoring: true)
+        let app = XCUIApplication.launched(refusingAccessibility: true)
         let window = app.windows.firstMatch
         XCTAssertTrue(window.isThere(), "a launch that cannot work put no window on screen")
         let accepting = Self.accepting(theSystemsOwn: window)

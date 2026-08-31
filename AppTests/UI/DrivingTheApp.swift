@@ -44,16 +44,16 @@ enum HeaderControl {
 extension XCUIApplication {
     /// The app, launched with nothing remembered, and as neither launch that opens a window by
     /// itself. Keys are shadowed on the command line, never deleted: the runner's sandbox cannot
-    /// write them. `refusingInputMonitoring` must go last: a leading dash reads as a key and takes
+    /// write them. `refusingAccessibility` must go last: a leading dash reads as a key and takes
     /// the next argument as its value, so anywhere else it would swallow the next pair.
     static func launched(
         hasLaunchedBefore: Bool = true,
-        refusingInputMonitoring: Bool = false
+        refusingAccessibility: Bool = false
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments =
             [rememberedFrame, "", hasLaunched, hasLaunchedBefore ? "YES" : "", switchedOn, "1"]
-            + (refusingInputMonitoring ? [refuseInputMonitoring] : [])
+            + (refusingAccessibility ? [refuseAccessibility] : [])
         app.launch()
         // Waited for a frame, not just existence: a status item exists before macOS places it.
         XCTAssertTrue(
@@ -144,7 +144,7 @@ extension XCUIApplication {
 
     /// What a debug build reads to answer every permission question with no. Read off
     /// `CommandLine`, not a defaults key.
-    private static var refuseInputMonitoring: String { "--refuse-input-monitoring" }
+    private static var refuseAccessibility: String { "--refuse-accessibility" }
 
     /// `SettingsStore`'s key for the on/off switch. Passed as `1`, never `YES`: the argument domain
     /// keeps `YES` as a string, which the store's `as? Bool` ignores.

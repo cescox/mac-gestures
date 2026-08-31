@@ -18,6 +18,14 @@ final class FakeSensor {
     func stop() { stops += 1 }
 }
 
+/// Whether the app may create a tap at all, as a value a test can move.
+@MainActor
+final class Allowed {
+    var isAllowed: Bool
+
+    init(_ isAllowed: Bool) { self.isAllowed = isAllowed }
+}
+
 @MainActor
 @Suite struct ListeningTests {
     /// Builds the trio under test and makes the first attempt, as the app does.
@@ -132,6 +140,74 @@ final class FakeSensor {
 
         #expect(listening.isListening)
         #expect(sensor.stops == 0)
+    }
+
+    // MARK: - A tap the app may not create
+
+    /// Creating a tap in a process macOS has granted nothing raises the Input Monitoring prompt,
+    /// which the app never asks for.
+    @Test func anAppThatMayNotStartCreatesNoTap() {
+        let sensor = FakeSensor(canStart: true)
+        let listening = Listening(
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
+            isAllowed: { false })
+
+        listening.attempt()
+
+        #expect(!listening.isListening)
+    }
+
+    /// A refusal is not a failure: a clock would ask every second for something that cannot happen
+    /// until somebody moves a switch.
+    @Test func aTapThatMayNotStartIsNotRetried() {
+        let retry = HandWoundClock()
+        let listening = Listening(
+            start: { true }, stop: {}, clock: retry, isAllowed: { false })
+
+        listening.attempt()
+
+        #expect(retry.seconds == nil)
+    }
+
+    /// Switching the app on calls `attempt`, so it must not create the tap the rule forbids.
+    @Test func switchingOnWhileNotAllowedStartsNothing() {
+        let sensor = FakeSensor(canStart: true)
+        let listening = Listening(
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
+            isOn: false, isAllowed: { false })
+
+        listening.isOn = true
+
+        #expect(!listening.isListening)
+    }
+
+    @Test func aRetryStopsIfThePermissionGoesWhileItIsRunning() async {
+        let allowed = Allowed(true)
+        let retry = HandWoundClock()
+        let listening = Listening(
+            start: { false }, stop: {}, clock: retry, isAllowed: { allowed.isAllowed })
+        listening.attempt()
+        #expect(retry.seconds == 1)
+
+        allowed.isAllowed = false
+        await retry.fire()
+
+        #expect(retry.seconds == nil)
+    }
+
+    @Test func aGrantStartsTheTapThatWasRefused() {
+        let allowed = Allowed(false)
+        let sensor = FakeSensor(canStart: true)
+        let listening = Listening(
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
+            isAllowed: { allowed.isAllowed })
+        listening.attempt()
+
+        allowed.isAllowed = true
+        listening.permissionGranted()
+
+        #expect(listening.isListening)
+        #expect(sensor.stops == 0, "there was no tap to replace")
     }
 
     // MARK: - A tap keeps the permission it was created under

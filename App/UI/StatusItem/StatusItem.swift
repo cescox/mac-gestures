@@ -9,7 +9,7 @@ import Trackpads
 @MainActor
 final class StatusItem: NSObject, NSMenuDelegate {
     private let listening: Listening
-    private let inputMonitoring: InputMonitoring
+    private let permission: AccessibilityPermission
     private let settingsStore: SettingsStore
     /// Nil in a release build, exactly as the summary is.
     private let recording: Recording.Writer?
@@ -18,7 +18,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
     /// What Settings… and the remedy button do. Closures, as `Listening` takes `start` and `stop`,
     /// so what this type decides is testable without a window.
     private let showSettings: @MainActor () -> Void
-    private let allowInputMonitoring: @MainActor () -> Void
+    private let allowAccessibility: @MainActor () -> Void
 
     /// The menu's first row, held rather than rebuilt: a switch replaced under a finger misses the
     /// click.
@@ -30,22 +30,22 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     init(
         listening: Listening,
-        inputMonitoring: InputMonitoring,
+        permission: AccessibilityPermission,
         settingsStore: SettingsStore,
         recording: Recording.Writer?,
         summary: DebugSummary?,
         showSettings: @escaping @MainActor () -> Void,
-        allowInputMonitoring: @escaping @MainActor () -> Void
+        allowAccessibility: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
-        self.inputMonitoring = inputMonitoring
+        self.permission = permission
         self.settingsStore = settingsStore
         self.recording = recording
         self.summary = summary
         self.showSettings = showSettings
-        self.allowInputMonitoring = allowInputMonitoring
+        self.allowAccessibility = allowAccessibility
         // Writes the store and nothing else, as the titlebar's switch does.
-        header = StatusHeader(listening: listening, inputMonitoring: inputMonitoring) { isOn in
+        header = StatusHeader(listening: listening, permission: permission) { isOn in
             settingsStore.settings.isOn = isOn
         }
         super.init()
@@ -71,34 +71,34 @@ final class StatusItem: NSObject, NSMenuDelegate {
             // readers.
             let image = Self.icon(for: situation)
             image.accessibilityDescription =
-                Self.spoken(isOn: listening.isOn, denial: inputMonitoring.denial)
+                Self.spoken(isOn: listening.isOn, isTrusted: permission.isTrusted)
             item.button?.image = image
         } onChange: {
             Task { @MainActor [weak self] in self?.watchTheSituation() }
         }
     }
 
-    /// What the icon says. Any denial outranks the switch: one revoked while running is kept until
-    /// quit, so an icon reporting the switch would offer a fix that fails later.
-    static func situation(isOn: Bool, denial: InputMonitoring.Denial?) -> Situation {
-        guard denial == nil else { return .denied }
+    /// What the icon says. The permission outranks the switch: an app macOS is not allowing cannot
+    /// be fixed from here, and is worth the one mark.
+    static func situation(isOn: Bool, isTrusted: Bool) -> Situation {
+        guard isTrusted else { return .denied }
         return isOn ? .watching : .switchedOff
     }
 
     private var situation: Situation {
-        Self.situation(isOn: listening.isOn, denial: inputMonitoring.denial)
+        Self.situation(isOn: listening.isOn, isTrusted: permission.isTrusted)
     }
 
+    /// Written from what was last known, then asked again: a menu may not stall on a process it has
+    /// to spawn.
+    /// Safe under an open menu only because `write` leaves unchanged items alone; refilling on
+    /// every read handed back a different `Settings…` mid-click.
     func menuNeedsUpdate(_ menu: NSMenu) {
         write(menu)
-        // Started, not waited for: a menu may not stall on a child process. It opens with what was
-        // last known and is written again if the answer moved.
-        // Safe under an open menu only because `write` leaves unchanged items alone; macOS asks
-        // constantly while a menu is open.
         Task {
-            let known = inputMonitoring.isGranted
-            await inputMonitoring.askAgain()
-            if inputMonitoring.isGranted != known { write(menu) }
+            let known = permission.isTrusted
+            await permission.askAgain()
+            if permission.isTrusted != known { write(menu) }
         }
     }
 
@@ -126,16 +126,15 @@ final class StatusItem: NSObject, NSMenuDelegate {
         // First: the only line in a release build that says whether the app is watching.
         var items = [headerItem]
 
-        // Directly under the state line, as its explanation. `Denial` gates on the permission,
-        // never the tap.
-        // Asked whatever the switch says: the icon's mark promises this menu explains it.
-        if let denial = inputMonitoring.denial {
+        // Directly under the state line, as its explanation. Gates on the permission, never the
+        // tap.
+        // Shown whatever the switch says: the icon's mark promises this menu explains it.
+        if !permission.isTrusted {
             items.append(.separator())
-            items.append(NSMenuItem(title: denial.words, action: nil, keyEquivalent: ""))
+            items.append(NSMenuItem(
+                title: AccessibilityPermission.trouble, action: nil, keyEquivalent: ""))
             let remedy = NSMenuItem(
-                title: InputMonitoring.remedy, action: #selector(allow), keyEquivalent: "")
-            // The denial's detail is the window's: a menu is glanced at, and the banner has the
-            // width for it.
+                title: AccessibilityPermission.remedy, action: #selector(allow), keyEquivalent: "")
             remedy.target = self
             items.append(remedy)
         }
@@ -230,7 +229,7 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     /// The selector's name is the menu item's accessibility identifier, as `openSettings` says.
     @objc private func allow() {
-        allowInputMonitoring()
+        allowAccessibility()
     }
 
     @objc private func mark() {
@@ -281,17 +280,17 @@ final class StatusItem: NSObject, NSMenuDelegate {
 
     /// What the icon says to somebody who cannot see it: the name while the app is working, the
     /// name and the trouble while it is not.
-    /// It takes the switch and the denial, not a `Situation`: the two denials mean opposite things,
-    /// and `Denial.words` already says each.
-    static func spoken(isOn: Bool, denial: InputMonitoring.Denial?) -> String {
+    /// It takes the switch and the permission, not a `Situation`: the mark says only that something
+    /// is wrong, the words say which.
+    static func spoken(isOn: Bool, isTrusted: Bool) -> String {
         // The name alone, as `StatusHeader`'s switch has it: only the name, so nothing to
         // translate.
         let name = Bundle.main.name
         let trouble: String? =
-            switch situation(isOn: isOn, denial: denial) {
+            switch situation(isOn: isOn, isTrusted: isTrusted) {
             case .watching: nil
             case .switchedOff: StatusHeader.switchedOff
-            case .denied: denial?.words
+            case .denied: AccessibilityPermission.trouble
             }
         guard let trouble else { return name }
         return String(

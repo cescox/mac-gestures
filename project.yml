@@ -21,7 +21,7 @@ packages:
 # Info.plist kept as a file anywhere.
 #
 # Automatic signing binds the designated requirement to the signing certificate rather than
-# to a hash, which is what makes one Input Monitoring grant cover every rebuild. It names
+# to a hash, which is what makes one Accessibility grant cover every rebuild. It names
 # the certificate rather than the team, so the yearly reissue of a free Apple Development
 # certificate costs one re-grant. Overriding that needs a requirement file and a build
 # setting Xcode word-splits on spaces, and it would give Debug and Release different
@@ -89,7 +89,7 @@ targets:
   #
   # Hostless, and that is stated by an absence: no dependency on the app target, so Xcode sets no
   # TEST_HOST and the app is never launched. The app's launch path installs a system-wide
-  # event tap and asks for Input Monitoring, and a unit test may do neither.
+  # event tap and asks for Accessibility, and a unit test may do neither.
   #
   # App/ is listed here as well as on the app target, so these tests compile the app's own types into
   # the bundle rather than linking a module. Nothing is `@testable` because nothing is

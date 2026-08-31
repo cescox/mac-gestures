@@ -8,7 +8,7 @@ struct MainApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
 
     init() {
-        InputMonitoringChild.answerIfAsked()
+        PermissionChecker.answerIfAsked()
     }
 
     /// A scene that shows nothing: a SwiftUI `App` must declare one, and the menu bar is AppKit's.

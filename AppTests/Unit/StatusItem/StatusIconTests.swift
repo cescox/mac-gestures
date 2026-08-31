@@ -8,20 +8,16 @@ import Testing
 @MainActor
 @Suite struct StatusIconTests {
     @Test func onAndAllowedIsTheOnlySituationDrawnAtFullStrength() {
-        #expect(StatusItem.situation(isOn: true, denial: nil) == .watching)
+        #expect(StatusItem.situation(isOn: true, isTrusted: true) == .watching)
     }
 
     @Test func switchedOffWithNothingElseWrongWearsTheSlash() {
-        #expect(StatusItem.situation(isOn: false, denial: nil) == .switchedOff)
+        #expect(StatusItem.situation(isOn: false, isTrusted: true) == .switchedOff)
     }
 
-    /// This process keeps a revoked permission until it quits, so the icon reports the permission,
-    /// not the switch: nobody is handed a fix that fails at the next launch.
-    @Test func aDenialOutranksTheSwitchWhicheverDenialItIs() {
-        #expect(StatusItem.situation(isOn: false, denial: .notAllowed) == .denied)
-        #expect(StatusItem.situation(isOn: false, denial: .turnedOff) == .denied)
-        #expect(StatusItem.situation(isOn: true, denial: .notAllowed) == .denied)
-        #expect(StatusItem.situation(isOn: true, denial: .turnedOff) == .denied)
+    @Test func aDenialOutranksTheSwitch() {
+        #expect(StatusItem.situation(isOn: false, isTrusted: false) == .denied)
+        #expect(StatusItem.situation(isOn: true, isTrusted: false) == .denied)
     }
 
     // MARK: - What it says aloud
@@ -30,34 +26,27 @@ import Testing
     private static let name = Bundle.main.name
 
     @Test func aWorkingAppSaysOnlyItsName() {
-        #expect(StatusItem.spoken(isOn: true, denial: nil) == Bundle.main.name)
+        #expect(StatusItem.spoken(isOn: true, isTrusted: true) == Bundle.main.name)
     }
 
-    /// Never allowed, the app sees nothing; turned off after a grant, it works until it quits, so
-    /// a line claiming it cannot see taps would be false in the second case.
-    @Test func eachDenialSaysWhichOneItIs() {
-        let notAllowed = StatusItem.spoken(isOn: true, denial: .notAllowed)
-        let turnedOff = StatusItem.spoken(isOn: true, denial: .turnedOff)
-
-        #expect(notAllowed.contains(InputMonitoring.Denial.notAllowed.words))
-        #expect(turnedOff.contains(InputMonitoring.Denial.turnedOff.words))
-        #expect(notAllowed != turnedOff)
+    @Test func aDenialIsNamedRatherThanMerelyMarked() {
+        #expect(StatusItem.spoken(isOn: true, isTrusted: false)
+            .contains(AccessibilityPermission.trouble))
     }
 
     @Test func noTwoStatesAreHeardTheSame() {
         let heard = [
-            StatusItem.spoken(isOn: true, denial: nil),
-            StatusItem.spoken(isOn: false, denial: nil),
-            StatusItem.spoken(isOn: true, denial: .notAllowed),
-            StatusItem.spoken(isOn: true, denial: .turnedOff),
+            StatusItem.spoken(isOn: true, isTrusted: true),
+            StatusItem.spoken(isOn: false, isTrusted: true),
+            StatusItem.spoken(isOn: true, isTrusted: false),
         ]
         #expect(Set(heard).count == heard.count)
     }
 
     @Test func aDenialIsStillSpokenWhileTheAppIsSwitchedOff() {
         #expect(
-            StatusItem.spoken(isOn: false, denial: .notAllowed)
-                .contains(InputMonitoring.Denial.notAllowed.words))
+            StatusItem.spoken(isOn: false, isTrusted: false)
+                .contains(AccessibilityPermission.trouble))
     }
 
     // MARK: - What the drawing promises

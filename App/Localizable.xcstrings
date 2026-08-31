@@ -37,14 +37,14 @@
         }
       }
     },
-    "%@ can't see your taps yet": {
-      "comment": "Shown while macOS has not allowed the app to see taps — in the status-bar menu, and as the banner across the settings window. Says nothing about the app seeing taps inside its own window: on a first launch it has created no tap at all, and this one line has to be true either way. %@ is the app's name.",
+    "%@ can't see your taps": {
+      "comment": "Shown while macOS is not allowing the app to watch the trackpad — in the status-bar menu, spoken as the menu bar icon's description, and as the banner across the settings window. True whether the app has never been allowed or was allowed and then turned off, so it says nothing about what the app can still do. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ can't see your taps yet"
+            "value": "%@ can't see your taps"
           }
         }
       }
@@ -85,26 +85,14 @@
         }
       }
     },
-    "%@ turns deliberate taps on your trackpad into actions. macOS only lets an app watch the trackpad once you allow Input Monitoring.": {
-      "comment": "The paragraph on the sheet that asks for Input Monitoring. Input Monitoring is named exactly as System Settings names it, so it can be found there. Nothing here says what the app can still do without the permission: the answer differs by launch, and this has to be true on all of them. %@ is the app's name.",
+    "%@ turns deliberate taps on your trackpad into actions. macOS only lets an app watch the trackpad once you allow Accessibility.": {
+      "comment": "The paragraph on the sheet that asks for the permission. Accessibility is named exactly as System Settings names it, so it can be found there. Nothing here says what the app can still do without it: the app creates no tap at all until it is allowed. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ turns deliberate taps on your trackpad into actions. macOS only lets an app watch the trackpad once you allow Input Monitoring."
-          }
-        }
-      }
-    },
-    "%@ won't see taps the next time it starts": {
-      "comment": "Under \"Input Monitoring was turned off\", in the banner across the settings window. The app keeps the permission until this quits, so it is still working and the line above this one says so — this is the deadline, and the only place it is said. \"Starts\" rather than \"is opened\" because quitting, rebooting and logging out all reach it. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ won't see taps the next time it starts"
+            "value": "%@ turns deliberate taps on your trackpad into actions. macOS only lets an app watch the trackpad once you allow Accessibility."
           }
         }
       }
@@ -205,14 +193,14 @@
         }
       }
     },
-    "Allow Input Monitoring…": {
-      "comment": "The button beside a denial line in the status-bar menu and the banner, and the default button on the sheet that asks for the permission. Named as System Settings names the permission, so it can be found there. The ellipsis is honest: pressing it raises the system's own dialog, or opens System Settings.",
+    "Allow Accessibility…": {
+      "comment": "The button beside the denial line in the status-bar menu and the banner, and the default button on the sheet that asks for the permission. Named as System Settings names the permission, so it can be found there. The ellipsis is honest: pressing it raises the system's own dialog and opens System Settings.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allow Input Monitoring…"
+            "value": "Allow Accessibility…"
           }
         }
       }
@@ -369,30 +357,6 @@
       "comment": "Tap Tuning caption under Tap length. \"Goes dark\" describes the pad's own dots losing their light, which is this threshold's only feedback.",
       "extractionState": "manual"
     },
-    "Input Monitoring was turned off": {
-      "comment": "Shown after the permission was turned off in System Settings while the app was running — in the status-bar menu, and as the banner across the settings window. The app keeps working until it quits, so this says what happened rather than that the app stopped.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Input Monitoring was turned off"
-          }
-        }
-      }
-    },
-    "It only sees taps in its own window": {
-      "comment": "Under \"%@ can't see your taps yet\", in the banner across the settings window: what an app nobody has allowed can still do. It states the consequence rather than the remedy, because the button that goes with it is the remedy.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "It only sees taps in its own window"
-          }
-        }
-      }
-    },
     "Launch at Login": {
       "comment": "General's toggle: start the app automatically when you log in.",
       "extractionState": "manual",
@@ -454,7 +418,7 @@
       }
     },
     "Not Now": {
-      "comment": "Button that puts away the sheet asking for Input Monitoring, without allowing anything. Named as macOS names it in its own prompts. The bar across the window goes on saying what is missing.",
+      "comment": "Button that puts away the sheet asking for the permission, without allowing anything. Named as macOS names it in its own prompts. The bar across the window goes on saying what is missing.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -466,7 +430,7 @@
       }
     },
     "Not seeing your taps": {
-      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, while macOS has never allowed the app to see taps. The lines directly below say what that means and offer the remedy, so this one only names the situation.",
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, while macOS is not allowing the app to see taps. The lines directly below say what that means and offer the remedy, so this one only names the situation.",
       "extractionState": "manual",
       "localizations": {
         "en": {

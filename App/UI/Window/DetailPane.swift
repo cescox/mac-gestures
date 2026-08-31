@@ -12,7 +12,7 @@ struct DetailPane: View {
     let trackpadMonitor: TrackpadMonitor
     let reported: Reported
     let listening: Listening
-    let inputMonitoring: InputMonitoring
+    let permission: AccessibilityPermission
     let settingsStore: SettingsStore
     /// General's alone, carried through here because this is the one view every page is opened
     /// inside.
@@ -21,10 +21,10 @@ struct DetailPane: View {
     var body: some View {
         // No spacing stated: the stack's own gap is the only air a page gets under the strip.
         VStack {
-            // Asked whatever the switch says: a banner that left with the switch would hide the
+            // Shown whatever the switch says: a banner that left with the switch would hide the
             // permission exactly when it is being read.
-            if let denial = inputMonitoring.denial {
-                PermissionBanner(denial: denial, listening: listening)
+            if !permission.isTrusted {
+                PermissionBanner()
             }
             opened
                 // A page is a destination: an identity apiece makes opening one start it afresh.
@@ -32,7 +32,7 @@ struct DetailPane: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .onAppearOrActivate {
-            Task { await inputMonitoring.askAgain() }
+            Task { await permission.askAgain() }
         }
     }
 

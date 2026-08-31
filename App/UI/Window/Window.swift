@@ -29,7 +29,7 @@ final class Window: NSWindowController {
     private static let frameName = NSWindow.FrameAutosaveName("Window")
 
     private let listening: Listening
-    private let inputMonitoring: InputMonitoring
+    private let permission: AccessibilityPermission
     private let settingsStore: SettingsStore
     /// Asked rather than held: a run can have more than one window.
     private let isPermissionSheetOwed: @MainActor () -> Bool
@@ -43,7 +43,7 @@ final class Window: NSWindowController {
 
     init(
         listening: Listening,
-        inputMonitoring: InputMonitoring,
+        permission: AccessibilityPermission,
         trackpadMonitor: TrackpadMonitor,
         reported: Reported,
         settingsStore: SettingsStore,
@@ -53,7 +53,7 @@ final class Window: NSWindowController {
         whenClosed: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
-        self.inputMonitoring = inputMonitoring
+        self.permission = permission
         self.settingsStore = settingsStore
         self.isPermissionSheetOwed = isPermissionSheetOwed
         self.whenPermissionSheetShown = whenPermissionSheetShown
@@ -75,7 +75,7 @@ final class Window: NSWindowController {
         let detail = { (page: Page) in
             DetailPane(
                 page: page, trackpadMonitor: trackpadMonitor, reported: reported,
-                listening: listening, inputMonitoring: inputMonitoring,
+                listening: listening, permission: permission,
                 settingsStore: settingsStore, recording: recording)
         }
         let content = NSHostingController(rootView: detail(.opening))
@@ -149,16 +149,16 @@ final class Window: NSWindowController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Raises the permission sheet, if this run still owes one. Marked shown when it goes up, not
-    /// when dismissed: closing the window takes the sheet with it. Only for the denial where the
-    /// app sees nothing.
+    /// Raises the permission sheet, if this run still owes one.
+    ///
+    /// Marked shown when it goes up, not when dismissed: closing the window takes the sheet with
+    /// it. Only while the missing permission is stopping something.
     private func presentThePermissionSheet() {
         guard permissionSheet == nil, isPermissionSheetOwed(), let window else { return }
-        guard case .notAllowed = inputMonitoring.denial(whileOn: listening)
-        else { return }
+        guard permission.isDenied(whileOn: listening) else { return }
 
         let host = NSHostingController(
-            rootView: PermissionSheet(listening: listening, dismiss: { [weak self] in
+            rootView: PermissionSheet(dismiss: { [weak self] in
                 self?.endThePermissionSheet()
             })
         )
@@ -176,11 +176,11 @@ final class Window: NSWindowController {
     /// is armed again after each.
     private func watchForThePermissionSheetEnding() {
         withObservationTracking {
-            _ = inputMonitoring.denial(whileOn: listening)
+            _ = permission.isDenied(whileOn: listening)
         } onChange: {
             Task { @MainActor [weak self] in
                 guard let self, permissionSheet != nil else { return }
-                if inputMonitoring.denial(whileOn: listening) == nil {
+                if !permission.isDenied(whileOn: listening) {
                     endThePermissionSheet()
                 } else {
                     watchForThePermissionSheetEnding()

@@ -1,16 +1,10 @@
 import SwiftUI
-import Recognition
-import Trackpads
 
-/// The strip across every page while Input Monitoring is denied, with the button that fixes it.
-/// On every page: a tap made without it still works in the app's own window, hiding the denial
-/// there.
-/// Tinted so it does not read as one more section of a grouped form.
+/// The strip across the top of every page while macOS is not allowing the app to watch the
+/// trackpad, and the button that goes where it is fixed.
+/// Shown whatever the switch says. Tinted so it does not read as one more section of a grouped
+/// form.
 struct PermissionBanner: View {
-    let denial: InputMonitoring.Denial
-    /// Handed on to `InputMonitoring.allow`, which is the only thing the button does with it.
-    let listening: Listening
-
     /// How much of the system yellow the ground takes.
     private static let tint = 0.15
 
@@ -24,18 +18,9 @@ struct PermissionBanner: View {
                 .font(.title3)
                 // Decoration: the words carry the same news.
                 .accessibilityHidden(true)
-            VStack(alignment: .leading) {
-                Text(denial.words)
-                // Only while the switch is on, the only time it is true: an app switched off sees
-                // no taps anywhere.
-                // Smaller but not dimmer: the secondary colour on the tinted ground falls below the
-                // contrast this size is held to.
-                if let detail = denial.detail, listening.isOn {
-                    Text(detail).font(.caption)
-                }
-            }
+            Text(AccessibilityPermission.trouble)
             Spacer()
-            Button(InputMonitoring.remedy) { InputMonitoring.allow(listening) }
+            Button(AccessibilityPermission.remedy) { AccessibilityPermission.allow() }
         }
         // Horizontal is the system's own, so words begin where padded content elsewhere does.
         .padding(.horizontal)

@@ -14,7 +14,7 @@ The failure that matters is a **false fire**: doing something nobody asked for. 
 
 Through the public touch API and nothing else — a listen-only event tap, `NSEvent`, `allTouches()`. No private frameworks.
 
-That keeps the permission at **Input Monitoring**, which is the tier a sandboxed App Store app can hold, and it is measured rather than assumed: contacts arrive inside the App Sandbox with `com.apple.security.app-sandbox` and no other entitlement.
+One permission covers it — **Accessibility**, the same one an app needs to send a keystroke — and it is measured rather than assumed: contacts arrive inside the App Sandbox with `com.apple.security.app-sandbox` and no other entitlement, and with no Input Monitoring grant of any kind.
 
 The cost is that the hardware tells us less this way than a private framework would. There is no contact size, area or pressure, so a tap has to be recognised from timing and position alone.
 
@@ -33,7 +33,7 @@ xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS'
 
 That last one runs two suites. `AppTests` checks what `App/` computes and launches nothing. `AppUITests` drives the real window and takes the cursor for as long as it runs, so it is not one to start and then keep typing — add `-only-testing:AppTests` to skip it.
 
-The app is an accessory: no Dock icon, and a status item that lists the attached trackpads, shows the last gesture recognised, opens the settings window and can quit it. A Dock icon appears only while that window is up. It asks for Input Monitoring on first launch, and reports what it sees to the unified log.
+The app is an accessory: no Dock icon, and a status item that lists the attached trackpads, shows the last gesture recognised, opens the settings window and can quit it. A Dock icon appears only while that window is up. It asks for Accessibility on first launch, and reports what it sees to the unified log.
 
 ```sh
 /usr/bin/log stream --predicate 'subsystem == "com.cescox.gestures"' --style compact

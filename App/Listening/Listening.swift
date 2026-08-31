@@ -2,9 +2,9 @@ import Clocks
 import Foundation
 import Observation
 
-/// Keeps the sensor running while the app is on: starts the tap, retries a failed start, replaces
-/// it on an Input Monitoring grant, stands it down when switched off. A tap keeps the permission it
-/// was created under, so a grant means a new tap.
+/// Keeps the sensor running while the app is on and allowed. A tap keeps the permission it was
+/// created under, so a grant means a new tap. Creating the tap tests nothing: it succeeds whether
+/// or not the app is allowed one.
 @MainActor
 @Observable
 final class Listening {
@@ -25,24 +25,33 @@ final class Listening {
     private let start: @MainActor () -> Bool
     private let stop: @MainActor () -> Void
     private let clock: Scheduling
+    /// Asked at every attempt and never remembered: the answer moves while the app runs.
+    private let isAllowed: @MainActor () -> Bool
 
     /// Takes the retry rather than owning a timer. Builds and starts nothing: `attempt` is the
     /// caller's to make once the graph exists. `isOn` starts wherever the caller says, so a
-    /// relaunch with the switch off does not attempt the tap.
+    /// relaunch with the switch off does not attempt the tap. `isAllowed` defaults to yes, so a
+    /// test saying nothing about the permission is a test about something else.
     init(
         start: @escaping @MainActor () -> Bool,
         stop: @escaping @MainActor () -> Void,
         clock: Scheduling,
-        isOn: Bool = true
+        isOn: Bool = true,
+        isAllowed: @escaping @MainActor () -> Bool = { true }
     ) {
         self.start = start
         self.stop = stop
         self.clock = clock
         self.isOn = isOn
+        self.isAllowed = isAllowed
     }
 
+    /// Not allowed is not a failure and nothing is retried: creating a tap without the permission
+    /// raises the Input Monitoring prompt. The grant starts the tap this refused.
     func attempt() {
-        guard isOn, !isListening else { return }
+        guard isOn else { return }
+        guard isAllowed() else { return clock.cancel() }
+        guard !isListening else { return }
         isListening = start()
 
         if isListening {

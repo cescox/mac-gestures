@@ -19,10 +19,10 @@ import Testing
     }
 
     @Test func aDenialIsReadDirectlyUnderTheHeader() throws {
-        let titles = titles(of: menuOfStatusItem(isOn: true, isGranted: false))
+        let titles = titles(of: menuOfStatusItem(isOn: true, isTrusted: false))
 
-        let denial = try #require(titles.firstIndex(of: InputMonitoring.Denial.notAllowed.words))
-        let remedy = try #require(titles.firstIndex(of: InputMonitoring.remedy))
+        let denial = try #require(titles.firstIndex(of: AccessibilityPermission.trouble))
+        let remedy = try #require(titles.firstIndex(of: AccessibilityPermission.remedy))
         let settings = try #require(titles.firstIndex(of: "Settings…"))
 
         // Index 1 is the separator under the header, so the denial is the first thing after it.
@@ -30,16 +30,15 @@ import Testing
         #expect(remedy < settings)
     }
 
-    @Test func aDenialIsStillExplainedWhileTheAppIsSwitchedOff() throws {
-        let titles = titles(of: menuOfStatusItem(isOn: false, isGranted: false))
+    @Test func aDenialIsStillNamedWhileTheAppIsSwitchedOff() {
+        let titles = titles(of: menuOfStatusItem(isOn: false, isTrusted: false))
 
-        #expect(titles.contains(InputMonitoring.Denial.notAllowed.words))
-        #expect(titles.contains(InputMonitoring.remedy))
-        #expect(!titles.contains(try #require(InputMonitoring.Denial.notAllowed.detail)))
+        #expect(titles.contains(AccessibilityPermission.trouble))
+        #expect(titles.contains(AccessibilityPermission.remedy))
     }
 
     @Test func nothingSitsBetweenTheHeaderAndSettingsWhenAllIsWell() {
-        let titles = titles(of: menuOfStatusItem(isOn: true, isGranted: true))
+        let titles = titles(of: menuOfStatusItem(isOn: true, isTrusted: true))
 
         #expect(titles.firstIndex(of: "Settings…") == 2)
     }
@@ -101,10 +100,10 @@ import Testing
         recording: Recording.Writer? = nil,
         summary: DebugSummary? = nil,
         isOn: Bool = false,
-        isGranted: Bool = true
+        isTrusted: Bool = true
     ) -> NSMenu {
         let menu = NSMenu()
-        statusItem(recording: recording, summary: summary, isOn: isOn, isGranted: isGranted)
+        statusItem(recording: recording, summary: summary, isOn: isOn, isTrusted: isTrusted)
             .menuNeedsUpdate(menu)
         return menu
     }
@@ -113,13 +112,11 @@ import Testing
         recording: Recording.Writer? = nil,
         summary: DebugSummary? = nil,
         isOn: Bool = false,
-        isGranted: Bool = true
+        isTrusted: Bool = true
     ) -> StatusItem {
         StatusItem(
             listening: Listening(start: { true }, stop: {}, clock: Clock(), isOn: isOn),
-            inputMonitoring: InputMonitoring(
-                isGranted: isGranted, ask: { isGranted }, clock: Clock(), granted: {}
-            ),
+            permission: AccessibilityPermission(isTrusted: isTrusted, ask: { isTrusted }, clock: Clock()),
             settingsStore: SettingsStore(
                 defaults: UserDefaults(suiteName: "menu-\(UUID().uuidString)")!,
                 loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
@@ -128,7 +125,7 @@ import Testing
             recording: recording,
             summary: summary,
             showSettings: {},
-            allowInputMonitoring: {}
+            allowAccessibility: {}
         )
     }
 

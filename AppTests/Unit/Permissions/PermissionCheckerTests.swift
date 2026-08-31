@@ -1,10 +1,9 @@
 import Foundation
 import Testing
 
-/// The child process the app puts the permission question to, run for real. That an answer comes
-/// back is the claim, never which: under `xctest` the child is attributed to the test runner, so
-/// its permission says nothing about this app.
-@Suite struct InputMonitoringChildTests {
+/// The process the app puts the permission question to, run for real. That an answer comes back
+/// is the claim, never which: under `xctest` it is attributed to the runner, not to the app.
+@Suite struct PermissionCheckerTests {
     /// Handed to `Bundle(for:)`, the only way to ask where a test is running from.
     private final class Anchor {}
 
@@ -16,19 +15,19 @@ import Testing
 
     private static let name = Bundle(for: Anchor.self).name
 
-    /// The child answers, and stops: one that fell through to `NSApplication` would put up a second
-    /// menu bar item and never answer.
+    /// It reads the permission and exits 0 or 1 without reaching AppKit; falling through to
+    /// `NSApplication` would put up a second menu bar item and never answer.
     @Test func askingTheAppsOwnBinaryComesBackWithAnAnswer() async {
-        let answer = await InputMonitoringChild.ask(executable: Self.executable)
+        let answer = await PermissionChecker.check(executable: Self.executable)
 
         #expect(answer != nil, "nothing answered at \(Self.executable.path())")
     }
 
-    /// A child that could not be run is not a refusal: the caller keeps its last answer.
+    /// Nothing has been learned, so the caller keeps its last answer.
     @Test func askingABinaryThatIsNotThereAnswersNothing() async {
         let missing = Self.executable.deletingLastPathComponent().appending(path: "NotABinary")
 
-        let answer = await InputMonitoringChild.ask(executable: missing)
+        let answer = await PermissionChecker.check(executable: missing)
 
         #expect(answer == nil)
     }

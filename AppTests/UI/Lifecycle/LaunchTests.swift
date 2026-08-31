@@ -16,25 +16,25 @@ final class LaunchTests: UITestCase {
     /// A launch macOS will not let the app work in opens the window, says so on a sheet, and goes
     /// on saying so in the banner. The remedy is read, never pressed.
     func testALaunchThatCannotWorkOpensTheWindowAndKeepsSayingSo() {
-        let app = XCUIApplication.launched(refusingInputMonitoring: true)
+        let app = XCUIApplication.launched(refusingAccessibility: true)
 
         let window = app.windows.firstMatch
         XCTAssertTrue(window.isThere(), "a launch that cannot work put no window on screen")
 
         // The menu bar says it too; which line it is belongs to `StatusIconTests`.
         XCTAssertEqual(
-            app.statusItems.firstMatch.label, "\(Self.appName), \(Self.appName) can't see your taps yet",
+            app.statusItems.firstMatch.label, "\(Self.appName), \(Self.appName) can't see your taps",
             "the menu bar says nothing about an app that cannot work"
         )
 
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "nothing came up to say the permission is missing")
         XCTAssertTrue(sheet.staticTexts["\(Self.appName) needs one permission"].isThere())
-        XCTAssertTrue(sheet.buttons["Allow Input Monitoring…"].exists, "the sheet offers no remedy")
+        XCTAssertTrue(sheet.buttons["Allow Accessibility…"].exists, "the sheet offers no remedy")
 
         sheet.buttons["Not Now"].click()
 
-        XCTAssertTrue(window.staticTexts["\(Self.appName) can't see your taps yet"].isThere())
-        XCTAssertTrue(window.buttons["Allow Input Monitoring…"].exists, "the banner offers no remedy")
+        XCTAssertTrue(window.staticTexts["\(Self.appName) can't see your taps"].isThere())
+        XCTAssertTrue(window.buttons["Allow Accessibility…"].exists, "the banner offers no remedy")
     }
 }

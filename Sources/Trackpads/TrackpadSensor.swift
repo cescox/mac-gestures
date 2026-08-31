@@ -42,8 +42,9 @@ public struct Reading {
 }
 
 /// The only code that touches Apple's touch APIs: a listen-only `CGEventTap` over the gesture
-/// events, read with `allTouches()`. It decides nothing. Listen-only keeps the permission at Input
-/// Monitoring: a `.defaultTap` asks for a different privilege, though nothing here posts anything.
+/// events, read with `allTouches()`. It decides nothing. Listen-only keeps the cheaper privilege: a
+/// `.defaultTap` may alter events, which is a different grant and a different argument with App
+/// Review.
 @MainActor
 public final class TrackpadSensor {
     // `nonisolated(unsafe)` because `deinit` is not isolated and must take these out of the loop.

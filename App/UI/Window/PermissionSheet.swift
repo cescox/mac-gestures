@@ -1,13 +1,10 @@
 import SwiftUI
-import Recognition
-import Trackpads
 
-/// The ask for Input Monitoring at full size: what the app is, the one permission it cannot work
+/// The ask for Accessibility at full size: what the app is, the one permission it cannot work
 /// without, and the button.
 /// A sheet, so it blocks what is behind it without disabling anything. Dismissing it hands the job
 /// to the banner.
 struct PermissionSheet: View {
-    let listening: Listening
     /// Told when the person puts this away themselves, so nothing raises it again this run.
     let dismiss: @MainActor () -> Void
 
@@ -37,13 +34,13 @@ struct PermissionSheet: View {
             Text(
                 """
                 \(Bundle.main.name) turns deliberate taps on your trackpad into actions. macOS only lets an app \
-                watch the trackpad once you allow Input Monitoring.
+                watch the trackpad once you allow Accessibility.
                 """,
                 comment: """
-                    The paragraph on the sheet that asks for Input Monitoring. Input Monitoring is \
+                    The paragraph on the sheet that asks for the permission. Accessibility is \
                     named exactly as System Settings names it, so it can be found there. Nothing \
-                    here says what the app can still do without the permission: the answer differs \
-                    by launch, and this has to be true on all of them. %@ is the app's name.
+                    here says what the app can still do without it: the app creates no tap at all \
+                    until it is allowed. %@ is the app's name.
                     """
             )
             .multilineTextAlignment(.center)
@@ -54,7 +51,7 @@ struct PermissionSheet: View {
             // is the plain button.
             HStack {
                 Button(Self.notNow) { dismiss() }
-                Button(InputMonitoring.remedy) { InputMonitoring.allow(listening) }
+                Button(AccessibilityPermission.remedy) { AccessibilityPermission.allow() }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.defaultAction)
             }
@@ -69,7 +66,7 @@ struct PermissionSheet: View {
         String(
             localized: "Not Now",
             comment: """
-                Button that puts away the sheet asking for Input Monitoring, without allowing \
+                Button that puts away the sheet asking for the permission, without allowing \
                 anything. Named as macOS names it in its own prompts. The bar across the window \
                 goes on saying what is missing.
                 """

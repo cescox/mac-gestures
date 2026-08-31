@@ -2,7 +2,7 @@
 #
 # Builds the app and checks the two things Xcode will not tell you: that the sandbox
 # entitlement actually reached the bundle, and that the signature binds to a certificate
-# rather than to a hash. A hash-bound signature costs a fresh Input Monitoring grant on
+# rather than to a hash. A hash-bound signature costs a fresh Accessibility grant on
 # every rebuild.
 #
 #   ./scripts/build.sh          build and check
@@ -58,10 +58,10 @@ if [[ -z "$REQUIREMENT" ]]; then
     echo "❌ could not read the designated requirement — cannot tell what the signature binds to"
     exit 1
 elif [[ "$REQUIREMENT" == *"leaf[subject."* ]]; then
-    echo "✅ signature binds to a certificate — one Input Monitoring grant covers rebuilds"
+    echo "✅ signature binds to a certificate — one Accessibility grant covers rebuilds"
     echo "    ${REQUIREMENT}"
 else
-    echo "⚠️  signature does not bind to a certificate — every rebuild will need Input Monitoring again:"
+    echo "⚠️  signature does not bind to a certificate — every rebuild will need Accessibility again:"
     echo "    ${REQUIREMENT}"
 fi
 
@@ -71,7 +71,7 @@ echo
 echo "  open ${APP}"
 echo "  /usr/bin/log stream --predicate 'subsystem == \"${BUNDLE_ID}\"' --style compact"
 echo
-echo "If the grant looks stuck after a re-sign:  tccutil reset ListenEvent ${BUNDLE_ID}"
+echo "If the grant looks stuck after a re-sign:  tccutil reset All ${BUNDLE_ID}"
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 
