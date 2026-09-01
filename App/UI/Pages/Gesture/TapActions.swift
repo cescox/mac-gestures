@@ -1,9 +1,12 @@
+import struct Recognition.Gesture
 import SwiftUI
 
 /// One row per tap count the product offers, in the shape System Settings gives a list. A grouped
 /// form draws the panel and rows; this adds the one thing it will not: lighting the row under the
 /// pointer, which names the count the pad is performing.
 struct TapActions: View {
+    let fingers: Int
+    let boundActions: BoundActions
     @Binding var highlighted: Int?
 
     /// The form's row inset, taken from the gap between two rows: nothing public reports it. Zero
@@ -15,7 +18,7 @@ struct TapActions: View {
     var body: some View {
         Form {
             Section {
-                ForEach(Catalogue.tapCounts, id: \.self, content: row)
+                ForEach(OfferedGestures.tapCounts, id: \.self, content: row)
             }
         }
         .formStyle(.grouped)
@@ -24,14 +27,9 @@ struct TapActions: View {
     }
 
     private func row(_ count: Int) -> some View {
-        // Scaffolding until there are actions to offer: a `Picker`, because the circular bezel is
-        // the form's.
-        Picker(Taps.label(count), selection: .constant(0)) {
-            Text(verbatim: "Off").tag(0)
+        LabeledContent(Taps.label(count)) {
+            ActionRow(gesture: Gesture(fingers: fingers, taps: count), boundActions: boundActions)
         }
-        // Dimmed because it cannot be used: a menu would open on the answer it already shows. Goes
-        // with the constant above once there are actions to bind.
-        .disabled(true)
         // Claimed, never released, as a System Settings row is: it stays lit until another row
         // takes it, so the gap between two rows is crossed with the row behind still lit.
         .onHover { if $0 { highlighted = count } }

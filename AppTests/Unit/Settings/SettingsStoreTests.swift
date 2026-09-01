@@ -10,7 +10,7 @@ import struct Recognition.Thresholds
     // MARK: - Loading
 
     @Test func loadingWithNothingStoredReturnsDefaults() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
         #expect(SettingsStore.load(from: suite.defaults) == Settings())
@@ -19,7 +19,7 @@ import struct Recognition.Thresholds
     /// `defaults write` stores a string unless given a type flag; that must read as the default,
     /// not as zero.
     @Test func aValueStoredWithTheWrongTypeReadsAsItsDefault() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         suite.defaults.set("not a number", forKey: "togetherInterval")
 
@@ -30,7 +30,7 @@ import struct Recognition.Thresholds
     /// A key apiece: an untouched threshold keeps its shipped value beside changed ones, and one
     /// added by a later version arrives defaulted.
     @Test func aPartlyStoredDomainKeepsWhatIsThereAndDefaultsTheRest() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         suite.defaults.set(0.5, forKey: "multiTapInterval")
 
@@ -45,7 +45,7 @@ import struct Recognition.Thresholds
 
     /// Reading and writing name each key separately; only this catches them disagreeing.
     @Test func aChangeIsSavedAndLoadsBackUnchanged() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         let store = SettingsStore(
             defaults: suite.defaults, loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
@@ -64,7 +64,7 @@ import struct Recognition.Thresholds
     }
 
     @Test func loadingDoesNotWriteBackWhatWasJustRead() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
         _ = SettingsStore(
@@ -77,7 +77,7 @@ import struct Recognition.Thresholds
     // MARK: - Pushing
 
     @Test func eachIsToldOnlyWhenItsOwnValueChanges() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var thresholdPushes = 0
         var loggingPushes: [Bool] = []
@@ -105,7 +105,7 @@ import struct Recognition.Thresholds
     }
 
     @Test func switchingRecordingOnTellsOnlyTheRecording() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var loggingPushes = 0
         var recordingPushes: [Bool] = []
@@ -129,7 +129,7 @@ import struct Recognition.Thresholds
     /// The one default about the person rather than the build: a recording is a record of their
     /// hands.
     @Test func recordingIsOffUntilSomebodySwitchesItOn() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
         #expect(SettingsStore.load(from: suite.defaults).isRecording == false)
@@ -137,7 +137,7 @@ import struct Recognition.Thresholds
 
     /// The engine is told rather than asked: nothing in it reads a store.
     @Test func changingTheThresholdsPushesTheNewValue() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var pushed: Thresholds?
         let store = SettingsStore(
@@ -157,7 +157,7 @@ import struct Recognition.Thresholds
     }
 
     @Test func switchingTheAppOffTellsOnlyListening() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var thresholdPushes = 0
         var onPushes: [Bool] = []
@@ -180,7 +180,7 @@ import struct Recognition.Thresholds
 
     /// A `Binding` can reassign a struct in place when nothing changed; that must store nothing.
     @Test func writingAnUnchangedValueDoesNothing() {
-        let suite = Suite.fresh()
+        let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var pushed = false
         let store = SettingsStore(
@@ -196,27 +196,5 @@ import struct Recognition.Thresholds
 
         #expect(!pushed)
         #expect(suite.stored.isEmpty)
-    }
-
-    // MARK: - A domain of its own
-
-    /// A `UserDefaults` nobody else shares, and the name needed to read it back and tear it down.
-    private struct Suite {
-        let name: String
-        let defaults: UserDefaults
-
-        static func fresh() -> Suite {
-            let name = "SettingsStoreTests-\(UUID().uuidString)"
-            return Suite(name: name, defaults: UserDefaults(suiteName: name)!)
-        }
-
-        /// Only this suite's keys: `dictionaryRepresentation()` includes the machine's globals.
-        var stored: [String: Any] {
-            UserDefaults.standard.persistentDomain(forName: name) ?? [:]
-        }
-
-        func remove() {
-            UserDefaults.standard.removePersistentDomain(forName: name)
-        }
     }
 }

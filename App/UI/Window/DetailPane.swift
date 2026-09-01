@@ -14,6 +14,7 @@ struct DetailPane: View {
     let listening: Listening
     let permission: AccessibilityPermission
     let settingsStore: SettingsStore
+    let boundActions: BoundActions
     /// General's alone, carried through here because this is the one view every page is opened
     /// inside.
     let recording: Recording.Writer?
@@ -39,7 +40,10 @@ struct DetailPane: View {
     @ViewBuilder private var opened: some View {
         switch page {
         case let .gesture(fingers):
-            GesturePage(fingers: fingers, multiTapInterval: settingsStore.settings.thresholds.multiTapInterval)
+            GesturePage(
+                fingers: fingers,
+                multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
+                boundActions: boundActions)
         case .utility(.tapTuning):
             TapTuningPage(
                 monitor: trackpadMonitor, reported: reported, listening: listening,

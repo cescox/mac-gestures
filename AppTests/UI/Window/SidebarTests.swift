@@ -3,8 +3,7 @@ import XCTest
 @MainActor
 final class SidebarTests: UITestCase {
     /// Each row reads as one line: a gesture says its empty state after its title, a utility its
-    /// title alone. The comma is SwiftUI's, joining the parts of a combined element; a macOS that
-    /// joins differently should fail.
+    /// title alone. Needs a machine with nothing bound, or the rows read the bindings.
     func testTheRowsReadTheirTwoGroupsAndTheirEmptyState() {
         let window = XCUIApplication.launched().openSettings()
 

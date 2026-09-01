@@ -77,6 +77,15 @@ targets:
         # The sandbox as a build setting, which is what makes a separate entitlements file
         # unnecessary. This is the entitlement the whole App Store case rests on.
         ENABLE_APP_SANDBOX: YES
+
+        # The one thing the app declares beyond the sandbox, and it is the panel that needs it
+        # rather than anything the app does afterwards. Measured: with the sandbox alone an
+        # NSOpenPanel never appears — `runModal()` returns `cancel` in under a millisecond,
+        # which is indistinguishable from a dead button — and *Open an App…* is how a person
+        # picks the application. Launching one costs nothing; only picking it costs this.
+        #
+        # Read-only, because that is all the row needs: the chosen bundle's name and icon.
+        ENABLE_USER_SELECTED_FILES: readonly
     # Declared rather than left to Xcode to invent, which is what puts the UI tests in a
     # scheme's test action. The build action is still this target alone, so `scripts/build.sh`
     # builds no test code.

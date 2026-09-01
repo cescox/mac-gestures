@@ -14,7 +14,7 @@
       }
     },
     "%1$@, %2$@": {
-      "comment": "What VoiceOver reads for the pad demonstrating a gesture, as \"Three Fingers, 2 Taps\". The page's title for the finger count, then the tap count being performed. Never drawn on screen: it is the drawing put into words.",
+      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, 3 actions set\" for a sidebar row. Both values arrive already built, so only the comma is yours. The key is the format itself, so anything else joining two values this way shares it. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -145,6 +145,30 @@
         }
       }
     },
+    "%lld actions set": {
+      "comment": "How many of a gesture's tap counts have an action, read out as part of its sidebar row — \"3 actions set\". Never drawn on screen: the row draws a mark instead.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld action set"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld actions set"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld ms": {
       "comment": "A duration threshold's live value on Tap Tuning, in milliseconds — for example \"80 ms\".",
       "extractionState": "manual",
@@ -165,6 +189,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "About %@"
+          }
+        }
+      }
+    },
+    "Add Action": {
+      "comment": "Shown on a gesture row nothing is bound to. Clicking it opens the list of actions.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Action"
           }
         }
       }
@@ -229,6 +265,18 @@
         }
       }
     },
+    "Choose…": {
+      "comment": "Shown on a control that has appeared with nothing chosen in it yet: the button that opens the panel for picking which application an action launches, and the pop-ups listing modifier keys and the person's own Shortcuts.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose…"
+          }
+        }
+      }
+    },
     "Close": {
       "comment": "Window menu item that closes the settings window (⌘W).",
       "extractionState": "manual",
@@ -237,6 +285,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close"
+          }
+        }
+      }
+    },
+    "Close Tab": {
+      "comment": "Action: sends ⌘W.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close Tab"
+          }
+        }
+      }
+    },
+    "Copy": {
+      "comment": "Action: sends ⌘C.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy"
+          }
+        }
+      }
+    },
+    "Custom Shortcut…": {
+      "comment": "Action: any key combination the person presses. The ellipsis says a recorder follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom Shortcut…"
+          }
+        }
+      }
+    },
+    "Cut": {
+      "comment": "Action: sends ⌘X.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cut"
           }
         }
       }
@@ -265,6 +361,42 @@
         }
       }
     },
+    "Edit": {
+      "comment": "Heading over the clipboard actions in the action picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        }
+      }
+    },
+    "Escape": {
+      "comment": "Action: sends the Escape key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Escape"
+          }
+        }
+      }
+    },
+    "Fill": {
+      "comment": "Action: sends fn⌃F, which fills the screen with the front window.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill"
+          }
+        }
+      }
+    },
     "Finger drift": {
       "comment": "Tap Tuning row label: how far fingers may slide during a tap.",
       "extractionState": "manual"
@@ -281,6 +413,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Five Fingers"
+          }
+        }
+      }
+    },
+    "Fn": {
+      "comment": "The Fn modifier key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fn"
           }
         }
       }
@@ -357,6 +501,18 @@
       "comment": "Tap Tuning caption under Tap length. \"Goes dark\" describes the pad's own dots losing their light, which is this threshold's only feedback.",
       "extractionState": "manual"
     },
+    "Keys": {
+      "comment": "Heading over the single-key actions in the action picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keys"
+          }
+        }
+      }
+    },
     "Launch at Login": {
       "comment": "General's toggle: start the app automatically when you log in.",
       "extractionState": "manual",
@@ -365,6 +521,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Launch at Login"
+          }
+        }
+      }
+    },
+    "Left Command": {
+      "comment": "The left-hand Command key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left Command"
+          }
+        }
+      }
+    },
+    "Left Control": {
+      "comment": "The left-hand Control key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left Control"
+          }
+        }
+      }
+    },
+    "Left Option": {
+      "comment": "The left-hand Option key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left Option"
+          }
+        }
+      }
+    },
+    "Left Shift": {
+      "comment": "The left-hand Shift key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left Shift"
+          }
+        }
+      }
+    },
+    "Lock Screen": {
+      "comment": "Action: sends ⌃⌘Q, which locks the screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lock Screen"
           }
         }
       }
@@ -381,6 +597,30 @@
         }
       }
     },
+    "Media": {
+      "comment": "Heading over the playback actions in the action picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
+          }
+        }
+      }
+    },
+    "Middle Click": {
+      "comment": "Action: the middle mouse button, which no trackpad has.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middle Click"
+          }
+        }
+      }
+    },
     "Minimize": {
       "comment": "Window menu item that minimizes the settings window (⌘M).",
       "extractionState": "manual",
@@ -393,8 +633,56 @@
         }
       }
     },
+    "Modifier Key…": {
+      "comment": "Action: a modifier key on its own, such as Right Option. The ellipsis says a choice follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier Key…"
+          }
+        }
+      }
+    },
+    "Mute": {
+      "comment": "Action: the mute key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute"
+          }
+        }
+      }
+    },
+    "New Tab": {
+      "comment": "Action: sends ⌘T.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Tab"
+          }
+        }
+      }
+    },
+    "Next Track": {
+      "comment": "Action: the skip-forward key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Track"
+          }
+        }
+      }
+    },
     "No actions set": {
-      "comment": "Shown under a gesture row in the sidebar when no action is bound to it yet.",
+      "comment": "Read out for a gesture's sidebar row when no action is bound to it yet. Never drawn on screen: a row with nothing bound simply carries no mark.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -465,6 +753,30 @@
         }
       }
     },
+    "Open a URL…": {
+      "comment": "Action: opens a web address. The ellipsis says a choice follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open a URL…"
+          }
+        }
+      }
+    },
+    "Open an App…": {
+      "comment": "Action: launches an application. The ellipsis says a choice follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open an App…"
+          }
+        }
+      }
+    },
     "Pages": {
       "comment": "The name VoiceOver reads for the window's sidebar, which holds one row per page — the gestures the app offers, then the utility pages under them. Named for what it holds rather than \"Sidebar\", as macOS names its own.",
       "extractionState": "manual",
@@ -473,6 +785,78 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pages"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "comment": "Action: sends ⌘V.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste"
+          }
+        }
+      }
+    },
+    "Paste as Text": {
+      "comment": "Action: sends ⌥⇧⌘V, the paste-without-formatting shortcut.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Paste as Text"
+          }
+        }
+      }
+    },
+    "Play / Pause": {
+      "comment": "Action: the play-pause key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play / Pause"
+          }
+        }
+      }
+    },
+    "Pointer": {
+      "comment": "Heading over the mouse-button actions in the action picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointer"
+          }
+        }
+      }
+    },
+    "Press keys…": {
+      "comment": "Shown in the shortcut recorder while it is listening and nothing has been pressed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press keys…"
+          }
+        }
+      }
+    },
+    "Previous Track": {
+      "comment": "Action: the skip-back key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Track"
           }
         }
       }
@@ -525,6 +909,30 @@
         }
       }
     },
+    "Remove Action": {
+      "comment": "VoiceOver, for the X that takes the action back off a gesture row.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Action"
+          }
+        }
+      }
+    },
+    "Reopen Tab": {
+      "comment": "Action: sends ⇧⌘T, which reopens the tab last closed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reopen Tab"
+          }
+        }
+      }
+    },
     "Restore Defaults": {
       "comment": "Puts the settings of the view it is in back to their shipped values. Appears on Tap Tuning under Tap speed, and again in the Advanced sheet for the three thresholds there — and on each alert confirming one.",
       "extractionState": "manual",
@@ -561,6 +969,102 @@
         }
       }
     },
+    "Return": {
+      "comment": "Action: sends the Return key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return"
+          }
+        }
+      }
+    },
+    "Right Command": {
+      "comment": "The right-hand Command key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right Command"
+          }
+        }
+      }
+    },
+    "Right Control": {
+      "comment": "The right-hand Control key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right Control"
+          }
+        }
+      }
+    },
+    "Right Option": {
+      "comment": "The right-hand Option key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right Option"
+          }
+        }
+      }
+    },
+    "Right Shift": {
+      "comment": "The right-hand Shift key, offered as an action on its own.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right Shift"
+          }
+        }
+      }
+    },
+    "Run a Shortcut…": {
+      "comment": "Action: runs one of the person's own Shortcuts. The ellipsis says a choice follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run a Shortcut…"
+          }
+        }
+      }
+    },
+    "Screen": {
+      "comment": "Heading over the whole-screen actions in the action picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screen"
+          }
+        }
+      }
+    },
+    "Screenshot": {
+      "comment": "Action: sends ⇧⌘5, which opens the screenshot controls.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Screenshot"
+          }
+        }
+      }
+    },
     "Settings…": {
       "comment": "Status-bar menu item that opens the settings window.",
       "extractionState": "manual",
@@ -569,6 +1073,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Settings…"
+          }
+        }
+      }
+    },
+    "Shortcut": {
+      "comment": "VoiceOver, for the popup listing the person's own Shortcuts.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut"
+          }
+        }
+      }
+    },
+    "Shortcut, %@": {
+      "comment": "VoiceOver, for the shortcut recorder holding a combination. The value is the combination as symbols.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut, %@"
+          }
+        }
+      }
+    },
+    "Shortcut, listening": {
+      "comment": "VoiceOver, for the shortcut recorder waiting to be pressed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut, listening"
           }
         }
       }
@@ -593,6 +1133,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Strict"
+          }
+        }
+      }
+    },
+    "Tabs": {
+      "comment": "Heading over the tab actions in the action picker.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabs"
           }
         }
       }
@@ -705,6 +1257,18 @@
         }
       }
     },
+    "Undo": {
+      "comment": "Action: sends ⌘Z.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Undo"
+          }
+        }
+      }
+    },
     "Watching for taps": {
       "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the app is on and working. Says what the app is doing rather than that it is \"on\", which the switch beside it already shows.",
       "extractionState": "manual",
@@ -713,6 +1277,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Watching for taps"
+          }
+        }
+      }
+    },
+    "Web address": {
+      "comment": "VoiceOver, for the field a URL action's address is typed into.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web address"
           }
         }
       }

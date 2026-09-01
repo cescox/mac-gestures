@@ -10,7 +10,7 @@ import struct Recognition.Thresholds
 @Suite struct DemoPadTests {
     /// Every rhythm the product performs is one the recogniser would accept. The gap is read out of
     /// what the pad is told to draw, not off the constant behind it.
-    @Test(arguments: 2...Catalogue.tapCounts.upperBound) func everyPerformedRhythmIsOneTheEngineAccepts(taps: Int) {
+    @Test(arguments: 2...OfferedGestures.tapCounts.upperBound) func everyPerformedRhythmIsOneTheEngineAccepts(taps: Int) {
         let demo = Demo(
             gesture: Gesture(fingers: 3, taps: taps), multiTapInterval: Thresholds().multiTapInterval)
 
@@ -50,7 +50,7 @@ import struct Recognition.Thresholds
     /// the pad posts a dot at full brightness having never arrived.
     @Test func theHandIsUpForTheWholeOfItsPerformance() {
         let demo = Demo(
-            gesture: Gesture(fingers: 5, taps: Catalogue.tapCounts.upperBound),
+            gesture: Gesture(fingers: 5, taps: OfferedGestures.tapCounts.upperBound),
             multiTapInterval: Thresholds().multiTapInterval)
         #expect(demo.handIsUp(at: 1.5))
         // The top of a loop is the arrival itself: nothing is up yet to be kept.

@@ -1,8 +1,11 @@
 import AppKit
+import struct Recognition.Gesture
 import SwiftUI
 
 /// The pages, hosted inside the window's sidebar item: gestures first, then utilities.
 struct Sidebar: View {
+    /// Carried only so a row can draw itself; observed, never copied.
+    let boundActions: BoundActions
     let show: (Page) -> Void
 
     /// Optional because clicking below the last row selects nothing; the page showing does not
@@ -33,72 +36,79 @@ struct Sidebar: View {
 
     private func rows(_ pages: [Page]) -> some View {
         ForEach(pages, id: \.self) { page in
-            Row(page: page)
+            Row(page: page, boundActions: boundActions)
         }
     }
 }
 
-/// The icon aligns with the title, not the block or a baseline: centring on the block sinks it
-/// as lines are added.
+/// One row: an icon against the title, and a mark where the gesture has something bound. The
+/// mark is one bit at a fixed trailing offset; a name would overrun the row at this width.
 private struct Row: View {
     let page: Page
-
-    private static let nothingBound = String(
-        localized: "No actions set",
-        comment: "Shown under a gesture row in the sidebar when no action is bound to it yet."
-    )
+    let boundActions: BoundActions
 
 
     var body: some View {
-        HStack(alignment: .rowTitle) {
+        HStack {
             PageIcon(page: page)
-                .alignmentGuide(.rowTitle) { $0[VerticalAlignment.center] }
                 .accessibilityHidden(true)
-            VStack(alignment: .leading) {
-                Text(page.title)
-                    .alignmentGuide(.rowTitle) { $0[VerticalAlignment.center] }
-                if case let .gesture(fingers) = page {
-                    actions(fingers)
-                }
+            Text(page.title)
+                // One element, announced once. The icon is left out: a combined element's frame
+                // would put the icon's colours inside the rectangle the contrast audit samples.
+                .accessibilityElement(children: .combine)
+                .accessibilityValue(Self.announced(page, set: set))
+                .accessibilityIdentifier(page.rowID)
+            Spacer(minLength: 0)
+            if set > 0 {
+                Mark()
             }
-            // One element, announced once. The icon is left out: a combined element's frame
-            // would put the icon's colours inside the rectangle the contrast audit samples.
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier(page.rowID)
         }
     }
 
-    @ViewBuilder private func actions(_ fingers: Int) -> some View {
-        let lines = Self.bound(fingers: fingers)
-
-        if lines.isEmpty {
-            Text(Self.nothingBound).font(.caption).foregroundStyle(.secondary)
-        } else {
-            let counts = Self.counts
-            VStack(alignment: .leading) {
-                ForEach(lines, id: \.taps) { line in
-                    HStack {
-                        Text(Taps.label(line.taps))
-                            .frame(width: counts.width, alignment: .leading)
-                        Text(line.action)
-                    }
-                }
-            }
-            .font(counts.drawn)
-            .foregroundStyle(.secondary)
-        }
+    private var set: Int {
+        guard case let .gesture(fingers) = page else { return 0 }
+        return OfferedGestures.tapCounts.count { boundActions[Gesture(fingers: fingers, taps: $0)] != nil }
     }
 
-    /// The column a tap count sits in, so action names start on the same edge in every row.
-    private static var counts: Column {
-        Column(
-            font: .preferredFont(forTextStyle: .caption1),
-            labels: Catalogue.tapCounts.map { Taps.label($0) }
+    /// Says the count outright, which the mark cannot.
+    private static func announced(_ page: Page, set: Int) -> String {
+        guard case .gesture = page else { return page.title }
+        return String(
+            localized: "\(page.title), \(actions(set))",
+            comment: """
+                What VoiceOver reads for a gesture's sidebar row, as "Three Fingers, 3 actions \
+                set". The page's title for the finger count, then how many of its tap counts have \
+                an action. Never drawn on screen: the row draws a mark instead.
+                """
         )
     }
 
-    /// Empty on purpose: no action exists to bind yet, so every row draws its empty state.
-    private static func bound(fingers: Int) -> [(taps: Int, action: String)] { [] }
+    private static func actions(_ count: Int) -> String {
+        count == 0
+            ? String(
+                localized: "No actions set",
+                comment: "Read out for a gesture's sidebar row when no action is bound to it yet.")
+            : String(
+                localized: "\(count) actions set",
+                comment: """
+                    How many of a gesture's tap counts have an action, read out as part of its \
+                    sidebar row — "3 actions set". Never drawn on screen.
+                    """)
+    }
+}
+
+/// What a gesture row draws beside its title: that something is bound here. The label's own
+/// colour, never the accent: a coloured dot reads as unread in macOS, and the sidebar turns a
+/// selected row's contents white, where an accent dot would sink into the fill.
+private struct Mark: View {
+    private static let size: CGFloat = 8
+
+    var body: some View {
+        Circle()
+            .fill(.primary)
+            .frame(width: Self.size, height: Self.size)
+            .accessibilityHidden(true)
+    }
 }
 
 /// A page's icon: fingertips on the accent colour for a gesture, its symbol on grey for a utility.
@@ -164,17 +174,7 @@ private struct PageIcon: View {
                         )
                 }
             }
-            .padding(3)
+            .padding(2)
         }
     }
-}
-
-private extension VerticalAlignment {
-    enum RowTitle: AlignmentID {
-        static func defaultValue(in dimensions: ViewDimensions) -> CGFloat {
-            dimensions[VerticalAlignment.center]
-        }
-    }
-
-    static let rowTitle = VerticalAlignment(RowTitle.self)
 }

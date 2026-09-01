@@ -15,12 +15,15 @@ final class Assembly {
     let trackpadMonitor: TrackpadMonitor
     let settingsStore: SettingsStore
     let reported: Reported
+    let boundActions: BoundActions
     /// Debug builds only; nil in a release build.
     let summary: DebugSummary?
     /// Nil in a release build, and when Application Support cannot be reached.
     let recording: Recording.Writer?
 
     private let log: TrackpadLog
+    /// Held because the monitor's outcome closure calls it; nothing else reaches it.
+    private let performer: Performer
     /// Whether the permission was stopping the app at launch. Read once: only `start()` judges by
     /// it.
     private let isDeniedAtLaunch: Bool
@@ -57,12 +60,25 @@ final class Assembly {
 
         reported = Reported()
 
+        // Before the monitor, because its outcome closure is where a gesture is performed from.
+        boundActions = BoundActions(defaults: .standard)
+        let boundActions = boundActions
+        performer = Performer(
+            bound: { boundActions[$0] },
+            post: Posting.post,
+            postMediaKey: Posting.postMediaKey,
+            clickMiddle: Posting.clickMiddle,
+            open: Posting.open,
+            runShortcut: Posting.runShortcut(named:)
+        )
+
         // Captured as locals: a closure that captured `self` would be one the monitor holds and
         // this holds back.
         let summary = summary
         let recording = recording
         let log = log
         let reported = reported
+        let performer = performer
         // The monitor takes the loaded thresholds, not the shipped defaults.
         trackpadMonitor = TrackpadMonitor(
             thresholds: loaded.thresholds,
@@ -80,6 +96,7 @@ final class Assembly {
             log.report(outcome)
             recording?.mark(outcome)
             reported.heard(outcome)
+            performer.heard(outcome)
             summary?.record(outcome)
         }
 
@@ -151,7 +168,7 @@ final class Assembly {
             settings = Window(
                 listening: listening, permission: permission,
                 trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
-                recording: recording,
+                boundActions: boundActions, recording: recording,
                 isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
                 whenPermissionSheetShown: { [weak self] in self?.permissionSheetShown = true },
                 whenClosed: { [weak self] in
