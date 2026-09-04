@@ -178,6 +178,22 @@ import struct Recognition.Thresholds
         #expect(thresholdPushes == 0)
     }
 
+    /// The other keys were never written at all, so a slider dragged on every tick does not carry
+    /// them along.
+    @Test func onlyTheChangedKeyIsWritten() {
+        let suite = DefaultsSuite.fresh()
+        defer { suite.remove() }
+        let store = SettingsStore(
+            defaults: suite.defaults, loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
+            pushLogging: { _ in }, pushRecording: { _ in })
+
+        var changed = Settings()
+        changed.thresholds.multiTapInterval = 0.5
+        store.settings = changed
+
+        #expect(suite.stored.keys.sorted() == ["multiTapInterval"])
+    }
+
     /// A `Binding` can reassign a struct in place when nothing changed; that must store nothing.
     @Test func writingAnUnchangedValueDoesNothing() {
         let suite = DefaultsSuite.fresh()

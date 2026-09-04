@@ -36,7 +36,7 @@ final class SettingsStore {
             // A `Binding` can reassign the whole struct with nothing changed; this stops it storing
             // anything.
             guard settings != oldValue else { return }
-            store(settings)
+            store(settings, changedFrom: oldValue)
             if settings.thresholds != oldValue.thresholds {
                 pushThresholds(settings.thresholds)
             }
@@ -95,14 +95,27 @@ final class SettingsStore {
         (defaults.object(forKey: key) as? NSNumber)?.doubleValue
     }
 
-    /// Every key every time: the writes go to memory, so working out which moved would cost more.
-    private func store(_ settings: Settings) {
-        defaults.set(settings.thresholds.togetherInterval, forKey: Key.togetherInterval)
-        defaults.set(settings.thresholds.durationCap, forKey: Key.durationCap)
-        defaults.set(settings.thresholds.travelCap.value, forKey: Key.travelCap)
-        defaults.set(settings.thresholds.multiTapInterval, forKey: Key.multiTapInterval)
-        defaults.set(settings.isOn, forKey: Key.isOn)
-        defaults.set(settings.isLogging, forKey: Key.isLogging)
-        defaults.set(settings.isRecording, forKey: Key.isRecording)
+    /// Only the keys whose values moved, so a UI test toggling one switch cannot carry the others
+    /// back over what a person had set.
+    private func store(_ settings: Settings, changedFrom old: Settings) {
+        writeIfChanged(
+            settings.thresholds.togetherInterval, old.thresholds.togetherInterval,
+            forKey: Key.togetherInterval)
+        writeIfChanged(
+            settings.thresholds.durationCap, old.thresholds.durationCap, forKey: Key.durationCap)
+        writeIfChanged(
+            settings.thresholds.travelCap.value, old.thresholds.travelCap.value,
+            forKey: Key.travelCap)
+        writeIfChanged(
+            settings.thresholds.multiTapInterval, old.thresholds.multiTapInterval,
+            forKey: Key.multiTapInterval)
+        writeIfChanged(settings.isOn, old.isOn, forKey: Key.isOn)
+        writeIfChanged(settings.isLogging, old.isLogging, forKey: Key.isLogging)
+        writeIfChanged(settings.isRecording, old.isRecording, forKey: Key.isRecording)
+    }
+
+    private func writeIfChanged<Value: Equatable>(_ value: Value, _ old: Value, forKey key: String) {
+        guard value != old else { return }
+        defaults.set(value, forKey: key)
     }
 }
