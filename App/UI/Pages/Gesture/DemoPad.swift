@@ -1,48 +1,85 @@
 import Foundation
-import Recognition
 import Trackpads
 // Scoped: `SwiftUI` declares a `Gesture` of its own.
 import struct Recognition.Gesture
 import SwiftUI
 
 /// The scripted `Pad`: performs a gesture on a loop, so a page can show what to do. It takes no
-/// monitor, so a hand on the glass cannot disturb the loop.
+/// monitor, so a hand on the glass cannot disturb the loop. The loop is beats and waits, a few
+/// wake-ups a second, not a clock.
 struct DemoPad: View {
     let gesture: Gesture
     /// Read live so a change reaches a demonstration already on screen.
     let multiTapInterval: TimeInterval
 
-    /// A copy, so it and the clock change in one update: reading `gesture` directly draws a frame
-    /// of the new rhythm against the old elapsed time.
-    @State private var showing: Gesture
-    @State private var startedAt = Date()
-
-    init(gesture: Gesture, multiTapInterval: TimeInterval) {
-        self.gesture = gesture
-        self.multiTapInterval = multiTapInterval
-        _showing = State(initialValue: gesture)
-    }
+    @State private var handIsUp = false
+    /// The taps still ringing, newest last. Numbered from a count that never restarts, so a ring
+    /// shed before a change of rhythm is never mistaken for the one after.
+    @State private var shed: [Int] = []
+    @State private var taps = 0
 
     var body: some View {
-        Pad {
-            Demo(gesture: showing, multiTapInterval: multiTapInterval)
-                .moment(at: max(0, $0.timeIntervalSince(startedAt)))
-        }
-        .onChange(of: gesture) { _, gesture in show(gesture) }
+        let demo = Demo(gesture: gesture, multiTapInterval: multiTapInterval)
+        return Pad(dots: dots(of: demo), rings: rings(of: demo))
+            .task(id: demo.performance) { await perform(demo.performance) }
     }
 
-    /// Brings the performance up to `gesture`, deciding how far into its loop to start. A hand
-    /// already up stays up, so a change of rhythm starts the beat under it; a hand not up must
-    /// land, or the pad posts one at full brightness having never arrived.
-    private func show(_ gesture: Gesture) {
-        let keeping = Demo(gesture: showing, multiTapInterval: multiTapInterval)
-            .handIsUp(at: Date().timeIntervalSince(startedAt))
-        showing = gesture
-        startedAt = Date(timeIntervalSinceNow: keeping ? -Pad.fadeIn : 0)
+    private func dots(of demo: Demo) -> [Pad.Dot] {
+        guard handIsUp else { return [] }
+        // Every dot is the gesture's own: no membership to decide and no window, so nothing greys
+        // or dims.
+        return demo.positions.enumerated().map {
+            Pad.Dot(id: $0.offset, at: $0.element, acknowledging: shed.last)
+        }
+    }
+
+    private func rings(of demo: Demo) -> [Pad.Ring] {
+        shed.flatMap { tap in
+            demo.positions.enumerated().map {
+                Pad.Ring(id: Shed(tap: tap, finger: $0.offset), at: $0.element)
+            }
+        }
+    }
+
+    /// Plays the performance until the view goes away or the rhythm changes. A hand already up
+    /// stays up, so a change starts the beat under it; one not up must land first, or the pad posts
+    /// one at full brightness having never arrived.
+    private func perform(_ performance: [Demo.Beat]) async {
+        var from = handIsUp ? 1 : 0
+        while !Task.isCancelled {
+            for beat in performance[from...] {
+                play(beat.does)
+                try? await Task.sleep(for: .seconds(beat.then))
+                if Task.isCancelled { return }
+            }
+            from = 0
+        }
+    }
+
+    private func play(_ move: Demo.Move) {
+        switch move {
+        case .land:
+            handIsUp = true
+        case .hold:
+            break
+        case .tap:
+            shed.append(taps)
+            taps += 1
+        case .leave:
+            handIsUp = false
+            // Long dead by now, so this drops what nobody can see rather than cutting a flight
+            // short.
+            shed = []
+        }
+    }
+
+    private struct Shed: Hashable {
+        let tap: Int
+        let finger: Int
     }
 }
 
-/// One gesture performed as a loop: elapsed seconds in, the moment `Pad` draws out. No state.
+/// One gesture performed as a loop, written down as beats. No state, no clock.
 /// The script says when, never what it looks like. The stillness after the tap is three times
 /// the one before it; equal pauses read as a metronome.
 /// Not `private`: the rhythm answers to an engine threshold, checkable only from outside both.
@@ -50,6 +87,20 @@ struct DemoPad: View {
 struct Demo {
     let gesture: Gesture
     let multiTapInterval: TimeInterval
+
+    /// One beat: what the hand does, then how long the pad holds still. The wait belongs to the
+    /// beat that opens it: the pause after the last tap is what makes the tap register.
+    struct Beat: Equatable {
+        let does: Move
+        let then: TimeInterval
+    }
+
+    enum Move: Equatable {
+        case land
+        case hold
+        case tap
+        case leave
+    }
 
     private static let settling: TimeInterval = 0.35
     /// How long the fingers stay after the last tap, and how long the pad is empty before the loop
@@ -62,64 +113,21 @@ struct Demo {
     /// keeps it clear of the boundary.
     private var interval: TimeInterval { multiTapInterval * 0.8 }
 
-    /// When the first tap's squash begins: after arrival, plus a stillness so it reads as
-    /// deliberate.
-    private static var firstTap: TimeInterval { Pad.fadeIn + settling }
-    private func start(ofTap index: Int) -> TimeInterval {
-        Self.firstTap + TimeInterval(index) * interval
-    }
-    private var lastTap: TimeInterval { start(ofTap: gesture.taps - 1) }
-    private var leavingStart: TimeInterval { lastTap + Self.holding }
     /// One whole loop, with no end: a demonstration that froze would look broken to a late arrival.
-    private var cycle: TimeInterval { leavingStart + Pad.fadeOut + Self.resting }
-
-    func handIsUp(at elapsed: TimeInterval) -> Bool {
-        let t = elapsed.truncatingRemainder(dividingBy: cycle)
-        return t >= Pad.fadeIn && t < leavingStart
-    }
-
-    /// What `Pad` draws at `elapsed`. One presence and one tap age serve every finger: they land,
-    /// tap and leave together.
-    func moment(at elapsed: TimeInterval) -> Pad.Moment {
-        let t = elapsed.truncatingRemainder(dividingBy: cycle)
-        let positions = Self.positions(fingers: gesture.fingers)
-
-        // The fingers stay on the glass through the taps and leave once; the pad owns how long the
-        // fade takes.
-        let presence: Pad.Moment.Dot.Presence = t < leavingStart
-            ? .landed(since: t)
-            : .lifted(since: t - leavingStart, after: leavingStart)
-        // Every dot is the gesture's own: no membership to decide and no window, so nothing greys
-        // or dims.
-        let dots = positions.map {
-            Pad.Moment.Dot(
-                position: $0, presence: presence, tapAge: tapAge(at: t),
-                membership: .member(closesIn: .infinity))
-        }
-
-        // Every tap fired so far, however old, unlike the dots, which speak for the newest; how
-        // long a tap is worth drawing is the pad's bound.
-        let taps = (0..<gesture.taps).compactMap { index -> Pad.Moment.Tap? in
-            let age = t - start(ofTap: index)
-            guard age >= 0 else { return nil }
-            return Pad.Moment.Tap(positions: positions, age: age)
-        }
-
-        // No trackpad in particular: a demonstration must not change with the hardware plugged in.
-        return Pad.Moment(dots: dots, taps: taps, proportions: nil)
-    }
-
-    /// How long ago the newest tap started, nil before the first. Unbounded: the pad bounds a tap's
-    /// age.
-    private func tapAge(at t: TimeInterval) -> TimeInterval? {
-        (0..<gesture.taps).map(start(ofTap:)).last { $0 <= t }.map { t - $0 }
+    /// The landing leads, so a hand already up can drop the first beat.
+    var performance: [Beat] {
+        [Beat(does: .land, then: Pad.fadeIn), Beat(does: .hold, then: Self.settling)]
+            + (0 ..< gesture.taps).map {
+                Beat(does: .tap, then: $0 == gesture.taps - 1 ? Self.holding : interval)
+            }
+            + [Beat(does: .leave, then: Pad.fadeOut), Beat(does: .hold, then: Self.resting)]
     }
 
     /// Where one tap's fingers sit: the hand `HandDiagram` draws, at this pad's size.
     /// `Pad.handWidth` sizes both axes, then each offset is divided by its own axis: a `Point` is a
     /// fraction of an axis, not a distance.
-    private static func positions(fingers: Int) -> [Point] {
-        HandDiagram(fingers: fingers).fingertips.map {
+    var positions: [Point] {
+        HandDiagram(fingers: gesture.fingers).fingertips.map {
             Point(
                 x: 0.5 + $0.dx * Pad.handWidth / Pad.drawnSize.width,
                 y: 0.5 + $0.dy * Pad.handWidth / Pad.drawnSize.height)

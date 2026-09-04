@@ -34,7 +34,8 @@ final class Window: NSWindowController {
     /// Asked rather than held: a run can have more than one window.
     private let isPermissionSheetOwed: @MainActor () -> Bool
     private let whenPermissionSheetShown: @MainActor () -> Void
-    private var permissionSheet: NSWindow?
+    /// The sheet while it is up. Dropping it ends the watch that took it down.
+    private var permissionSheet: PermissionSheet.Raised?
     /// The titlebar's on/off switch, held so it can follow `isOn`: the status menu may have written
     /// it.
     private let onOffControl = NSSwitch()
@@ -132,7 +133,13 @@ final class Window: NSWindowController {
         // installed.
         let titlebar = window.frame.height - window.contentLayoutRect.height
         window.addTitlebarAccessoryViewController(onOff(centredIn: titlebar))
-        followListening()
+
+        // Mandatory: this window and the status menu each carry a switch, and the menu is rebuilt
+        // on every opening while this window stays open, so it must follow `isOn` as long as it
+        // exists.
+        onEveryChange(self) { window in
+            window.onOffControl.state = window.listening.isOn ? .on : .off
+        }
 
         // After the toolbar: sized before it, the window opens taller by the toolbar's height.
         window.setContentSize(NSSize(width: Measured.width, height: Measured.height))
@@ -156,44 +163,12 @@ final class Window: NSWindowController {
     /// it. Only while the missing permission is stopping something.
     private func presentThePermissionSheet() {
         guard permissionSheet == nil, isPermissionSheetOwed(), let window else { return }
-        guard permission.isDenied(whileOn: listening) else { return }
 
-        let host = NSHostingController(
-            rootView: PermissionSheet(dismiss: { [weak self] in
-                self?.endThePermissionSheet()
-            })
-        )
-        // The sheet's own view carries the label: a hosting controller's view is what VoiceOver
-        // lands on.
-        host.view.setAccessibilityLabel(PermissionSheet.name)
-        let sheet = NSWindow(contentViewController: host)
-        permissionSheet = sheet
+        permissionSheet = PermissionSheet.Raised(
+            over: window, permission: permission, listening: listening,
+            whenEnded: { [weak self] in self?.permissionSheet = nil })
+        guard permissionSheet != nil else { return }
         whenPermissionSheetShown()
-        window.beginSheet(sheet)
-        watchForThePermissionSheetEnding()
-    }
-
-    /// Ends the sheet once the denial is gone. `withObservationTracking` reports one change, so it
-    /// is armed again after each.
-    private func watchForThePermissionSheetEnding() {
-        withObservationTracking {
-            _ = permission.isDenied(whileOn: listening)
-        } onChange: {
-            Task { @MainActor [weak self] in
-                guard let self, permissionSheet != nil else { return }
-                if !permission.isDenied(whileOn: listening) {
-                    endThePermissionSheet()
-                } else {
-                    watchForThePermissionSheetEnding()
-                }
-            }
-        }
-    }
-
-    private func endThePermissionSheet() {
-        guard let permissionSheet else { return }
-        window?.endSheet(permissionSheet)
-        self.permissionSheet = nil
     }
 
     /// Opens the window and brings it forward. Uses `ignoringOtherApps:` because
@@ -234,18 +209,6 @@ final class Window: NSWindowController {
         accessory.layoutAttribute = .trailing
         accessory.view = container
         return accessory
-    }
-
-    /// Moves the titlebar switch to what `isOn` says, and keeps moving it.
-    ///
-    /// Mandatory: the status menu carries a switch too, and this window stays open to show a stale
-    /// one. `withObservationTracking` reports one change, so it is armed again on the next turn.
-    private func followListening() {
-        withObservationTracking {
-            onOffControl.state = listening.isOn ? .on : .off
-        } onChange: {
-            Task { @MainActor [weak self] in self?.followListening() }
-        }
     }
 
     /// Writes the store and nothing else: `SettingsStore` owns what "on" means, so this switch and

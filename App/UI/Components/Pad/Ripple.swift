@@ -1,8 +1,8 @@
-import Foundation
+import SwiftUI
 
-/// Everything a tap of a given age moves like: squash, flare, colour and the ring it sheds. One
+/// Everything a tap sets moving: the dot's squash and flare, and the ring the tap sheds. One
 /// `duration` scales the whole motion, so a faster ripple keeps its shape.
-struct Ripple {
+enum Ripple {
     /// One whole squash, rebound and shed.
     private static let duration: TimeInterval = 0.24
     /// How long a tap holds at full brightness after the rebound, so it is seen to have fired.
@@ -12,46 +12,21 @@ struct Ripple {
     static let staysLitFor: TimeInterval = duration + dwell
 
     /// The dot is at its smallest here. The size change is over early, so taps can overlap.
-    private static let squashEnd: CGFloat = 0.12
-    private static let reboundEnd: CGFloat = 0.33
-    private static let minScale: CGFloat = 0.74
+    private static let squashEnd = 0.12
+    private static let reboundEnd = 0.33
 
-    /// The dot's own size, 1 at rest. A tap squashes fill and border together.
-    let scale: CGFloat
-    /// 0…1 of extra fill brightness, peaking when the dot is smallest: the fill turning hot as it
-    /// compresses is what stops the squash reading as the dot merely receding.
-    let flare: CGFloat
-    /// 0 grey, 1 fully lit toward the accent: the tap's own share, of which the pad takes the
-    /// greater with the dot's own membership.
-    let accent: CGFloat
-    /// How far the shed ring has flown: 0 at the dot's resting edge, 1 at its reach; nil at rest.
-    /// It leaves at the moment of impact, never off the rebound: a delayed ring would space the
-    /// onsets of fast double taps evenly, and they would stop reading as two taps.
-    let shed: CGFloat?
+    static let minScale: CGFloat = 0.74
 
-    static let rest = Ripple(scale: 1, flare: 0, accent: 0, shed: nil)
+    /// Down to the squashed look; the flare rides the same animation so fill and size stay
+    /// together.
+    static let squashing = Animation.easeInOut(duration: duration * squashEnd)
+    static let rebounding = Animation.easeOut(duration: duration * (reboundEnd - squashEnd))
 
-    /// A tap `age` seconds after it fired. Any age is safe: past the ripple the dot is home at full
-    /// size and stays lit. Whether a tap that old is still drawn is the pad's call.
-    static func at(_ age: TimeInterval) -> Ripple {
-        guard age > 0 else { return .rest }
-        let p = CGFloat(age / duration)
-
-        var scale: CGFloat = 1
-        if p < squashEnd {
-            scale = Curves.lerp(1, minScale, Curves.smoothstep(p / squashEnd))
-        } else if p < reboundEnd {
-            let q = (p - squashEnd) / (reboundEnd - squashEnd)
-            scale = Curves.lerp(minScale, 1, 1 - (1 - q) * (1 - q))
-        }
-
-        // Derived from the squash, not timed separately, so the two cannot drift apart.
-        let flare = min(1, max(0, (1 - scale) / (1 - minScale)))
-        return Ripple(scale: scale, flare: flare, accent: accent(p), shed: p < 1 ? p : nil)
-    }
-
-    /// Rises over the squash, and stays lit for the rest of the tap.
-    private static func accent(_ p: CGFloat) -> CGFloat {
-        Curves.smoothstep(p / squashEnd)
-    }
+    /// The ring's whole flight. It leaves at the moment of impact, never off the rebound: a tap
+    /// must be one onset the eye can count, and a delayed ring would space the onsets of fast
+    /// double taps evenly and stop them reading as two taps.
+    static let flying = Animation.easeOut(duration: duration)
+    /// The ring's fade over the same flight. A ring dies with the ripple, so there is nothing to
+    /// dim it in step with.
+    static let dying = Animation.linear(duration: duration)
 }

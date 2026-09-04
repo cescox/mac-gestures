@@ -111,7 +111,9 @@ struct Readout: View {
             case .invitation, .disabled:
                 EmptyView()
             case .counting:
+                // A view per tap, so a second tap refills instead of sliding up from the drain.
                 Countdown(filled: statement.heard, deadline: deadline)
+                    .id(statement.heard)
             case .fired:
                 Image(systemName: Self.check).foregroundStyle(.green).fontWeight(.bold)
             case .travelled:
@@ -121,31 +123,32 @@ struct Readout: View {
     }
 }
 
-/// The multi-tap interval draining in the icon's place: a full ring when the tap fills it, empty as
-/// the gesture fires, closing into the check. A second tap re-stamps `filled`, so the ring refills.
+/// The multi-tap interval draining in the icon's place. A second tap re-stamps `filled` and
+/// replaces the ring, so the refill is instant.
 private struct Countdown: View {
     let filled: Date
-    /// Pulled at each draw, not taken once: the engine moves the deadline whenever a tap joins, and
-    /// a copy would drain to the wrong instant.
+    /// Read as the ring is filled: the engine moves it whenever a tap joins.
     let deadline: () -> Date?
 
     private static let stroke: CGFloat = 1.5
 
+    @State private var left: CGFloat = 1
+
     var body: some View {
-        TimelineView(.animation) { timeline in
-            Circle()
-                .trim(from: 0, to: left(at: timeline.date))
-                .stroke(.secondary, style: StrokeStyle(lineWidth: Self.stroke, lineCap: .round))
-                .rotationEffect(.degrees(-90))
-                .padding(Self.stroke / 2)
-        }
+        Circle()
+            .trim(from: 0, to: left)
+            .stroke(.secondary, style: StrokeStyle(lineWidth: Self.stroke, lineCap: .round))
+            .rotationEffect(.degrees(-90))
+            .padding(Self.stroke / 2)
+            .task { drain() }
     }
 
     /// Empty at once where no deadline stands.
-    private func left(at now: Date) -> CGFloat {
-        guard let deadline = deadline() else { return 0 }
-        let whole = deadline.timeIntervalSince(filled)
-        guard whole > 0 else { return 0 }
-        return CGFloat(max(0, min(1, deadline.timeIntervalSince(now) / whole)))
+    private func drain() {
+        guard let deadline = deadline(), deadline.timeIntervalSince(filled) > 0 else {
+            left = 0
+            return
+        }
+        withAnimation(.linear(duration: max(0, deadline.timeIntervalSinceNow))) { left = 0 }
     }
 }

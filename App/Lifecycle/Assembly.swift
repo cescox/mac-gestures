@@ -6,8 +6,9 @@ import Recordings
 import Trackpads
 
 /// Every part of the app, built in the one order that works and held for the life of the process.
-/// Each step is here because of the step above it. Built once, by the app's delegate: a SwiftUI
-/// `App` is a struct that may be created more than once, so nothing here may hang off one.
+/// Built once, by the app's delegate: a SwiftUI `App` struct may be created more than once.
+/// Everything here outlives every window: a closure handed to one that holds the window pins it,
+/// and all it draws, until the Mac restarts. Watch through `onEveryChange`, which captures nothing.
 @MainActor
 final class Assembly {
     let listening: Listening

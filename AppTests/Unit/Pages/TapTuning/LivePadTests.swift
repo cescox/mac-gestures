@@ -3,9 +3,7 @@ import Testing
 import Recognition
 import Trackpads
 
-/// What the live pad draws, given what is on the glass. The producer holds only what a redraw
-/// cannot recover: the light coming from `expires` alone, and a departed dot freezing where the eye
-/// last saw it.
+/// What the live pad draws, given what is on the glass.
 @Suite @MainActor struct LivePadTests {
     private let trackpad = TrackpadNumber(value: 1)
     private let size = Size(millimetresWide: 156, high: 110)
@@ -28,13 +26,12 @@ import Trackpads
         return recogniser.glass
     }
 
-    private func moment(
-        _ producer: Producer, _ glass: [Contact], at now: Date, rung: [Reported.Rung] = []
-    ) -> Pad.Moment {
-        producer.moment(
-            at: now, glass: glass, sizes: sizes, rung: rung,
-            date: { Date(timeIntervalSinceNow: $0.value) }
-        )
+    private func dots(
+        _ glass: [Contact], _ acknowledged: [Reported.Rung] = [], at now: Date = Date()
+    ) -> [Pad.Dot] {
+        LivePad.dots(
+            glass, acknowledged, sizes: sizes, at: now,
+            date: { Date(timeIntervalSinceNow: $0.value) })
     }
 
     // MARK: - The light comes from the expiry
@@ -42,98 +39,76 @@ import Trackpads
     /// A finger with nothing beside it is lit, because one finger is enough to be a tap; a lone
     /// resting palm lights too.
     @Test func aContactWithNothingBesideItIsLit() {
-        let producer = Producer()
+        let drawn = dots(glass([78]))
 
-        let drawn = moment(producer, glass([78]), at: Date())
+        #expect(drawn.count == 1)
+        #expect(drawn[0].lit)
+    }
 
-        #expect(drawn.dots.count == 1)
-        guard case let .member(closesIn) = drawn.dots[0].membership else {
-            Issue.record("a lone contact was not lit")
-            return
+    @Test func aContactIsLitUntilItsWindowIsAboutToClose() {
+        let now = Date()
+        let closes = Thresholds().durationCap
+
+        #expect(dots(glass([30, 60]), at: now)[0].lit)
+        #expect(!dots(glass([30, 60]), at: now.addingTimeInterval(closes))[0].lit)
+    }
+
+    /// A group held past the duration cap keeps its expiry, so a late reading comes out dark.
+    @Test func aContactHeldPastItsWindowIsDark() {
+        let past = Date().addingTimeInterval(Thresholds().durationCap + 0.05)
+
+        #expect(!dots(glass([30, 60]), at: past)[0].lit)
+    }
+
+    @Test func aContactOnAnUnknownTrackpadIsNotDrawn() {
+        #expect(dots(glass([30], on: TrackpadNumber(value: 9))).isEmpty)
+    }
+
+    // MARK: - Which dot is which
+
+    /// The touch number is the same on both visits; a dot named by it alone would let the
+    /// returning finger reclaim its own fading ghost.
+    @Test func aFingerThatLandsAgainIsADifferentDot() {
+        let (first, second) = doubleTap()
+
+        #expect(dots(first).count == 1)
+        #expect(dots(second).count == 1)
+        #expect(dots(first)[0].id != dots(second)[0].id)
+    }
+
+    /// Named by the tap, a second tap's marks would leave the older set fading as a ghost.
+    @Test func aNewerTapTakesOverTheMarksRatherThanLeavingThemBehind() {
+        let now = Date()
+        let first = Reported.Rung(tap: settled(fingers: 3), at: now)
+        let second = Reported.Rung(tap: settled(fingers: 3), at: now.addingTimeInterval(0.3))
+
+        let before = dots([], [first], at: now)
+        let after = dots([], [first, second], at: now.addingTimeInterval(0.3))
+
+        #expect(before.count == 3)
+        #expect(before.map(\.id) == after.map(\.id))
+    }
+
+    /// A second visit by the same touch, late enough that the engine mints a fresh contact.
+    private func doubleTap() -> (first: [Contact], second: [Contact]) {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        let touch = Touch(value: 1)
+        func report(_ x: Double, _ phase: Sample.Phase, at time: Instant) -> [Contact] {
+            _ = recogniser.read(
+                [Sample(touch: touch, trackpad: trackpad, position: Position(x: x, y: 55), phase: phase)],
+                at: time)
+            return recogniser.glass
         }
-        #expect(closesIn > 0.2 && closesIn < 0.3)
+        let first = report(30, .down, at: 0)
+        _ = report(30, .lifted, at: 0.07)
+        _ = recogniser.read([], at: 0.2)
+        return (first, report(33, .down, at: 0.25))
     }
 
-    /// A contact whose group still has time is lit, and the pad is told how long it has, so the
-    /// light dies through the close rather than blinking out at it.
-    @Test func aContactWithAnExpiryIsLitUntilItCloses() {
-        let producer = Producer()
+    // MARK: - How long a tap is kept
 
-        let drawn = moment(producer, glass([30, 60]), at: Date())
-
-        guard case let .member(closesIn) = drawn.dots[0].membership else {
-            Issue.record("a dot with an expiry was not lit")
-            return
-        }
-        #expect(closesIn > 0.2 && closesIn < 0.3)
-    }
-
-    // MARK: - What a departure freezes
-
-    /// The pad holds nothing back: a contact the trackpad merely dropped is on the glass until the
-    /// engine concludes otherwise, so anything missing has gone and its fade begins on the next
-    /// frame.
-    @Test func aDotOffTheGlassDepartsAtOnce() {
-        let producer = Producer()
-        let now = Date()
-
-        _ = moment(producer, glass([30, 60]), at: now)
-        let after = moment(producer, [], at: now.addingTimeInterval(0.01))
-
-        #expect(after.dots.count == 2)
-        #expect(after.dots.allSatisfy { if case .lifted = $0.presence { true } else { false } })
-    }
-
-    /// The stream reports faster than the pad redraws, so the engine's newer position is a spot the
-    /// screen never showed: freezing from it is a jump.
-    @Test func aDepartedDotFreezesWhereItWasLastDrawn() {
-        let producer = Producer()
-        let now = Date()
-
-        _ = moment(producer, glass([30, 60]), at: now)
-        // The finger moves, but the pad never redraws before it lifts.
-        let after = moment(producer, [], at: now.addingTimeInterval(0.01))
-
-        #expect(after.dots.count == 2)
-        #expect(after.dots.contains { abs($0.position.x - 30 / 156) < 1e-9 })
-        if case .lifted = after.dots[0].presence {} else { Issue.record("a departed dot was not lifting") }
-    }
-
-    @Test func aDotThatWasLitEndsAtTheLift() {
-        let producer = Producer()
-        let now = Date()
-
-        _ = moment(producer, glass([30, 60]), at: now)
-        let after = moment(producer, [], at: now.addingTimeInterval(0.01))
-
-        if case .ended = after.dots[0].membership {} else { Issue.record("a lit dot did not end at its lift") }
-    }
-
-    /// A group held past the duration cap keeps its expiry, so a departure must report the true,
-    /// possibly negative figure: anything else would flare the dot at the moment it should be
-    /// dimmest.
-    @Test func aDotHeldPastItsExpiryLeavesWithItsWindowAlreadyClosed() {
-        let producer = Producer()
-        let now = Date()
-        let past = Thresholds().durationCap + 0.05
-
-        _ = moment(producer, glass([30, 60]), at: now)
-        // Still down, but its window has closed: the light has reached grey.
-        _ = moment(producer, glass([30, 60]), at: now.addingTimeInterval(past))
-        let after = moment(producer, [], at: now.addingTimeInterval(past + 0.01))
-
-        guard case let .ended(closingFrom, _) = after.dots[0].membership else {
-            Issue.record("a dot that had left was not ending")
-            return
-        }
-        #expect(closingFrom < 0)
-    }
-
-    // MARK: - How long a departure is kept
-
-    /// Whatever the pad still draws is still held: break the order and a ring vanishes part-way
-    /// through its flight. A tap is drawn for longer than a dot, so `fadeOut` alone understates the
-    /// span.
+    /// A ring that outlives its retention vanishes mid-flight. A tap stays lit, then fades, and
+    /// that whole span must fit.
     @Test func whatThePadStillDrawsIsStillHeld() {
         #expect(Pad.drawsTapFor <= Reported.retention)
     }
@@ -143,38 +118,49 @@ import Trackpads
     /// Every member is rung, including the first to lift: positions come from the tap itself, not
     /// from anything the pad remembered.
     @Test func aTapRingsAtEveryPositionItCarries() {
-        let producer = Producer()
-        let now = Date()
-        let rung = Reported.Rung(tap: settled(fingers: 3), at: now)
+        let rung = Reported.Rung(tap: settled(fingers: 3), at: Date())
 
-        let drawn = moment(producer, [], at: now, rung: [rung])
+        let rings = LivePad.rings([rung], sizes: sizes)
 
-        #expect(drawn.taps.count == 1)
-        #expect(drawn.taps[0].positions.count == 3)
-        #expect(drawn.dots.count == 3)
+        #expect(rings.count == 3)
+        // The newest tap marks its own dots, which arrive acknowledging it rather than landing.
+        let drawn = dots([], [rung])
+        #expect(drawn.count == 3)
+        #expect(drawn.allSatisfy { $0.acknowledging != nil && $0.lit })
     }
 
     @Test func aTapOnAnUnknownTrackpadIsNotDrawn() {
-        let producer = Producer()
-        let now = Date()
-        let rung = Reported.Rung(tap: settled(fingers: 2, on: 9), at: now)
+        let rung = Reported.Rung(tap: settled(fingers: 2, on: 9), at: Date())
 
-        #expect(moment(producer, [], at: now, rung: [rung]).taps.isEmpty)
+        #expect(LivePad.rings([rung], sizes: sizes).isEmpty)
+        #expect(dots([], [rung]).isEmpty)
     }
 
-    // MARK: - The rectangle drawn behind the dots
+    /// Only the newest tap marks dots: two nearly coincident sets read far worse than one.
+    @Test func onlyTheNewestTapMarksDots() {
+        let now = Date()
+        let older = Reported.Rung(tap: settled(fingers: 2), at: now.addingTimeInterval(-0.3))
+        let newest = Reported.Rung(tap: settled(fingers: 3), at: now)
 
-    @Test func neverAdoptsATouchedTrackpadsOwnShape() {
-        let producer = Producer()
-        let builtIn = TrackpadNumber(value: 2)
+        #expect(LivePad.rings([older, newest], sizes: sizes).count == 5)
+        #expect(dots([], [older, newest], at: now).count == 3)
+    }
 
-        let drawn = producer.moment(
-            at: Date(), glass: glass([78], on: builtIn),
-            sizes: [builtIn: Size(millimetresWide: 157, high: 97)],
-            rung: [], date: { Date(timeIntervalSinceNow: $0.value) }
-        )
+    /// Named by trackpad as well as tap: two taps can share a clock tick, and equal ids are one
+    /// ring.
+    @Test func ringsFromTwoTrackpadsInOneInstantStayApart() {
+        let at = Date()
+        let second = TrackpadNumber(value: 2)
+        let both: [TrackpadNumber: Size] = [trackpad: size, second: size]
+        let rungs = [
+            Reported.Rung(tap: settled(fingers: 2), at: at),
+            Reported.Rung(tap: settled(fingers: 2, on: 2), at: at),
+        ]
 
-        #expect(drawn.proportions == nil)
+        let ids = LivePad.rings(rungs, sizes: both).map(\.id)
+
+        #expect(ids.count == 4)
+        #expect(Set(ids).count == 4)
     }
 
     /// Built through the engine: nothing outside `Recognition` makes a `Tap`.

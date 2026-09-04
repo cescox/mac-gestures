@@ -3,30 +3,26 @@ import Testing
 import struct Recognition.Gesture
 import struct Recognition.Thresholds
 
-/// The Demo pad's script, read off what it draws: not how it looks, but whether it teaches a
-/// gesture that works. The rhythm answers to a threshold the recogniser owns, and only a test in
+/// The Demo pad's script, read off the beats it performs: not how it looks, but whether it teaches
+/// a gesture that works. The rhythm answers to a threshold the recogniser owns, and only a test in
 /// the app target sees both.
 @MainActor
 @Suite struct DemoPadTests {
-    /// Every rhythm the product performs is one the recogniser would accept. The gap is read out of
-    /// what the pad is told to draw, not off the constant behind it.
+    /// A Demo pad cannot teach a gesture the engine refuses, and nothing on screen would say so.
+    /// The gap is read from the beat a tap opens, so it is the rhythm a person sees that is
+    /// checked.
     @Test(arguments: 2...OfferedGestures.tapCounts.upperBound) func everyPerformedRhythmIsOneTheEngineAccepts(taps: Int) {
         let demo = Demo(
             gesture: Gesture(fingers: 3, taps: taps), multiTapInterval: Thresholds().multiTapInterval)
 
-        // Found, not written down: the first instant every tap has fired. A hand-picked sample
-        // would copy the tempo and go stale.
-        guard let sample = stride(from: 0, through: 8, by: 0.01)
-            .first(where: { demo.moment(at: $0).taps.count == taps }) else {
-            Issue.record("no instant in the first 8 s of the loop has all \(taps) taps drawn")
-            return
-        }
-        let drawn = demo.moment(at: sample).taps
+        let struck = demo.performance.filter { $0.does == .tap }
 
-        // Ages run oldest first, so consecutive differences are the gaps between tap onsets.
-        let gaps = zip(drawn, drawn.dropFirst()).map { $0.age - $1.age }
-        for gap in gaps {
-            #expect(gap < Thresholds().multiTapInterval)
+        // Asserted, so a script that stopped tapping could not pass this by having no gaps left.
+        #expect(struck.count == taps)
+        // Every tap but the last opens the wait for the next one; the last opens the stillness the
+        // performance ends on.
+        for beat in struck.dropLast() {
+            #expect(beat.then < Thresholds().multiTapInterval)
         }
     }
 
@@ -36,24 +32,34 @@ import struct Recognition.Thresholds
         let doubled = Demo(
             gesture: Gesture(fingers: 3, taps: 2), multiTapInterval: Thresholds().multiTapInterval * 2)
 
-        guard let sample = stride(from: 0, through: 8, by: 0.01)
-            .first(where: { doubled.moment(at: $0).taps.count == 2 }) else {
-            Issue.record("no instant in the first 8 s of the loop has both taps drawn")
-            return
-        }
-        let drawn = doubled.moment(at: sample).taps
+        let first = doubled.performance.first { $0.does == .tap }
 
-        #expect(drawn[0].age - drawn[1].age > Thresholds().multiTapInterval)
+        #expect(first?.then ?? 0 > Thresholds().multiTapInterval)
     }
 
-    /// A hand already up stays up when the row changes; one that is not there has to land first, or
-    /// the pad posts a dot at full brightness having never arrived.
-    @Test func theHandIsUpForTheWholeOfItsPerformance() {
+    /// What lets a change of row keep a hand that is already up: `DemoPad` drops the opening beat,
+    /// which is only the settling if the landing is what was dropped.
+    @Test func theHandLandsFirstAndLeavesAfterEveryTap() {
         let demo = Demo(
             gesture: Gesture(fingers: 5, taps: OfferedGestures.tapCounts.upperBound),
             multiTapInterval: Thresholds().multiTapInterval)
-        #expect(demo.handIsUp(at: 1.5))
-        // The top of a loop is the arrival itself: nothing is up yet to be kept.
-        #expect(!demo.handIsUp(at: 0))
+
+        let moves = demo.performance.map(\.does)
+
+        #expect(moves.first == .land)
+        #expect(moves.filter { $0 == .land }.count == 1)
+        #expect(moves.lastIndex(of: .leave) ?? -1 > moves.lastIndex(of: .tap) ?? 0)
+    }
+
+    /// The stillness after the tap outlasts the one before it: the run-up lets the eye arrive, and
+    /// the pause is where what just happened registers.
+    @Test func theStillnessAfterTheTapOutlastsTheOneBeforeIt() {
+        let demo = Demo(
+            gesture: Gesture(fingers: 3, taps: 1), multiTapInterval: Thresholds().multiTapInterval)
+
+        let settling = demo.performance.first { $0.does == .hold }
+        let holding = demo.performance.last { $0.does == .tap }
+
+        #expect((holding?.then ?? 0) >= (settling?.then ?? 0) * 3)
     }
 }

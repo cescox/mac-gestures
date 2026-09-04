@@ -4,144 +4,137 @@ import SwiftUI
 import Trackpads
 
 /// The live version of `Pad`: reads the monitor as it draws, so a page attaching mid-stream draws
-/// what is on the glass.
+/// what is on the glass. A window closing or a tap's acknowledgement ending is time passing with
+/// nothing arriving to say so, so it sleeps until each and looks again: one wake-up apiece.
 struct LivePad: View {
     let monitor: TrackpadMonitor
     let reported: Reported
 
-    @State private var producer = Producer()
+    /// When the pad last looked at what was running out. Moved by the wake-ups alone: a report says
+    /// nothing about a deadline arriving.
+    @State private var now = Date()
 
     var body: some View {
-        Pad {
-            producer.moment(
-                at: $0, glass: monitor.glass, sizes: monitor.sizes,
-                rung: reported.rung(at: $0), date: monitor.date(of:)
-            )
-        }
-    }
-}
+        // Sorted, because the engine's order is its own and what the pad draws must not shuffle
+        // with it.
+        let glass = monitor.glass.sorted { $0.touch.value < $1.touch.value }
+        let acknowledged = reported.rung(at: now)
+            .filter { now.timeIntervalSince($0.at) < Pad.acknowledgesTapFor }
 
-/// Turns what is on the glass into the moment `Pad` draws. It holds only where each dot was last
-/// painted, so a departure fades from where the eye left it. Whether a finger is still there is the
-/// engine's to say, in `glass`: a hold of its own would give a contact a second lifetime of a
-/// guessed length.
-@MainActor
-final class Producer {
-    private struct Drawn {
-        /// Where the dot actually went on screen: the stream reports faster than the pad redraws,
-        /// so the engine's newer position may never have been shown.
-        let position: Point
-        /// In the reader's clock, converted once so the fade-in does not re-cross it every draw.
-        let landed: Date
-        /// When this dot's group stops being able to tap, in the reader's clock; nil if it never
-        /// was in one. An instant, not a colour: a held dot keeps counting down, and a departure
-        /// leaves from where the countdown had reached, so a dot never brightens on its way out.
-        let expires: Date?
+        return Pad(
+            dots: Self.dots(
+                glass, acknowledged, sizes: monitor.sizes, at: now, date: monitor.date(of:)),
+            rings: Self.rings(acknowledged, sizes: monitor.sizes))
+            .task(id: Running(glass: glass, acknowledged: acknowledged)) {
+                await lookAgain(at: deadlines(glass, acknowledged))
+            }
     }
 
-    private struct Departed {
-        let dot: Drawn
-        let lifted: Date
+    // MARK: - What is on the glass
+
+    /// The dots the pad draws: one per contact on the glass, and the newest settled tap's own. Not
+    /// `private`, with every input passed in: a tap placed against unmeasured proportions lands in
+    /// the wrong spot on a pad that still looks plausible.
+    static func dots(
+        _ glass: [Contact], _ acknowledged: [Reported.Rung],
+        sizes: [TrackpadNumber: Size], at now: Date, date: (Instant) -> Date
+    ) -> [Pad.Dot] {
+        var dots = glass.compactMap { contact -> Pad.Dot? in
+            guard let size = sizes[contact.trackpad] else { return nil }
+            return Pad.Dot(
+                id: Drawn.visit(contact), at: size.point(of: contact.position),
+                lit: isLit(contact, at: now, date: date))
+        }
+        // Every tap still ringing is drawn, but only the newest marks dots: two nearly coincident
+        // sets of dots read worse than one.
+        if let newest = acknowledged.last, let size = sizes[newest.tap.trackpad] {
+            // Left to right, so a mark stands for the same finger from one tap to the next: the
+            // engine's order is landing order, which two taps need not agree on.
+            dots += newest.tap.contacts.sorted { $0.position.x < $1.position.x }
+                .enumerated().map { finger, contact in
+                    // Members still: lit until their tap settled, so handed over grey they would
+                    // blink dark.
+                    Pad.Dot(
+                        id: Drawn.mark(finger: finger), at: size.point(of: contact.position),
+                        acknowledging: newest.at)
+                }
+        }
+        return dots
     }
 
-    /// Two collections, and they may not become one: a finger lifting and landing again within the
-    /// retention window would, in one map keyed on the touch, evict the ghost of its own previous
-    /// life mid-fade. A dropout never reaches `departed`: the engine reports it as still on the
-    /// glass.
-    private var drawn: [Touch: Drawn] = [:]
-    private var departed: [Touch: Departed] = [:]
-
-    /// The light comes from `expires` and nothing else: lit while a contact has one, out when it
-    /// has none.
-    func moment(
-        at now: Date, glass: [Contact], sizes: [TrackpadNumber: Size],
-        rung: [Reported.Rung], date: (Instant) -> Date
-    ) -> Pad.Moment {
-        let onGlass = Set(glass.map(\.touch))
-        var dots: [Pad.Moment.Dot] = []
-
-        // Off the glass is gone: the engine reports every contact it has not concluded has left, so
-        // what is missing is not coming back, and a lift, which ends a membership unannounced,
-        // fades here.
-        for (touch, last) in drawn where !onGlass.contains(touch) {
-            departed[touch] = Departed(dot: last, lifted: now)
-            drawn[touch] = nil
-        }
-        // Kept for exactly as long as it is drawn: a figure of this file's own could hold an
-        // invisible entry, or fall behind a longer fade unnoticed.
-        departed = departed.filter { now.timeIntervalSince($0.value.lifted) < Pad.fadeOut }
-
-        for contact in glass {
-            guard let size = sizes[contact.trackpad] else { continue }
-            let position = size.point(of: contact.position)
-            let landed = drawn[contact.touch]?.landed ?? date(contact.landed)
-
-            let expires = contact.expires.map(date)
-            drawn[contact.touch] = Drawn(position: position, landed: landed, expires: expires)
-
-            dots.append(Pad.Moment.Dot(
-                position: position,
-                presence: .landed(since: now.timeIntervalSince(landed)),
-                tapAge: nil,
-                membership: Self.membership(closing: expires, at: now)
-            ))
-        }
-
-        // Sorted by touch: a dictionary's order differs between runs and what the pad draws must
-        // not.
-        for (_, departure) in departed.sorted(by: { $0.key.value < $1.key.value }) {
-            let since = now.timeIntervalSince(departure.lifted)
-            dots.append(Pad.Moment.Dot(
-                position: departure.dot.position,
-                // A lift before the fade-in completes leaves from the opacity the arrival reached:
-                // a dot never brightens by leaving.
-                presence: .lifted(
-                    since: since, after: departure.lifted.timeIntervalSince(departure.dot.landed)
-                ),
-                tapAge: nil,
-                membership: Self.ending(departure, since: since)
-            ))
-        }
-
-        // Every ring still travelling is drawn, but only the newest marks dots: two nearly
-        // coincident sets of dots read worse than one.
-        let taps = rung.compactMap { heard -> Pad.Moment.Tap? in
-            guard let size = sizes[heard.tap.trackpad] else { return nil }
-            return Pad.Moment.Tap(
-                positions: heard.tap.contacts.map { size.point(of: $0.position) },
-                age: now.timeIntervalSince(heard.at)
-            )
-        }
-        if let newest = taps.last {
-            dots += newest.positions.map {
-                // Members still: lit until their tap settled, and handed over grey they would blink
-                // dark for a frame.
-                Pad.Moment.Dot(
-                    position: $0, presence: .lifted(since: newest.age, after: .infinity),
-                    tapAge: newest.age, membership: .member(closesIn: .infinity)
-                )
+    static func rings(
+        _ acknowledged: [Reported.Rung], sizes: [TrackpadNumber: Size]
+    ) -> [Pad.Ring] {
+        acknowledged.flatMap { heard -> [Pad.Ring] in
+            // A tap on a trackpad nothing was drawn for has no proportions to place it against:
+            // left out.
+            guard let size = sizes[heard.tap.trackpad] else { return [] }
+            return heard.tap.contacts.enumerated().map { finger, contact in
+                Pad.Ring(
+                    id: Shed(tap: heard.at, trackpad: heard.tap.trackpad, finger: finger),
+                    at: size.point(of: contact.position))
             }
         }
-
-        // Never a touched trackpad's own shape: several can be attached, and none is the one to
-        // pick.
-        return Pad.Moment(dots: dots, taps: taps, proportions: nil)
     }
 
-    private static func membership(
-        closing expires: Date?, at now: Date
-    ) -> Pad.Moment.Dot.Membership {
-        guard let expires else { return .out }
-        return .member(closesIn: expires.timeIntervalSince(now))
+    /// Read against `now`, not the draw's moment, so the light changes when the wake-up says and a
+    /// report arriving in between cannot move it.
+    private static func isLit(_ contact: Contact, at now: Date, date: (Instant) -> Date) -> Bool {
+        guard let expires = contact.expires else { return false }
+        return now < Pad.dimStarts(before: date(expires))
     }
 
-    /// How a departed dot's light dies, from whatever its countdown had left when the finger went.
-    /// Not guarded against a closed window: a negative reading is how far past it went, which the
-    /// pad's curve reads as grey.
-    private static func ending(
-        _ departure: Departed, since: TimeInterval
-    ) -> Pad.Moment.Dot.Membership {
-        guard let expires = departure.dot.expires else { return .out }
-        return .ended(closingFrom: expires.timeIntervalSince(departure.lifted), since: since)
+    // MARK: - Looking again when something runs out
+
+    private func deadlines(_ glass: [Contact], _ acknowledged: [Reported.Rung]) -> [Date] {
+        glass.compactMap(\.expires).map { Pad.dimStarts(before: monitor.date(of: $0)) }
+            + acknowledged.map { $0.at.addingTimeInterval(Pad.acknowledgesTapFor) }
+    }
+
+    private func lookAgain(at deadlines: [Date]) async {
+        for deadline in deadlines.sorted() {
+            let wait = deadline.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
+            if Task.isCancelled { return }
+            now = Date()
+        }
+    }
+
+    /// What the pad is showing that will run out, named in the clock each was stamped in. Not the
+    /// wake-up times: crossing clocks converts one unchanged window slightly differently on each
+    /// report, and a wake-up re-armed on every report would never fire.
+    private struct Running: Equatable {
+        let windows: [Instant?]
+        let taps: [Date]
+
+        init(glass: [Contact], acknowledged: [Reported.Rung]) {
+            windows = glass.map(\.expires)
+            taps = acknowledged.map(\.at)
+        }
+    }
+
+    private enum Drawn: Hashable {
+        /// One visit to the glass. The touch alone will not do: a finger that lifts and lands again
+        /// keeps its number, so the returning finger would reclaim the ghost of its previous life,
+        /// brightening it and dragging it to the new spot. Every double tap does this.
+        case visit(Touch, landed: TimeInterval)
+        /// Named by which finger it is, never by which tap: a newer tap takes the marks over, where
+        /// naming by tap would leave the previous tap's ghost fading where it stood.
+        case mark(finger: Int)
+
+        static func visit(_ contact: Contact) -> Self {
+            // Seconds, not `Instant`, which is deliberately not `Hashable` so it is never compared
+            // with a bare number.
+            .visit(contact.touch, landed: contact.landed.value)
+        }
+    }
+
+    /// Which ring is which: one tap on one trackpad, and one of its fingers. Named by the tap,
+    /// unlike a mark, as every tap still travelling sheds its own. The trackpad too: taps from two
+    /// pads can be stamped on one clock tick, and two rings under one name draw as one.
+    private struct Shed: Hashable {
+        let tap: Date
+        let trackpad: TrackpadNumber
+        let finger: Int
     }
 }

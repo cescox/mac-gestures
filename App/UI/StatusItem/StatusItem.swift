@@ -59,22 +59,14 @@ final class StatusItem: NSObject, NSMenuDelegate {
         menu.autoenablesItems = false
         item.menu = menu
 
-        watchTheSituation()
-    }
-
-    /// Redraws the icon whenever anything it reads changes.
-    /// `withObservationTracking` reports one change and forgets, so it is re-armed after each, on
-    /// the next turn since it reports before the value has moved.
-    private func watchTheSituation() {
-        withObservationTracking {
+        // Redrawn for as long as this item exists; it is what shows while the menu is closed.
+        onEveryChange(self) { statusItem in
             // The mark and the words together: one without the other reports trouble to half its
             // readers.
-            let image = Self.icon(for: situation)
-            image.accessibilityDescription =
-                Self.spoken(isOn: listening.isOn, isTrusted: permission.isTrusted)
-            item.button?.image = image
-        } onChange: {
-            Task { @MainActor [weak self] in self?.watchTheSituation() }
+            let image = Self.icon(for: statusItem.situation)
+            image.accessibilityDescription = Self.spoken(
+                isOn: statusItem.listening.isOn, isTrusted: statusItem.permission.isTrusted)
+            statusItem.item.button?.image = image
         }
     }
 

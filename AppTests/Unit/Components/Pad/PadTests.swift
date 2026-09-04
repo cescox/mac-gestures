@@ -1,19 +1,18 @@
 import Foundation
 import Testing
 
-/// How the pad turns a countdown into a colour. Nothing animates: the curve is read afresh from the
-/// time left.
+/// What the pad decides about its own light. The fall from blue to grey is one Core Animation
+/// easing a test cannot read, so only the instant it begins is pinned.
 @Suite struct PadTests {
-    /// Half the fade runs before a tap closes and half after, so the dot is midway to grey as taps
-    /// stop being accepted.
-    @Test func theLightFadesThroughTheCloseRatherThanAtIt() {
-        let half = Pad.membershipFades / 2
+    /// The dot is midway to grey exactly as taps stop being accepted. Written against the fade's
+    /// own length, so tuning it moves the light rather than this test.
+    @Test func theLightStartsDyingHalfAFadeBeforeTheClose() {
+        let closes = Date()
 
-        #expect(Pad.dimming(half * 2) == 1)
-        #expect(Pad.dimming(half) == 1)
-        #expect(abs(Pad.dimming(0) - 0.5) < 0.001)
-        #expect(Pad.dimming(-half) == 0)
-        #expect(Pad.dimming(-half * 2) == 0)
+        let starts = Pad.dimStarts(before: closes)
+
+        // Loosely, because a `Date` carries a shade less precision than the interval put into it.
+        #expect(abs(closes.timeIntervalSince(starts) - Pad.membershipFades / 2) < 1e-6)
     }
 
     /// A dot still arriving as it begins to die makes a refused tap unreadable. Tap length is a
@@ -24,12 +23,7 @@ import Testing
         #expect(Pad.fadeIn <= shortest)
     }
 
-    @Test func theLightFallsSmoothlyRatherThanSwitching() {
-        let half = Pad.membershipFades / 2
-        let steps = stride(from: half, through: -half, by: -half / 10).map { Pad.dimming($0) }
-
-        for (earlier, later) in zip(steps, steps.dropFirst()) {
-            #expect(later < earlier, "the light did not fall: \(earlier) then \(later)")
-        }
+    @Test func aTapIsDrawnForAsLongAsItIsAcknowledgedAndThenTheFade() {
+        #expect(Pad.drawsTapFor == Pad.acknowledgesTapFor + Pad.fadeOut)
     }
 }
