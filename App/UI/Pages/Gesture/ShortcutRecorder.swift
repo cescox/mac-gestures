@@ -39,8 +39,8 @@ struct ShortcutRecorder: NSViewRepresentable {
         localized: "Press keys…",
         comment: "Shown in the shortcut recorder while it is listening and nothing has been pressed.")
 
-    /// Said in words: the combination is drawn as symbols a screen reader cannot say.
-    private static func spoken(_ combination: KeyCombination?) -> String {
+    /// Not `private`: a test pins what a screen reader is told.
+    static func spoken(_ combination: KeyCombination?) -> String {
         combination.map {
             String(localized: "Shortcut, \($0.spelled)",
                    comment: "VoiceOver, for the shortcut recorder holding a combination. The value is the combination as symbols.")

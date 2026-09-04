@@ -2,7 +2,7 @@ import XCTest
 
 // XCTest, not Swift Testing: UI automation is XCTest-only.
 // Only what needs a real window belongs here; each test costs a cold launch and the cursor.
-// Anything a value can answer goes in a package target; drawing is graded by eye.
+// Launch arguments are property lists: a bare `-isOn 1` arrives as a string and is ignored.
 
 /// Long enough for a cold launch on a loaded machine, short enough that a broken build fails.
 private let timeout: TimeInterval = 10
@@ -42,18 +42,19 @@ enum HeaderControl {
 }
 
 extension XCUIApplication {
-    /// The app, launched with nothing remembered, and as neither launch that opens a window by
-    /// itself. Keys are shadowed on the command line, never deleted: the runner's sandbox cannot
-    /// write them. `refusingAccessibility` must go last: a leading dash reads as a key and takes
-    /// the next argument as its value, so anywhere else it would swallow the next pair.
+    /// The app, launched clean, and by default as neither launch that opens a window by itself:
+    /// not a first launch, not one that cannot work. `LaunchTests` asks for each on purpose.
     static func launched(
         hasLaunchedBefore: Bool = true,
+        switchedOn: Bool = true,
         refusingAccessibility: Bool = false
     ) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments =
-            [rememberedFrame, "", hasLaunched, hasLaunchedBefore ? "YES" : "", switchedOn, "1"]
-            + (refusingAccessibility ? [refuseAccessibility] : [])
+        app.launchEnvironment[cleanLaunch] = "1"
+        if refusingAccessibility { app.launchEnvironment[refuseAccessibility] = "1" }
+        app.launchArguments = [
+            hasLaunched, plist(hasLaunchedBefore), isOn, plist(switchedOn),
+        ]
         app.launch()
         // Waited for a frame, not just existence: a status item exists before macOS places it.
         XCTAssertTrue(
@@ -135,20 +136,21 @@ extension XCUIApplication {
             .filter { $0 != "Apple" }
     }
 
-    /// `NSWindow`'s key for its autosaved frame. The leading dash puts it in the argument domain.
-    private static var rememberedFrame: String { "-NSWindow Frame Window" }
+    /// A bool the argument domain hands back as a bool, not a string.
+    private static func plist(_ yes: Bool) -> String { yes ? "<true/>" : "<false/>" }
 
     /// The marker `FirstLaunch` reads, spelled here since a UI test links against nothing in the
     /// app.
     private static var hasLaunched: String { "-hasLaunched" }
 
-    /// What a debug build reads to answer every permission question with no. Read off
-    /// `CommandLine`, not a defaults key.
-    private static var refuseAccessibility: String { "--refuse-accessibility" }
+    /// `SettingsStore`'s key for the on/off switch.
+    private static var isOn: String { "-isOn" }
 
-    /// `SettingsStore`'s key for the on/off switch. Passed as `1`, never `YES`: the argument domain
-    /// keeps `YES` as a string, which the store's `as? Bool` ignores.
-    private static var switchedOn: String { "-isOn" }
+    /// The environment variable that starts a debug build from no stored preference.
+    private static var cleanLaunch: String { "CLEAN_LAUNCH" }
+
+    /// The environment variable that makes a debug build answer every permission check with no.
+    private static var refuseAccessibility: String { "REFUSE_ACCESSIBILITY" }
 }
 
 extension XCUIElement {

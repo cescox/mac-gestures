@@ -17,6 +17,12 @@ final class AccessibilityPermission {
     /// macOS's answer, honest only in a process that has just started.
     nonisolated static func readTheSystem() -> Bool { AXIsProcessTrusted() }
 
+    #if DEBUG
+    /// Makes a debug build answer no to every permission question, since a test cannot revoke a
+    /// real grant.
+    static let refusalVariable = "REFUSE_ACCESSIBILITY"
+    #endif
+
     /// How often a refusal is asked about again, while not allowed.
     private static let asksEvery: TimeInterval = 3
 

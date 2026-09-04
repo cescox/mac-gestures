@@ -40,6 +40,11 @@ final class Assembly {
     private var settings: Window?
 
     init() {
+        // Before every read below, and before any window looks up the frame it was left at.
+        #if DEBUG
+        CleanLaunch.hideWhatIsStored()
+        #endif
+
         // Before anything that judges by a setting: Debug Logging off must also silence the
         // registry line.
         let loaded = SettingsStore.load(from: .standard)
@@ -106,7 +111,8 @@ final class Assembly {
         // A debug build can be told to answer no, for every read, so a refusal is not contradicted
         // by the next one.
         #if DEBUG
-        let refused = CommandLine.arguments.contains("--refuse-accessibility")
+        let refused =
+            ProcessInfo.processInfo.environment[AccessibilityPermission.refusalVariable] != nil
         #else
         let refused = false
         #endif
