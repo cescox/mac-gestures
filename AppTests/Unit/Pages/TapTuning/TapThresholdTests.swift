@@ -10,8 +10,8 @@ import struct Recognition.Thresholds
 
         #expect(TapThreshold.togetherInterval.displayed(in: shipped) == 80)
         #expect(TapThreshold.durationCap.displayed(in: shipped) == 250)
-        #expect(TapThreshold.multiTapInterval.displayed(in: shipped) == 300)
-        #expect(TapThreshold.travelCap.displayed(in: shipped) == 2)
+        #expect(TapThreshold.multiTapInterval.displayed(in: shipped) == 350)
+        #expect(TapThreshold.travelCap.displayed(in: shipped) == 3)
     }
 
     /// Counted, so a field added with no row to set it fails here.

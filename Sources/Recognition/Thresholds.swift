@@ -16,15 +16,15 @@ public struct Thresholds: Sendable, Equatable {
     /// stopped reporting.
     public var durationCap: TimeInterval = 0.250
 
-    /// How far a contact may stray from where it landed. Which way to be wrong is decided: set
-    /// short it refuses a tap and the finger is still there to try again; set long it runs an
-    /// action nobody asked for.
-    public var travelCap: Millimetres = 2
+    /// How far a contact may stray from where it landed. Above the roll a hand makes as it lands,
+    /// and well below a slide. Which way to be wrong is decided: set short it refuses a tap and the
+    /// finger is still there to try again; set long it runs an action nobody asked for.
+    public var travelCap: Millimetres = 3
 
     /// How long a gesture waits for a further tap before it fires. Low runs the single-tap action
     /// twice on a double tap, the wrong action; high costs latency on every action, since the
     /// interval is the latency.
-    public var multiTapInterval: TimeInterval = 0.300
+    public var multiTapInterval: TimeInterval = 0.350
 
     public init() {}
 }

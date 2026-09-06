@@ -65,7 +65,9 @@ enum TapThreshold: CaseIterable {
         // tap is refused for its thumb's roll as the hand lands, and past the far end what passes
         // has stayed down as long as a swipe. Halves, because that roll decides between stops.
         case .travelCap: Scale(1 ... 5, by: 0.5)
-        case .togetherInterval: Scale(60 ... 120, by: 5)
+        // Chosen, not measured: it describes how a hand synchronises, and the guard is for hands
+        // nobody recorded.
+        case .togetherInterval: Scale(40 ... 160, by: 10)
         // Falling, and the only one: a longer interval is a slower tap, and `Scale` holds the
         // reflection.
         case .multiTapInterval: Scale(200 ... 800, by: 50, running: .falling)

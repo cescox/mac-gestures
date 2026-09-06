@@ -7,7 +7,7 @@ enum OfferedGestures {
     /// gesture of one or two finds nothing here to run.
     static let fingerCounts = [3, 4, 5]
 
-    /// How many taps deep a gesture may be bound. Raising the top offers depths the recogniser is
-    /// not scored at.
-    static let tapCounts = 1...3
+    /// The offer alone: the recogniser counts without a ceiling, and a fourth or fifth tap is
+    /// judged by the same interval as the third.
+    static let tapCounts = 1...5
 }

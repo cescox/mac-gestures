@@ -1,6 +1,7 @@
 import Testing
 
-/// The rule the catalogue follows, not the numbers it holds: `ScoreTests` asserts those.
+/// The offered gestures, as the rule they follow. `ScoreTests` holds no run past three taps, so a
+/// tap count beyond that is offered unscored.
 @Suite struct OfferedGesturesTests {
     /// Offering one or two fingers would bind an action to the pointer.
     @Test func neitherPointingNorScrollingIsOffered() {
