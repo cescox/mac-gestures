@@ -118,6 +118,8 @@ final class Window: NSWindowController {
         // Equal widths is how AppKit is told "vertical resize only".
         window.contentMinSize = NSSize(width: Measured.width, height: Measured.minimumHeight)
         window.contentMaxSize = NSSize(width: Measured.width, height: .greatestFiniteMagnitude)
+        // The width is fixed, so full screen would be this column with the display empty around it.
+        window.collectionBehavior.insert(.fullScreenNone)
 
         super.init(window: window)
 
@@ -151,8 +153,24 @@ final class Window: NSWindowController {
         // Centred first, so a launch with nothing remembered does not open in the corner.
         window.center()
         shouldCascadeWindows = false
+        Self.forgetStaleTiling()
         window.setFrameAutosaveName(Self.frameName)
         window.setFrameUsingName(Self.frameName)
+    }
+
+    /// Drops the tiling macOS stores beside the frame once the frame shows a resize out of it: a
+    /// tiled window resized would still reopen in its tile. A frame shorter than the screen area it
+    /// was stored against has been resized; one at full height stays a tile. A value that is not
+    /// the frame's eight numbers is left alone.
+    static func forgetStaleTiling(in defaults: UserDefaults = .standard) {
+        let key = "NSWindow Frame \(frameName)"
+        guard let stored = defaults.string(forKey: key) else { return }
+        let fields = stored.split(separator: " ")
+        guard fields.count > 8 else { return }
+        let numbers = fields.prefix(8).compactMap { Double($0) }
+        // The frame's height against the height of the screen area it was stored against.
+        guard numbers.count == 8, numbers[3] < numbers[7] else { return }
+        defaults.set(fields.prefix(8).joined(separator: " "), forKey: key)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
