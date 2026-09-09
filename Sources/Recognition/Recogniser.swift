@@ -106,9 +106,9 @@ public struct Recogniser {
     }
 
     /// Where this sample's contact sits: still down for that touch, else dropped or hidden, else
-    /// new. A hidden contact reported farther than a finger's spacing from where it was has left. A
-    /// touch number is reused across real lifts. The last eligible contact, not the first: one
-    /// touch's contacts never overlap.
+    /// new. A touch number is reused across real lifts. Reopening an outlived contact on a clear
+    /// pad is provisional: `settle` may read it back as a landing. The last eligible contact, not
+    /// the first: one touch's contacts never overlap.
     private mutating func contact(for sample: Sample, at now: Instant) -> Int {
         if let down = contacts.firstIndex(where: { $0.isOf(sample) && $0.lifted == nil }) {
             return down
@@ -121,6 +121,15 @@ public struct Recogniser {
         if let dropped = contacts.lastIndex(where: {
             $0.isOf(sample) && isOnTheGlass($0, at: now)
         }) {
+            if !contacts[dropped].hidden && outlivedTheTapWindow(contacts[dropped]) {
+                // Measured as a new visit from here; the resting contact's own travel is never
+                // published, since it can never be a tap.
+                contacts[dropped].landedAgain = now
+                contacts[dropped].origin = sample.position
+                contacts[dropped].travel = 0
+            } else {
+                contacts[dropped].landedAgain = nil
+            }
             contacts[dropped].lifted = nil
             contacts[dropped].hidden = false
             return dropped
@@ -189,9 +198,9 @@ public struct Recogniser {
     }
 
     /// When that group settles: its last lift, plus the dropout interval only while a member could
-    /// still flicker back. One that outlived the tap window can never be a tap: it is kept a
-    /// dropout interval past its own lift, never another's, since a rolling tap's first finger is
-    /// hidden like a thumb. A hidden one waits while a younger contact is down on its trackpad.
+    /// still flicker back. One that can never tap is kept a dropout interval past its own lift,
+    /// never another's. A hidden one waits while a younger contact is down on its trackpad. It
+    /// settles no earlier than an outlived contact that returned with it and left with it.
     private func settles(_ group: Settling) -> Instant? {
         if group.outlived {
             // Members sit in landing order, so the first is what "younger" is measured from.
@@ -199,7 +208,21 @@ public struct Recogniser {
             if group.hidden, contacts.contains(where: { isYounger($0, than: first) }) { return nil }
             return group.lastLift + Self.dropoutInterval
         }
-        return mayFlickerBack(group) ? group.lastLift + Self.dropoutInterval : group.lastLift
+        var due = mayFlickerBack(group) ? group.lastLift + Self.dropoutInterval : group.lastLift
+        for other in settling
+        where other.outlived && other.held.contains(where: { returnedWith(contacts[$0], group) }) {
+            due = max(due, settles(other) ?? other.lastLift + Self.dropoutInterval)
+        }
+        return due
+    }
+
+    /// Whether that outlived contact's touch came back as this group landed and left as it lifted:
+    /// the shape of a member. Its touch staying gone a dropout interval decides, so the group waits
+    /// for it.
+    private func returnedWith(_ contact: Contact, _ group: Settling) -> Bool {
+        guard let landedAgain = contact.landedAgain, let lifted = contact.lifted else { return false }
+        return group.held.contains { abs(contacts[$0].landed - landedAgain) <= thresholds.togetherInterval }
+            && abs(lifted - group.lastLift) <= thresholds.togetherInterval
     }
 
     /// Whether a member of that ended group could yet come back as a flicker rather than a new
@@ -213,8 +236,21 @@ public struct Recogniser {
         return companionDown || group.held.count == 1 && contacts.contains { $0.lifted == nil }
     }
 
-    /// Judges every group settled by `now`, in the order they finished.
+    /// Judges every group settled by `now`, in the order they finished. First, outlived contacts
+    /// whose touch never came back: one that landed and left with a tap was a finger of that hand,
+    /// and is read back as a landing.
     private mutating func settle(at now: Instant) -> [Outcome] {
+        let held = settling
+        for group in held where group.outlived {
+            guard let due = settles(group), due <= now else { continue }
+            for index in group.held {
+                guard let landedAgain = contacts[index].landedAgain,
+                    held.contains(where: { !$0.outlived && returnedWith(contacts[index], $0) })
+                else { continue }
+                contacts[index].landed = landedAgain
+                contacts[index].landedAgain = nil
+            }
+        }
         let ready = settling.filter { settles($0).map { $0 <= now } ?? false }
             .sorted { $0.lastLift < $1.lastLift }
         let groups = ready.map { $0.held.map { contacts[$0] } }

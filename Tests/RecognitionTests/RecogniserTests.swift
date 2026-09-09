@@ -353,6 +353,75 @@ import Recognition
         #expect(recogniser.read([], at: fires).gestures == [Gesture(fingers: 2, taps: 1)])
     }
 
+    // MARK: - The return that stays gone
+
+    /// A resting touch the trackpad drops always comes back within the interval, so one that stays
+    /// gone was lifted. The thumb of a five-finger tap outlasts the other four, and the next tap
+    /// lands just after it leaves: read as a dropout of the old contact it would carry a stale
+    /// landing and the second tap would come out one finger short.
+    @Test func aTouchThatReturnsWithATapAndLeavesWithItForGoodIsOfThatTap() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+        var settled: [Outcome] = []
+
+        settled += recogniser.read(stream.lands(1, 2, 3, 4, 5), at: 0)
+        settled += recogniser.read(stream.lifts(1, 2, 3, 4), at: 0.045)
+        settled += recogniser.read(stream.lifts(5), at: 0.500)
+        settled += recogniser.read(stream.lands(1, 2, 3, 4, 5), at: 0.515)
+        settled += recogniser.read(stream.lifts(1, 2, 3, 4, 5), at: 0.545)
+        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(recogniser.nextRead == Instant(0.545) + Recogniser.dropoutInterval)
+
+        settled += recogniser.everythingStillOwed()
+
+        #expect(settled.taps.map(\.fingers) == [4, 5])
+        #expect(settled.taps.map(\.lifted) == [0.045, 0.545])
+        #expect(settled.taps.last?.contacts.map(\.landed) == [0.515, 0.515, 0.515, 0.515, 0.515])
+    }
+
+    /// The other half: a resting touch re-issued around a tap comes back, so it is not of the tap.
+    @Test func aRestingTouchReIssuedAroundATapThatComesBackIsNotOfIt() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        let palm = Position(x: 150, y: 5)
+        let fingers = [down(1, at: Position(x: 60, y: 80)), down(2, at: Position(x: 80, y: 80)), down(3, at: Position(x: 100, y: 80))]
+        let lifts = [up(1, at: Position(x: 60, y: 80)), up(2, at: Position(x: 80, y: 80)), up(3, at: Position(x: 100, y: 80))]
+        var settled: [Outcome] = []
+
+        settled += recogniser.read([down(9, at: palm)], at: 0)
+        settled += recogniser.read([up(9, at: palm)], at: 1.000)
+        settled += recogniser.read([down(9, at: palm)], at: 1.060)
+        settled += recogniser.read(fingers + [down(9, at: palm)], at: 1.090)
+        settled += recogniser.read(lifts + [up(9, at: palm)], at: 1.160)
+        #expect(settled.isEmpty)
+
+        settled += recogniser.read([down(9, at: palm)], at: 1.220)
+
+        #expect(settled.taps.map(\.fingers) == [3])
+        #expect(settled.instants == [1.160])
+        #expect(recogniser.glass.map(\.landed) == [0])
+    }
+
+    /// A finger that stays down hides the returned contact, so the tap cannot wait on it.
+    @Test func aTapDoesNotWaitPastTheHoldForAFingerThatStaysDown() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+        var settled: [Outcome] = []
+
+        settled += recogniser.read(stream.lands(1, 2, 3, 4, 5), at: 0)
+        settled += recogniser.read(stream.lifts(1, 2, 3, 4), at: 0.045)
+        settled += recogniser.read(stream.lifts(5), at: 0.500)
+        settled += recogniser.read(stream.lands(1, 2, 3, 4, 5), at: 0.515)
+        settled += recogniser.read(stream.lifts(2, 3, 4, 5), at: 0.545)
+        #expect(recogniser.nextRead == Instant(0.545) + Recogniser.dropoutInterval)
+
+        settled += recogniser.read([], at: 1.000)
+        #expect(settled.taps.map(\.fingers) == [4, 3])
+
+        settled += recogniser.read(stream.lifts(1), at: 1.500)
+        settled += recogniser.everythingStillOwed()
+        #expect(settled.taps.map(\.fingers) == [4, 3])
+    }
+
     // MARK: - Counting a gesture
 
     /// The gesture's clock starts when the fingers left, never when the group settled: from the

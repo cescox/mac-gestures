@@ -7,9 +7,10 @@ public struct Contact: Sendable {
     public let touch: Touch
     public let trackpad: TrackpadNumber
     /// Where it landed, and what travel is measured from, across a dropout too.
-    public let origin: Position
+    public internal(set) var origin: Position
     public internal(set) var position: Position
-    public let landed: Instant
+    /// When it landed. Only the engine moves it, and only to `landedAgain`.
+    public internal(set) var landed: Instant
     /// When it left, and nil while it is still down.
     public internal(set) var lifted: Instant?
     /// The furthest it has been from `origin`.
@@ -25,6 +26,12 @@ public struct Contact: Sendable {
     /// the tap window, and a younger contact was on the glass when it was reported gone. False
     /// while it is down.
     var hidden: Bool = false
+
+    /// When its touch last came back after the trackpad let it go on a clear pad, once it had
+    /// outlived the tap window. A resting touch given back and a landed finger read the same until
+    /// the touch stays gone a dropout interval; if it left with a tap, the contact is then read
+    /// back as a landing.
+    var landedAgain: Instant?
 }
 
 extension Contact {
