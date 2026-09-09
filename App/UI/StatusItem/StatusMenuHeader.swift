@@ -8,7 +8,7 @@ import AppKit
 /// draw in the accent colour through `viewWillMove(toWindow:)`, done to the window, so a second
 /// control needs nothing of its own.
 @MainActor
-final class StatusHeader: NSView {
+final class StatusMenuHeader: NSView {
     /// Found against a drawn menu: AppKit publishes no inset for a menu item's title. `leading`
     /// lines the name up with every icon-less item macOS draws.
     private enum Metrics {

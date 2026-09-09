@@ -187,8 +187,7 @@ final class Window: NSWindowController {
         onOffControl.controlSize = .large
         onOffControl.target = self
         onOffControl.action = #selector(toggle)
-        // The name alone, as `StatusHeader`'s switch has it: only the name, so nothing to
-        // translate.
+        // The name alone: a string that is only the name has nothing to translate.
         onOffControl.setAccessibilityLabel(Bundle.main.name)
         // Frames, not constraints: Auto Layout puts the accessory at the window's corner, and a
         // container only as tall as the switch drops it to the row's bottom.

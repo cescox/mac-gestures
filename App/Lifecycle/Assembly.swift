@@ -18,7 +18,7 @@ final class Assembly {
     let reported: Reported
     let boundActions: BoundActions
     /// Debug builds only; nil in a release build.
-    let summary: DebugSummary?
+    let summary: StatusMenuDebug?
     /// Nil in a release build, and when Application Support cannot be reached.
     let recording: Recording.Writer?
 
@@ -56,7 +56,7 @@ final class Assembly {
         // Debug builds only: the summary and the recording are scaffolding, and these blocks are
         // the one place that decides it.
         #if DEBUG
-        summary = DebugSummary()
+        summary = StatusMenuDebug()
         recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
         recording?.isOn = loaded.isRecording
         #else

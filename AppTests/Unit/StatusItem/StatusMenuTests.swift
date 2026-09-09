@@ -12,14 +12,14 @@ import Testing
 
     /// The header alone says whether the app is watching, so it goes first; the rest are commands.
     @Test func theHeaderIsFirstAndCarriesTheSwitch() {
-        let menu = menuOfStatusItem()
+        let menu = filledMenu()
 
-        #expect(menu.items.first?.view is StatusHeader)
+        #expect(menu.items.first?.view is StatusMenuHeader)
         #expect(titles(of: menu).last == "Quit")
     }
 
     @Test func aDenialIsReadDirectlyUnderTheHeader() throws {
-        let titles = titles(of: menuOfStatusItem(isOn: true, isTrusted: false))
+        let titles = titles(of: filledMenu(isOn: true, isTrusted: false))
 
         let denial = try #require(titles.firstIndex(of: AccessibilityPermission.trouble))
         let remedy = try #require(titles.firstIndex(of: AccessibilityPermission.remedy))
@@ -31,20 +31,20 @@ import Testing
     }
 
     @Test func aDenialIsStillNamedWhileTheAppIsSwitchedOff() {
-        let titles = titles(of: menuOfStatusItem(isOn: false, isTrusted: false))
+        let titles = titles(of: filledMenu(isOn: false, isTrusted: false))
 
         #expect(titles.contains(AccessibilityPermission.trouble))
         #expect(titles.contains(AccessibilityPermission.remedy))
     }
 
     @Test func nothingSitsBetweenTheHeaderAndSettingsWhenAllIsWell() {
-        let titles = titles(of: menuOfStatusItem(isOn: true, isTrusted: true))
+        let titles = titles(of: filledMenu(isOn: true, isTrusted: true))
 
         #expect(titles.firstIndex(of: "Settings…") == 2)
     }
 
     @Test func theDebugSectionSitsBetweenSettingsAndQuit() throws {
-        let titles = titles(of: menuOfStatusItem(summary: DebugSummary()))
+        let titles = titles(of: filledMenu(summary: StatusMenuDebug()))
 
         let settings = try #require(titles.firstIndex(of: "Settings…"))
         let debug = try #require(titles.firstIndex(of: "Debug"))
@@ -57,7 +57,7 @@ import Testing
     // MARK: - The debug section
 
     @Test func nothingDebugAppearsWithoutARecordingOrAReadout() {
-        let menu = menuOfStatusItem()
+        let menu = filledMenu()
 
         #expect(!titles(of: menu).contains("Debug"))
         #expect(!titles(of: menu).contains { $0.contains("Mark This in the Recording") })
@@ -68,11 +68,11 @@ import Testing
         defer { try? FileManager.default.removeItem(at: scratch) }
         let writer = Recording.Writer(Recording(in: scratch), flushingEvery: nil)
 
-        let off = titles(of: menuOfStatusItem(recording: writer))
+        let off = titles(of: filledMenu(recording: writer))
         #expect(!off.contains { $0.contains("Mark This in the Recording") })
 
         writer.isOn = true
-        let on = titles(of: menuOfStatusItem(recording: writer))
+        let on = titles(of: filledMenu(recording: writer))
         #expect(on.contains("Debug"))
         #expect(on.contains { $0.contains("Mark This in the Recording") })
     }
@@ -83,12 +83,11 @@ import Testing
     /// replaced between being found and being clicked takes the click to an item in no menu,
     /// silently.
     @Test func askingTwiceWithNothingChangedKeepsTheSameItems() {
-        let item = statusItem()
-        let menu = NSMenu()
+        let menu = statusMenu()
 
-        item.menuNeedsUpdate(menu)
+        menu.menuNeedsUpdate(menu)
         let first = menu.items
-        item.menuNeedsUpdate(menu)
+        menu.menuNeedsUpdate(menu)
 
         #expect(menu.items.count == first.count)
         #expect(zip(first, menu.items).allSatisfy { $0 === $1 })
@@ -96,25 +95,25 @@ import Testing
 
     // MARK: - The menu under test
 
-    private func menuOfStatusItem(
+    private func filledMenu(
         recording: Recording.Writer? = nil,
-        summary: DebugSummary? = nil,
+        summary: StatusMenuDebug? = nil,
         isOn: Bool = false,
         isTrusted: Bool = true
     ) -> NSMenu {
-        let menu = NSMenu()
-        statusItem(recording: recording, summary: summary, isOn: isOn, isTrusted: isTrusted)
-            .menuNeedsUpdate(menu)
+        let menu = statusMenu(
+            recording: recording, summary: summary, isOn: isOn, isTrusted: isTrusted)
+        menu.menuNeedsUpdate(menu)
         return menu
     }
 
-    private func statusItem(
+    private func statusMenu(
         recording: Recording.Writer? = nil,
-        summary: DebugSummary? = nil,
+        summary: StatusMenuDebug? = nil,
         isOn: Bool = false,
         isTrusted: Bool = true
-    ) -> StatusItem {
-        StatusItem(
+    ) -> StatusMenu {
+        StatusMenu(
             listening: Listening(start: { true }, stop: {}, clock: Clock(), isOn: isOn),
             permission: AccessibilityPermission(isTrusted: isTrusted, ask: { isTrusted }, clock: Clock()),
             settingsStore: SettingsStore(

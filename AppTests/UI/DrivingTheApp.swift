@@ -35,7 +35,7 @@ enum PadControl {
     static let demo = "demoPad"
 }
 
-/// The identifier on `StatusHeader`'s switch: a menu item carrying a view has no title, so
+/// The identifier on `StatusMenuHeader`'s switch: a menu item carrying a view has no title, so
 /// this is the only handle.
 enum HeaderControl {
     static let onOff = "onOff"
@@ -101,6 +101,7 @@ extension XCUIApplication {
 
     /// The first line under the *Debug* heading, in a menu already read. Nil in a release build,
     /// which has no heading.
+    /// Found by the heading, not counted to: the lines below it vary with the trackpads.
     static func stateLine(in lines: [String]) -> String? {
         guard let heading = lines.firstIndex(of: "Debug") else { return nil }
         return lines[lines.index(after: heading)...].first { !$0.isEmpty }

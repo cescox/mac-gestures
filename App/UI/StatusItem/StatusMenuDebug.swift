@@ -7,7 +7,7 @@ import Trackpads
 /// Debug scaffolding that goes as one piece, so nothing here is localised. It counts what arrives
 /// rather than asking the log, which is an output.
 @MainActor
-final class DebugSummary {
+final class StatusMenuDebug {
     /// Counted for the life of the process and never reset: a launch-to-date total, not a current
     /// one.
     private var samples = 0

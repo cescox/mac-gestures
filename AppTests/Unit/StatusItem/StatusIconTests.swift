@@ -8,16 +8,16 @@ import Testing
 @MainActor
 @Suite struct StatusIconTests {
     @Test func onAndAllowedIsTheOnlySituationDrawnAtFullStrength() {
-        #expect(StatusItem.situation(isOn: true, isTrusted: true) == .watching)
+        #expect(StatusIcon.situation(isOn: true, isTrusted: true) == .watching)
     }
 
     @Test func switchedOffWithNothingElseWrongWearsTheSlash() {
-        #expect(StatusItem.situation(isOn: false, isTrusted: true) == .switchedOff)
+        #expect(StatusIcon.situation(isOn: false, isTrusted: true) == .switchedOff)
     }
 
     @Test func aDenialOutranksTheSwitch() {
-        #expect(StatusItem.situation(isOn: false, isTrusted: false) == .denied)
-        #expect(StatusItem.situation(isOn: true, isTrusted: false) == .denied)
+        #expect(StatusIcon.situation(isOn: false, isTrusted: false) == .denied)
+        #expect(StatusIcon.situation(isOn: true, isTrusted: false) == .denied)
     }
 
     // MARK: - What it says aloud
@@ -26,26 +26,26 @@ import Testing
     private static let name = Bundle.main.name
 
     @Test func aWorkingAppSaysOnlyItsName() {
-        #expect(StatusItem.spoken(isOn: true, isTrusted: true) == Bundle.main.name)
+        #expect(StatusIcon.spoken(isOn: true, isTrusted: true) == Bundle.main.name)
     }
 
     @Test func aDenialIsNamedRatherThanMerelyMarked() {
-        #expect(StatusItem.spoken(isOn: true, isTrusted: false)
+        #expect(StatusIcon.spoken(isOn: true, isTrusted: false)
             .contains(AccessibilityPermission.trouble))
     }
 
     @Test func noTwoStatesAreHeardTheSame() {
         let heard = [
-            StatusItem.spoken(isOn: true, isTrusted: true),
-            StatusItem.spoken(isOn: false, isTrusted: true),
-            StatusItem.spoken(isOn: true, isTrusted: false),
+            StatusIcon.spoken(isOn: true, isTrusted: true),
+            StatusIcon.spoken(isOn: false, isTrusted: true),
+            StatusIcon.spoken(isOn: true, isTrusted: false),
         ]
         #expect(Set(heard).count == heard.count)
     }
 
     @Test func aDenialIsStillSpokenWhileTheAppIsSwitchedOff() {
         #expect(
-            StatusItem.spoken(isOn: false, isTrusted: false)
+            StatusIcon.spoken(isOn: false, isTrusted: false)
                 .contains(AccessibilityPermission.trouble))
     }
 
@@ -55,12 +55,12 @@ import Testing
     /// survives templating, and would turn into a grey matching nothing around it.
     @Test func everyIconIsATemplate() {
         for situation in Self.situations {
-            #expect(StatusItem.icon(for: situation).isTemplate)
+            #expect(StatusIcon.image(for: situation).isTemplate)
         }
     }
 
     @Test func everySituationIsDrawnAtTheSameSize() {
-        let sizes = Set(Self.situations.map { StatusItem.icon(for: $0).size.debugDescription })
+        let sizes = Set(Self.situations.map { StatusIcon.image(for: $0).size.debugDescription })
         #expect(sizes.count == 1)
     }
 
@@ -68,10 +68,10 @@ import Testing
     /// drawing: the icon would still be the right size and a template.
     @Test func eachSituationIsADifferentPicture() throws {
         let drawn = try Self.situations.map {
-            try #require(StatusItem.icon(for: $0).tiffRepresentation)
+            try #require(StatusIcon.image(for: $0).tiffRepresentation)
         }
         #expect(Set(drawn).count == drawn.count)
     }
 
-    private static let situations: [StatusItem.Situation] = [.watching, .switchedOff, .denied]
+    private static let situations: [StatusIcon.Situation] = [.watching, .switchedOff, .denied]
 }

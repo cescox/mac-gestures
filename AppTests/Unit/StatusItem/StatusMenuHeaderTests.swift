@@ -4,17 +4,17 @@ import Testing
 
 /// The line under the app's name in the status menu, and what the row does to its window.
 @MainActor
-@Suite struct StatusHeaderTests {
+@Suite struct StatusMenuHeaderTests {
     @Test func switchedOffSaysSoAndSaysNothingAboutThePermission() {
         let listening = listening(canStart: true, isOn: false)
 
-        #expect(StatusHeader.words(listening: listening, permission: allowed()) == "Off")
+        #expect(StatusMenuHeader.words(listening: listening, permission: allowed()) == "Off")
     }
 
     @Test func onAndListeningSaysWhatTheAppIsDoing() {
         let listening = listening(canStart: true, isOn: true)
 
-        #expect(StatusHeader.words(listening: listening, permission: allowed())
+        #expect(StatusMenuHeader.words(listening: listening, permission: allowed())
             == "Watching for taps")
     }
 
@@ -23,14 +23,14 @@ import Testing
     @Test func aDenialNamesThePermissionRatherThanTheTap() {
         let listening = listening(canStart: false, isOn: true)
 
-        #expect(StatusHeader.words(listening: listening, permission: denied())
+        #expect(StatusMenuHeader.words(listening: listening, permission: denied())
             == "Not seeing your taps")
     }
 
     @Test func allowedButUnstartedSaysTheTapDidNotStart() {
         let listening = listening(canStart: false, isOn: true)
 
-        #expect(StatusHeader.words(listening: listening, permission: allowed())
+        #expect(StatusMenuHeader.words(listening: listening, permission: allowed())
             == "Not started")
     }
 
@@ -38,7 +38,7 @@ import Testing
 
     /// A menu's window is never key, so the switch would draw grey; the row tells it otherwise.
     @Test func theRowTellsTheWindowItLandsInThatItIsKey() {
-        let header = StatusHeader(
+        let header = StatusMenuHeader(
             listening: listening(canStart: true, isOn: true),
             permission: allowed(),
             whenToggled: { _ in }
@@ -70,8 +70,8 @@ import Testing
     }
 }
 
-/// Records being told it became key, which a real menu's window never does on its own.
-/// Not passed to `super`: nothing here wants a real key window.
+/// A window that records being told it became key, which a menu's window never does. Not passed to
+/// `super`: only the fact that it was told matters.
 @MainActor
 private final class RecordingWindow: NSWindow {
     var wasToldItIsKey = false
