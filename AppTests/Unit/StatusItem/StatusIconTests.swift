@@ -1,10 +1,11 @@
+import AppKit
 import Foundation
 import Testing
 
 /// What the menu bar icon says in each state, and what the drawn icon promises in every one.
 ///
-/// The drawing tests ask only what nothing else would notice breaking: that it is a template,
-/// one size, and three situations drawn as three pictures.
+/// The drawing tests ask only what nothing else would notice breaking: a template, one size,
+/// three pictures, the slash's direction, and the badge leaving the pad's top edge whole.
 @MainActor
 @Suite struct StatusIconTests {
     @Test func onAndAllowedIsTheOnlySituationDrawnAtFullStrength() {
@@ -73,5 +74,83 @@ import Testing
         #expect(Set(drawn).count == drawn.count)
     }
 
+    @Test func theIconIsShapedLikeATrackpad() {
+        for situation in Self.situations {
+            let size = StatusIcon.image(for: situation).size
+            #expect(size.width > size.height)
+        }
+    }
+
+    // MARK: - Where the ink landed
+
+    /// Nothing else tells the diagonals apart: the trackpad outline and fingertips are unchanged by
+    /// a vertical flip. Read from the ink, not the constants: a slash reversed to run from the
+    /// bottom left keeps every constant and stays a third distinct picture.
+    @Test func theSlashRunsFromTheTopLeft() throws {
+        let unmarked = try DrawnIcon(.watching)
+        let downwards = unmarked.ink(alongDiagonalFrom: .topLeft)
+        let upwards = unmarked.ink(alongDiagonalFrom: .bottomLeft)
+        #expect(abs(downwards - upwards) < 0.05 * downwards)
+
+        let slashed = try DrawnIcon(.switchedOff)
+        #expect(
+            slashed.ink(alongDiagonalFrom: .topLeft)
+                > 2 * slashed.ink(alongDiagonalFrom: .bottomLeft))
+    }
+
+    /// The badge is drawn as large as it can be, and the ring cleared around it reaching the top
+    /// border is what stops it growing. The span stops short of the corners, which round away.
+    @Test func theBadgeLeavesTheTopEdgeUnbroken() throws {
+        let edge = try DrawnIcon(.denied).topEdge(between: 0.45...0.75)
+        #expect(edge.faintest >= 0.95 * edge.strongest)
+    }
+
     private static let situations: [StatusIcon.Situation] = [.watching, .switchedOff, .denied]
+}
+
+/// The alpha the icon drew, so a test can ask where the ink landed rather than what a constant
+/// says. Fractions of the icon rather than pixels, so the icon's size is not pinned a second time.
+/// Rows run downwards from the top, as `NSBitmapImageRep` reads them.
+@MainActor
+private struct DrawnIcon {
+    enum Corner {
+        case topLeft
+        case bottomLeft
+    }
+
+    private let pixels: NSBitmapImageRep
+
+    init(_ situation: StatusIcon.Situation) throws {
+        let drawn = try #require(StatusIcon.image(for: situation).tiffRepresentation)
+        pixels = try #require(NSBitmapImageRep(data: drawn))
+    }
+
+    /// A band rather than a line: a diagonal one pixel wide would measure the rasteriser as much as
+    /// the drawing.
+    func ink(alongDiagonalFrom corner: Corner) -> Double {
+        var total = 0.0
+        for y in 0..<pixels.pixelsHigh {
+            for x in 0..<pixels.pixelsWide {
+                let across = Double(x) / Double(pixels.pixelsWide - 1)
+                let down = Double(y) / Double(pixels.pixelsHigh - 1)
+                let diagonal = corner == .topLeft ? down : 1 - down
+                guard abs(across - diagonal) <= Self.band else { continue }
+                total += alpha(x: x, y: y)
+            }
+        }
+        return total
+    }
+
+    func topEdge(between span: ClosedRange<Double>) -> (faintest: Double, strongest: Double) {
+        let edge = (0..<pixels.pixelsWide)
+            .filter { span.contains(Double($0) / Double(pixels.pixelsWide - 1)) }
+            .map { alpha(x: $0, y: 0) }
+        return (edge.min() ?? 0, edge.max() ?? 0)
+    }
+
+    private func alpha(x: Int, y: Int) -> Double {
+        Double(pixels.colorAt(x: x, y: y)?.alphaComponent ?? 0)
+    }
+
+    private static let band = 0.15
 }

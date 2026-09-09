@@ -11,20 +11,46 @@ enum StatusIcon {
         case denied
     }
 
-
-    /// What the icon says. The permission outranks the switch: an app somebody turned off can be
-    /// turned on, but a denial cannot be fixed from here, and is worth the one mark.
+    /// What the icon says. The permission outranks the switch: an app macOS is not allowing cannot
+    /// be fixed from here, and is worth the one mark.
     static func situation(isOn: Bool, isTrusted: Bool) -> Situation {
         guard isTrusted else { return .denied }
         return isOn ? .watching : .switchedOff
     }
+
     /// How faint the icon is drawn when the app is not watching.
-    private static let fadedHand: CGFloat = 0.40
+    private static let faded: CGFloat = 0.40
+
+    /// The icon's size in points, wider than it is tall as a trackpad is. Stated here so everything
+    /// below can be a fraction of it.
+    private static let size = NSSize(width: 18, height: 14)
+
+    /// How thick the trackpad is outlined, how round its corners are, and how far the hand keeps
+    /// inside it. Points, not fractions: there is one size.
+    private static let outline: CGFloat = 1
+    private static let corner: CGFloat = 3
+    private static let handInset: CGFloat = 1
+
+    /// How far apart the outermost fingertips sit, as a fraction of the width inside the outline,
+    /// and how much of the gap between two a dot fills.
+    /// The icon's own, not the pad's or the sidebar's: a mark that reads at one size need not read
+    /// at another.
+    private static let handSpan: CGFloat = 2.0 / 3
+    private static let dot: CGFloat = 0.82
+
+    /// How much of the fingertips' ink the outline is drawn with: the frame is context, not
+    /// subject.
+    /// It compounds with `faded`, so a switched-off icon draws its frame fainter than either alone.
+    private static let outlineInk: CGFloat = 0.40
+
+    /// How many fingertips the icon draws: three whatever the user has bound, as the app icon does.
+    private static let fingers = 3
 
     /// How much of the icon's height the badge takes, and how far the cleared ring around it
     /// reaches past its edge.
-    private static let badgeScale: CGFloat = 0.55
-    private static let badgeClearance: CGFloat = 1
+    /// As large as the trackpad's top edge allows: a ring reaching the top border would break it.
+    private static let badgeScale: CGFloat = 0.80
+    private static let badgeClearance: CGFloat = 1.25
 
     /// How far the slash keeps inside the icon, how wide it is drawn, and how wide the channel
     /// cleared under it is. Fractions of the icon, so they hold at any size.
@@ -32,16 +58,15 @@ enum StatusIcon {
     private static let slashWidth: CGFloat = 0.09
     private static let slashClearance: CGFloat = 0.18
 
-    /// The icon: a hand, faded when the app is not watching, under the mark that says why. Only
-    /// `watching` is full strength, with no mark.
-    /// Drawn at one size whatever it says, so it never grows as its mark appears. A template image:
-    /// the bar decides its colour, and the fade survives as alpha.
+    /// Three fingertips on a trackpad, faded when the app is not watching, under the mark that says
+    /// why.
+    /// The outline is what makes it a trackpad rather than an ellipsis.
+    /// Drawn at one size whatever it says, so it never grows as its mark appears. A template image.
     static func image(for situation: Situation) -> NSImage {
-        let hand = NSImage(systemSymbolName: "hand.tap", accessibilityDescription: nil)!
-        let image = NSImage(size: hand.size, flipped: false) { rect in
-            hand.draw(
-                in: rect, from: .zero, operation: .sourceOver,
-                fraction: situation == .watching ? 1 : Self.fadedHand)
+        let image = NSImage(size: Self.size, flipped: false) { rect in
+            let ink = situation == .watching ? 1 : Self.faded
+            Self.trackpad(in: rect, ink: ink * Self.outlineInk)
+            Self.fingertips(in: rect, ink: ink)
             switch situation {
             case .watching: break
             case .switchedOff: Self.slash(in: rect)
@@ -51,6 +76,37 @@ enum StatusIcon {
         }
         image.isTemplate = true
         return image
+    }
+
+    /// The trackpad the fingertips land on: outlined, not filled. Stroked inside the bounds, as a
+    /// stroke straddles its path and half would fall off the image.
+    private static func trackpad(in rect: NSRect, ink: CGFloat) {
+        NSColor.black.withAlphaComponent(ink).set()
+        let path = NSBezierPath(
+            roundedRect: rect.insetBy(dx: Self.outline / 2, dy: Self.outline / 2),
+            xRadius: Self.corner, yRadius: Self.corner)
+        path.lineWidth = Self.outline
+        path.stroke()
+    }
+
+    /// The hand, centred in the space the outline leaves. Scaled by the hand it draws, not the
+    /// widest, so `handSpan` can be checked by looking at the icon.
+    private static func fingertips(in rect: NSRect, ink: CGFloat) {
+        let inside = rect.insetBy(
+            dx: Self.outline + Self.handInset, dy: Self.outline + Self.handInset)
+        let hand = HandDiagram(fingers: Self.fingers).fingertips
+        // The diagram is centred on its own extent, so twice the outermost fingertip is its width.
+        let span = 2 * (hand.map { abs($0.dx) }.max() ?? 0)
+        let scale = inside.width * Self.handSpan / span
+        let dot = scale * HandDiagram.gap * Self.dot
+
+        NSColor.black.withAlphaComponent(ink).set()
+        for tip in hand {
+            let centre = NSPoint(x: inside.midX + tip.dx * scale, y: inside.midY + tip.dy * scale)
+            NSBezierPath(ovalIn: NSRect(
+                x: centre.x - dot / 2, y: centre.y - dot / 2,
+                width: dot, height: dot)).fill()
+        }
     }
 
     /// What the icon says to somebody who cannot see it: the name while the app is working, the
@@ -77,8 +133,8 @@ enum StatusIcon {
         )
     }
 
-    /// Clears a channel through what is already drawn, then draws the mark into it.
-    /// Mandatory, not decoration: a mark laid over the hand merges into it at menu bar size.
+    /// Clears a channel through what is already drawn, then draws the mark into it. Mandatory: laid
+    /// straight over the drawing, a mark merges into it at menu bar size.
     private static func clearing(_ channel: () -> Void, then mark: () -> Void) {
         NSColor.black.set()
         NSGraphicsContext.current?.compositingOperation = .destinationOut
@@ -87,7 +143,7 @@ enum StatusIcon {
         mark()
     }
 
-    /// SF Symbols' exclamation mark, bottom-right over a cleared circle.
+    /// SF Symbols' own exclamation in a filled circle, at the bottom right over a cleared ring.
     private static func badge(in rect: NSRect) {
         let side = rect.height * Self.badgeScale
         let badge = NSRect(x: rect.maxX - side, y: rect.minY, width: side, height: side)
@@ -100,17 +156,16 @@ enum StatusIcon {
         }
     }
 
-    /// A stroke from the bottom-left to the top-right corner. Drawn because SF Symbols has no
-    /// slashed `hand.tap`; it runs against Apple's slashes so it crosses the pointing finger
-    /// instead of hiding it.
+    /// A stroke from the top-left corner to the bottom-right one, as macOS draws its own: the other
+    /// way reads as a different kind of mark rather than as off.
     private static func slash(in rect: NSRect) {
         let path = NSBezierPath()
         path.move(to: NSPoint(
             x: rect.minX + rect.width * Self.slashInset,
-            y: rect.minY + rect.height * Self.slashInset))
+            y: rect.maxY - rect.height * Self.slashInset))
         path.line(to: NSPoint(
             x: rect.maxX - rect.width * Self.slashInset,
-            y: rect.maxY - rect.height * Self.slashInset))
+            y: rect.minY + rect.height * Self.slashInset))
         path.lineCapStyle = .round
         Self.clearing {
             path.lineWidth = rect.height * Self.slashClearance

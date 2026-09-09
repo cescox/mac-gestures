@@ -70,6 +70,12 @@ targets:
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: 1
 
+        # The icon: App/AppIcon.icon, an Icon Composer document. App/ is a synced folder,
+        # so it costs no edit here and this only names it. Xcode composes it for macOS 26
+        # and generates every legacy rendition from it as well, including the icns older
+        # systems read — which is why there is no asset catalogue and nothing to generate.
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+
         # The accessory policy, in the generated Info.plist. `AppDelegate` sets it again at
         # launch so it holds however the binary starts.
         INFOPLIST_KEY_LSUIElement: YES

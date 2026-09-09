@@ -36,6 +36,12 @@ fi
 xcodebuild -project "${SCHEME}.xcodeproj" -scheme "$SCHEME" \
     -configuration Debug -derivedDataPath .build/xcode -quiet build
 
+# Mandatory after a build, not tidiness: macOS keys its icon cache on the bundle, and a
+# rebuild that changes only the icon does not always move that key. The Dock and Finder
+# then serve the previous artwork with nothing to say they are stale. Touching the bundle
+# is what invalidates it — `killall Dock` and `lsregister -f` were both measured not to.
+touch "$APP"
+
 BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${APP}/Contents/Info.plist")"
 
 # ── Check ─────────────────────────────────────────────────────────────────────

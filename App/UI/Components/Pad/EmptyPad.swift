@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A trackpad with nothing on it: the one drawing of a trackpad in the window. It fills what it is
-/// given. The corner is a share of the width, so a smaller pad keeps the same shape.
+/// A trackpad with nothing on it: the one drawing of a trackpad in the window. It fills what it
+/// is given. The corner is a share of the width, so a smaller pad keeps the same shape.
 struct EmptyPad: View {
     /// A share of the width, so a pad drawn smaller keeps the same shape.
     private static let cornerFraction: CGFloat = 12 / 380
