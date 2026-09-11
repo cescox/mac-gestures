@@ -10,8 +10,6 @@ struct ThresholdControls: View {
     @State private var showingAdvanced = false
 
     var body: some View {
-        // Zero: the `Form` supplies its own inset above the button row, and a spacing would add to
-        // it.
         VStack(spacing: 0) {
             Form {
                 Section {
@@ -39,8 +37,7 @@ struct ThresholdControls: View {
                     }
                 }
             }
-            .formStyle(.grouped)
-            .fixedSize(horizontal: false, vertical: true)
+            .boxed()
             // Below the box: neither is a setting, so a row inside it would read as one.
             HStack {
                 ThresholdDefaultsButton(
@@ -73,7 +70,7 @@ struct ThresholdControls: View {
                     )
                 }
             }
-            .scenePadding(.horizontal)
+            .scenePadding([.horizontal, .top])
         }
         .sheet(isPresented: $showingAdvanced) {
             AdvancedThresholds(settingsStore: settingsStore)

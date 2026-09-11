@@ -3,8 +3,8 @@ import Recognition
 import Trackpads
 
 /// Tap Tuning: the pad, alive, a line saying what the engine made of it, and every threshold it
-/// judges by underneath: move one and the very next tap is judged by the new value. Nothing
-/// scrolls: `ThresholdControls` fixes its `Form` to the one row left on the page.
+/// judges by underneath. The pad and readout are pinned and the controls scroll under them, so what
+/// the engine made of a tap stays visible while a threshold is moved.
 struct TapTuningPage: View {
     let monitor: TrackpadMonitor
     let reported: Reported
@@ -12,14 +12,13 @@ struct TapTuningPage: View {
     let settingsStore: SettingsStore
 
     var body: some View {
-        // Zero: `ThresholdControls` opens with a `Form` carrying its own top inset, which spacing
-        // would add to.
-        VStack(spacing: 0) {
+        PageLayout {
             VStack {
                 LivePad(monitor: monitor, reported: reported)
                 Readout(monitor: monitor, reported: reported, listening: listening)
                     .frame(width: Pad.drawnSize.width, alignment: .center)
             }
+        } content: {
             ThresholdControls(settingsStore: settingsStore)
         }
     }

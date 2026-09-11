@@ -21,7 +21,7 @@ struct TapActions: View {
                 ForEach(OfferedGestures.tapCounts, id: \.self, content: row)
             }
         }
-        .formStyle(.grouped)
+        .boxed()
         .coordinateSpace(.named(Self.space))
         .onPreferenceChange(Slots.self) { inset = Self.inset(between: $0) }
     }

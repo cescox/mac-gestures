@@ -3,8 +3,8 @@ import struct Recognition.Gesture
 import SwiftUI
 
 /// A gesture page: the pad performing this page's gesture on a loop, and the tap counts offered,
-/// as rows an action is bound on. The pad follows the row the pointer is on. `spacing: 0` and no
-/// inset above the rows: the grouped `Form` brings its own, and the pane states the inset.
+/// as rows an action is bound on. The pad follows the row the pointer is on, and stays pinned
+/// while the rows scroll.
 struct GesturePage: View {
     let fingers: Int
     let multiTapInterval: TimeInterval
@@ -27,7 +27,7 @@ struct GesturePage: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
+        PageLayout {
             DemoPad(
                 gesture: Gesture(fingers: fingers, taps: highlighted ?? Self.atRest),
                 multiTapInterval: multiTapInterval)
@@ -42,6 +42,7 @@ struct GesturePage: View {
                 // only because the pad has no descendants: an identifier renames every descendant
                 // leaf.
                 .accessibilityIdentifier("demoPad")
+        } content: {
             TapActions(fingers: fingers, boundActions: boundActions, highlighted: $highlighted)
         }
     }

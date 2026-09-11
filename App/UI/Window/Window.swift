@@ -146,9 +146,8 @@ final class Window: NSWindowController {
         // After the toolbar: sized before it, the window opens taller by the toolbar's height.
         window.setContentSize(NSSize(width: Measured.width, height: Measured.height))
 
-        // Transparency is what removes the rule under the titlebar; `titlebarSeparatorStyle` does
-        // not, on the window or on either split item.
-        window.titlebarAppearsTransparent = true
+        // The default, kept explicit: the titlebar's material blurs a page scrolling under it.
+        window.titlebarAppearsTransparent = false
 
         // Centred first, so a launch with nothing remembered does not open in the corner.
         window.center()

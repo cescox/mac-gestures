@@ -26,26 +26,26 @@ struct GeneralPage: View {
     @State private var bytes = 0
 
     var body: some View {
-        // Zero: the form carries its own inset below the box, and a stack spacing would add to it.
-        VStack(alignment: .leading, spacing: 0) {
-            Form {
-                Section {
-                    Toggle(
-                        String(
-                            localized: "Launch at Login",
-                            comment: "General's toggle: start %@ automatically when you log in."
-                        ),
-                        isOn: launchAtLogin
-                    )
-                    debugLogging
-                    recordingTouches
+        // Nothing pinned: this page demonstrates nothing, so all of it scrolls.
+        PageLayout {
+            VStack(alignment: .leading, spacing: 0) {
+                Form {
+                    Section {
+                        Toggle(
+                            String(
+                                localized: "Launch at Login",
+                                comment: "General's toggle: start %@ automatically when you log in."
+                            ),
+                            isOn: launchAtLogin
+                        )
+                        debugLogging
+                        recordingTouches
+                    }
                 }
-            }
-            .formStyle(.grouped)
-            // Fixed to its content, or the form's scroller takes the whole pane.
-            .fixedSize(horizontal: false, vertical: true)
+                .boxed()
 
-            trackpads
+                trackpads
+            }
         }
         .onAppearOrActivate {
             isRegistered = LoginItem.isRegistered
@@ -73,7 +73,7 @@ struct GeneralPage: View {
                 .accessibilityLabel(heading)
         }
         // The system's own padding lands on the line the box draws, with no figure to go stale.
-        .scenePadding(.horizontal)
+        .scenePadding([.horizontal, .top])
     }
 
     /// The logging switch, with where the lines land.

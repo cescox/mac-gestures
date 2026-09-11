@@ -3,10 +3,10 @@ import Recordings
 import SwiftUI
 import Trackpads
 
-/// The window's detail pane: the page showing, and the banner above it while something is wrong.
+/// The window's detail pane: the page that is showing, and above it the banner while something is
+/// wrong.
 /// The banner sits outside the page's identity, so opening another page does not restart it.
 /// No `default:` case: a new `Page` must stop this compiling until its view exists.
-/// Anchored to the top, not centred: a page's first element starts at the same height.
 struct DetailPane: View {
     let page: Page
     let trackpadMonitor: TrackpadMonitor
@@ -20,7 +20,8 @@ struct DetailPane: View {
     let recording: Recording.Writer?
 
     var body: some View {
-        // No spacing stated: the stack's own gap is the only air a page gets under the strip.
+        // The stack's own gap is the whole distance from the strip to a page, whose first box is
+        // flush.
         VStack {
             // Shown whatever the switch says: a banner that left with the switch would hide the
             // permission exactly when it is being read.
@@ -30,7 +31,6 @@ struct DetailPane: View {
             opened
                 // A page is a destination: an identity apiece makes opening one start it afresh.
                 .id(page)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .onAppearOrActivate {
             Task { await permission.askAgain() }
