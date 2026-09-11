@@ -193,14 +193,14 @@
         }
       }
     },
-    "Add Action": {
-      "comment": "Shown on a gesture row nothing is bound to. Clicking it opens the list of actions.",
+    "Add Action…": {
+      "comment": "On a gesture row nothing is bound to: the dim caption beside the +, the +'s help tag, and what VoiceOver says for it. Clicking either opens the list of actions; the trailing ellipsis says a choice follows, and belongs in every translation.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add Action"
+            "value": "Add Action…"
           }
         }
       }
@@ -309,18 +309,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Copy"
-          }
-        }
-      }
-    },
-    "Custom Shortcut…": {
-      "comment": "Action: any key combination the person presses. The ellipsis says a recorder follows.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom Shortcut…"
           }
         }
       }
@@ -500,6 +488,54 @@
     "How long your fingers may stay down before it's a hold. Raise it if a tap you meant goes dark under your fingers before you lift.": {
       "comment": "Tap Tuning caption under Tap length. \"Goes dark\" describes the pad's own dots losing their light, which is this threshold's only feedback.",
       "extractionState": "manual"
+    },
+    "Key Combination…": {
+      "comment": "Action: any key combination the person presses. The ellipsis says a recorder follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key Combination…"
+          }
+        }
+      }
+    },
+    "Key combination, %@": {
+      "comment": "VoiceOver, for the key combination recorder holding a combination. The value is the combination as symbols.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key combination, %@"
+          }
+        }
+      }
+    },
+    "Key combination, empty": {
+      "comment": "VoiceOver, for the key combination recorder holding nothing and not listening. Clicking it makes it listen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key combination, empty"
+          }
+        }
+      }
+    },
+    "Key combination, listening": {
+      "comment": "VoiceOver, for the key combination recorder waiting to be pressed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key combination, listening"
+          }
+        }
+      }
     },
     "Keys": {
       "comment": "Heading over the single-key actions in the action picker.",
@@ -681,6 +717,18 @@
         }
       }
     },
+    "No Shortcuts": {
+      "comment": "Dim words in place of the pop-up listing the person's own Shortcuts, on a row bound to a Shortcut when the Shortcuts app has none left to list.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Shortcuts"
+          }
+        }
+      }
+    },
     "No actions set": {
       "comment": "Read out for a gesture's sidebar row when no action is bound to it yet. Never drawn on screen: a row with nothing bound simply carries no mark.",
       "extractionState": "manual",
@@ -753,26 +801,26 @@
         }
       }
     },
-    "Open a URL…": {
-      "comment": "Action: opens a web address. The ellipsis says a choice follows.",
+    "Open App…": {
+      "comment": "Action: launches an application. Named as the Shortcuts app names its own action. The ellipsis says a choice follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open a URL…"
+            "value": "Open App…"
           }
         }
       }
     },
-    "Open an App…": {
-      "comment": "Action: launches an application. The ellipsis says a choice follows.",
+    "Open URL…": {
+      "comment": "Action: opens a web address. Named as the Shortcuts app names its own action, singular because one address is opened. The ellipsis says a choice follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open an App…"
+            "value": "Open URL…"
           }
         }
       }
@@ -802,7 +850,7 @@
       }
     },
     "Paste as Text": {
-      "comment": "Action: sends ⌥⇧⌘V, the paste-without-formatting shortcut.",
+      "comment": "Action: sends ⌥⇧⌘V, which pastes without formatting.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -838,7 +886,7 @@
       }
     },
     "Press keys…": {
-      "comment": "Shown in the shortcut recorder while it is listening and nothing has been pressed.",
+      "comment": "Shown in the key combination recorder while it is listening, in place of whatever it holds.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -897,6 +945,18 @@
         }
       }
     },
+    "Record Keys…": {
+      "comment": "Shown in the key combination recorder when it holds nothing and is not listening. Clicking it makes it listen; the ellipsis says a further step follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Record Keys…"
+          }
+        }
+      }
+    },
     "Records what %@ sees in the system log. Open Console and search for %@ to read it.": {
       "comment": "The line under General's Debug Logging toggle. Console is the macOS app that reads the system log, and keeps its name in every language. %@ is the app's name.",
       "extractionState": "manual",
@@ -910,7 +970,7 @@
       }
     },
     "Remove Action": {
-      "comment": "VoiceOver, for the X that takes the action back off a gesture row.",
+      "comment": "Help tag and VoiceOver, for the − that takes the action back off a gesture row.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1029,14 +1089,14 @@
         }
       }
     },
-    "Run a Shortcut…": {
-      "comment": "Action: runs one of the person's own Shortcuts. The ellipsis says a choice follows.",
+    "Run Shortcut…": {
+      "comment": "Action: runs one of the person's own Shortcuts. Named as the Shortcuts app names its own action. The ellipsis says a choice follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Run a Shortcut…"
+            "value": "Run Shortcut…"
           }
         }
       }
@@ -1085,30 +1145,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Shortcut"
-          }
-        }
-      }
-    },
-    "Shortcut, %@": {
-      "comment": "VoiceOver, for the shortcut recorder holding a combination. The value is the combination as symbols.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shortcut, %@"
-          }
-        }
-      }
-    },
-    "Shortcut, listening": {
-      "comment": "VoiceOver, for the shortcut recorder waiting to be pressed.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Shortcut, listening"
           }
         }
       }

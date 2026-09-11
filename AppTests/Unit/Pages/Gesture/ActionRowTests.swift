@@ -2,7 +2,7 @@ import Foundation
 import Testing
 
 /// What one row shows, as the rule rather than as the drawing. A row holds a state the store
-/// cannot: between picking *Custom Shortcut…* and pressing keys nothing is bound, yet the recorder
+/// cannot: between picking *Key Combination…* and pressing keys nothing is bound, yet the recorder
 /// must show. A SwiftUI body is not readable from a test.
 @MainActor
 @Suite struct ActionRowTests {
@@ -12,23 +12,55 @@ import Testing
 
     @Test func aBoundActionShowsTheEntryThatNamesIt() throws {
         let copy = try #require(KeyCombination("c", .command))
-        #expect(ActionRow.offer(bound: .shortcut(copy), picking: nil)?.id == "copy")
+        #expect(ActionRow.offer(bound: .keyCombination(copy), picking: nil)?.id == "copy")
     }
 
-    /// The entry being picked wins while there is one, so a recorder is not pulled off the row when
-    /// the keys pressed into it spell a preset.
+    /// The entry being picked wins while what is stored still needs it: a recorder holding a
+    /// combination no entry names is the only thing that can show it.
     @Test func theEntryBeingPickedOutranksWhatIsStored() throws {
-        let copy = try #require(KeyCombination("c", .command))
-        let shown = ActionRow.offer(bound: .shortcut(copy), picking: "customShortcut")
+        let unusual = try #require(KeyCombination("k", [.control, .option, .command]))
+        let shown = ActionRow.offer(bound: .keyCombination(unusual), picking: "keyCombination")
 
-        #expect(shown?.id == "customShortcut")
-        #expect(shown?.detail == .shortcut)
+        #expect(shown?.id == "keyCombination")
+        #expect(shown?.detail == .keyCombination)
+    }
+
+    /// An entry that names what was recorded takes over at once: ⌘C pressed into the recorder shows
+    /// *Copy* immediately.
+    @Test func aRecordingAnEntryNamesOutrightShowsThatEntryAtOnce() throws {
+        let copy = try #require(KeyCombination("c", .command))
+        let shown = ActionRow.offer(bound: .keyCombination(copy), picking: "keyCombination")
+
+        #expect(shown?.id == "copy")
+        #expect(shown?.detail == nil)
     }
 
     /// Picked and not yet filled in is not the empty row: the control that will fill it must stay
     /// on screen.
     @Test func anEntryPickedButNotFilledInStillShows() {
         #expect(ActionRow.offer(bound: nil, picking: "openApp")?.detail == .app)
+    }
+
+    /// Run Shortcut… is greyed only while the list is known to be empty: unread is not empty, and
+    /// greying during the read would flash.
+    @Test func runShortcutIsGreyedOnlyWhileThereAreKnownToBeNoShortcuts() throws {
+        func enabled(shortcuts: [String]?) throws -> Bool {
+            let entries = ActionRow.groups(shortcuts: shortcuts).flatMap(\.entries)
+            return try #require(entries.first { $0.id == "runShortcut" }).isEnabled
+        }
+
+        let none = try enabled(shortcuts: [])
+        let some = try enabled(shortcuts: ["Resize Image"])
+        let unread = try enabled(shortcuts: nil)
+
+        #expect(none == false)
+        #expect(some == true)
+        #expect(unread == true)
+    }
+
+    @Test func noOtherEntryFollowsTheShortcutsLibrary() {
+        let others = ActionRow.groups(shortcuts: []).flatMap(\.entries).filter { $0.id != "runShortcut" }
+        #expect(others.allSatisfy { $0.isEnabled })
     }
 
     // MARK: What a pick leaves bound

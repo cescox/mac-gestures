@@ -68,7 +68,7 @@ final class BoundActions {
     }
 
     private enum Kind {
-        static let shortcut = "shortcut"
+        static let keyCombination = "keyCombination"
         static let modifier = "modifier"
         static let mediaKey = "mediaKey"
         static let middleClick = "middleClick"
@@ -79,8 +79,8 @@ final class BoundActions {
 
     static func stored(_ action: Action) -> [String: Any] {
         switch action {
-        case let .shortcut(combination):
-            [Field.kind: Kind.shortcut,
+        case let .keyCombination(combination):
+            [Field.kind: Kind.keyCombination,
              Field.key: Int(combination.key),
              Field.modifiers: combination.modifiers.rawValue]
         case let .modifier(modifier):
@@ -101,10 +101,10 @@ final class BoundActions {
     /// Anything that does not read back whole is nothing bound, and leaves its neighbours alone.
     static func action(from stored: [String: Any]) -> Action? {
         switch stored[Field.kind] as? String {
-        case Kind.shortcut:
+        case Kind.keyCombination:
             guard let key = stored[Field.key] as? Int, let modifiers = stored[Field.modifiers] as? Int
             else { return nil }
-            return .shortcut(KeyCombination(
+            return .keyCombination(KeyCombination(
                 key: CGKeyCode(truncatingIfNeeded: key),
                 modifiers: KeyCombination.Modifiers(rawValue: modifiers)))
         case Kind.modifier:

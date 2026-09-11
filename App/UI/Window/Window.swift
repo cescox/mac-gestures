@@ -13,8 +13,8 @@ final class Window: NSWindowController {
     private enum Measured {
         static let width: CGFloat = 723
         static let minimumHeight: CGFloat = 470
-        /// Opens taller than a settings window because the pad is the hero.
-        static let height: CGFloat = 640
+        /// A gesture page's fit with the permission bar showing, which a first launch always is.
+        static let height: CGFloat = 614
         static let sidebarThickness: CGFloat = 215
         /// `NSSwitch.fittingSize` reports one size at every control size, so it cannot be asked;
         /// this is `.large`.

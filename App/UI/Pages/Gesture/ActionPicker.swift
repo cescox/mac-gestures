@@ -1,17 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// The control on a row that shows what is bound and lets it be changed: a pop-up whose entries are
-/// grouped, each showing its key combination. Closed it hugs what it shows; open it puts the
-/// combinations in a right-aligned column. Those cannot come from one string, so its own menu holds
-/// one item, the label it draws, and the entries live in a separate menu popped by hand.
-struct ActionPicker: NSViewRepresentable {
+/// The control on a row that shows what is bound and lets it be changed. Closed it hugs what it
+/// shows; open it right-aligns combinations in a column, so `LabelOnlyPopUp` has a menu of one
+/// item, the label, and the entries pop by hand.
+struct ActionPicker: View {
     /// One choosable entry. `combination` is already spelled for display, `⌥⇧⌘V`: how it is spelled
     /// is the caller's business.
     struct Entry: Equatable {
         let id: String
         let name: String
         let combination: String?
+        /// Greyed where the answer is not there to give, but listed so the list keeps its shape.
+        var isEnabled = true
 
         /// The keycap is an image with nothing to read, so it is said after the name.
         var spoken: String { combination.map { "\(name), \($0)" } ?? name }
@@ -24,17 +25,47 @@ struct ActionPicker: NSViewRepresentable {
         let entries: [Entry]
     }
 
-    let groups: [Group]
-    @Binding var selection: String
+    /// The caller needs the input: a control the keyboard picked is where the keyboard should be.
+    struct Pick: Equatable {
+        let id: String
+        let input: Input
+    }
 
-    /// What the closed control draws when `selection` names no entry; a blank control reads as a
-    /// fault. Nil keeps it blank.
+    /// What a pick was made with. The pointer never gives a pop-up the focus, so the picker being
+    /// first responder means the keyboard.
+    enum Input {
+        case pointer, keyboard
+    }
+
+    let groups: [Group]
+    let selection: String
+    let picked: (Pick) -> Void
+
+    /// Drawn when `selection` names no entry; a blank control reads as a fault. Nil keeps it blank.
     var prompt: String? = nil
 
     /// Whether the control shows its entries as soon as it appears. For a control that appeared
     /// because somebody asked the question it answers; never one that is offering, or a page of
     /// unset rows would have menus fighting to open.
     var opensOnAppear: Bool = false
+
+    /// Whether the control takes the keyboard on appearing, so Tab moves on from it after a key
+    /// pick.
+    var takesFocusOnAppear: Bool = false
+
+    /// How many times something outside asked for the entries; each change shows them once.
+    var openRequests: Int = 0
+
+    /// What made the latest request; a keyboard request lands the list on its first entry.
+    var openedWith: Input = .pointer
+
+    /// Laid out but not drawn, so a row with no entry is as tall as one with. Not `hidden()`: it
+    /// cannot follow a value without rebuilding the picker, which blinks.
+    var isHidden: Bool = false
+
+    /// How far past the trailing edge the list ends while no entry is in force; it aligns to the
+    /// edge of the + that opened it.
+    var listOverhang: CGFloat = 0
 
     /// How wide the closed control may get, or nil for as wide as what it shows. Needed where
     /// entries are the person's own, such as Shortcuts, which can be named anything.
@@ -69,10 +100,10 @@ struct ActionPicker: NSViewRepresentable {
         return text
     }
 
-    /// The entries, grouped by a line and a heading, each combination right-aligned into a column.
-    /// Every entry carries its id in `representedObject`; nothing may read `title`, which AppKit
-    /// synthesises from the drawn string. No `keyEquivalent` is ever set: it would fire as a live
-    /// shortcut.
+    /// The entries, grouped under headings, each combination right-aligned in a column. Read an
+    /// entry's id from `representedObject`, never `title`: with an `attributedTitle`, AppKit
+    /// synthesises `title` from the drawn string. Never set `keyEquivalent`: it is live, so ⌘C
+    /// would fire.
     static func entriesMenu(for groups: [Group], under appearance: NSAppearance) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -90,6 +121,7 @@ struct ActionPicker: NSViewRepresentable {
                                                       under: appearance)
                 }
                 item.representedObject = entry.id
+                item.isEnabled = entry.isEnabled
                 // Both, because they are read in different places: a menu item is announced from
                 // its title, the button's value from its label. With only the label set the menu
                 // read the keycap attachment.
@@ -101,16 +133,15 @@ struct ActionPicker: NSViewRepresentable {
         return menu
     }
 
-    /// One entry's row: the name, a tab into the column, then the combination as a keycap. The name
-    /// carries no colour of its own, so AppKit turns it white under the pointer; the keycap is a
-    /// bitmap, so `highlighted` says which row it is drawn for.
+    /// The name carries no colour, so AppKit whitens it on the hovered row; the keycap is a bitmap,
+    /// so it is drawn for the row it goes onto.
     static func entryTitle(for entry: Entry, column: NSParagraphStyle, highlighted: Bool,
                            under appearance: NSAppearance) -> NSAttributedString {
         let text = NSMutableAttributedString(string: "\(entry.name)\t", attributes: [.font: nameFont])
         if let combination = entry.combination {
-            append(keycap(combination, ink: highlighted ? .selectedMenuItemTextColor : .labelColor,
-                          lit: highlighted, under: appearance),
-                   to: text)
+            let ink: NSColor = highlighted ? .selectedMenuItemTextColor
+                : entry.isEnabled ? .labelColor : .disabledControlTextColor
+            append(keycap(combination, ink: ink, lit: highlighted, under: appearance), to: text)
         }
         text.addAttribute(.paragraphStyle, value: column, range: NSRange(location: 0, length: text.length))
         return text
@@ -170,246 +201,90 @@ struct ActionPicker: NSViewRepresentable {
 
     // MARK: The view
 
-    /// Holds what the view is currently configured with: `makeNSView` runs once while the struct is
-    /// rebuilt on every render, so a closure capturing `groups` there would go stale.
-    @MainActor final class Coordinator {
-        var groups: [Group] = []
-        var select: (String) -> Void = { _ in }
+    /// The baseline of a plain title, whatever it carries: SwiftUI reads an AppKit control's
+    /// baseline from its title, and a keycap would make a row sit lower.
+    var body: some View {
+        Control(picker: self)
+            .alignmentGuide(.firstTextBaseline) { _ in Self.baseline }
     }
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    private static let baseline: CGFloat = {
+        let button = LabelOnlyPopUp()
+        button.prompt = "Aa"
+        button.show("")
+        return button.firstBaselineOffsetFromTop
+    }()
 
-    func makeNSView(context: Context) -> LabelOnlyPopUp {
-        let button = LabelOnlyPopUp(frame: .zero, pullsDown: false)
+    private struct Control: NSViewRepresentable {
+        let picker: ActionPicker
 
-        let label = NSMenu()
-        label.addItem(NSMenuItem(title: "", action: nil, keyEquivalent: ""))
-        button.menu = label
-        button.selectItem(at: 0)
-
-        let coordinator = context.coordinator
-        button.entryFor = { id in coordinator.groups.flatMap(\.entries).first { $0.id == id } }
-        button.onPick = { coordinator.select($0) }
-
-        update(button, context: context)
-        return button
-    }
-
-    func updateNSView(_ nsView: LabelOnlyPopUp, context: Context) {
-        update(nsView, context: context)
-    }
-
-    /// Rebuilds only what changed; the entries menu when the groups differ.
-    private func update(_ button: LabelOnlyPopUp, context: Context) {
-        let coordinator = context.coordinator
-        coordinator.select = { selection = $0 }
-        // Before anything draws: both are read by `show`, and the groups branch below shows.
-        button.isCapped = maxWidth != nil
-        button.prompt = prompt
-
-        if coordinator.groups != groups {
-            coordinator.groups = groups
-            // Built the same way every time, appearance changes included, so the two cannot drift
-            // apart.
-            let build = { [groups] in Self.entriesMenu(for: groups, under: $0) }
-            button.buildEntries = build
-            button.entries = build(button.effectiveAppearance)
-            button.show(selection)
-        } else if button.shownID != selection {
-            button.show(selection)
+        /// Holds the current configuration: `makeNSView` runs once, so a closure capturing `groups`
+        /// there would go stale.
+        @MainActor final class Coordinator {
+            var groups: [Group] = []
+            var picked: (Pick) -> Void = { _ in }
+            /// Last request answered, so a render that changed something else does not reopen.
+            var openRequests = 0
         }
-        if opensOnAppear { button.openOnce() }
-    }
 
-    /// A pop-up reports the width of its widest item, never the one on show. Here the menu holds
-    /// one item, the label, so the cell's own figure already carries its insets and chevron.
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: LabelOnlyPopUp, context: Context) -> CGSize? {
-        var size = nsView.intrinsicContentSize
-        size.width = Self.width(hugging: size.width, cappedAt: maxWidth)
-        return size
+        func makeCoordinator() -> Coordinator { Coordinator() }
+
+        func makeNSView(context: Context) -> LabelOnlyPopUp {
+            let button = LabelOnlyPopUp()
+            let coordinator = context.coordinator
+            button.entryFor = { id in coordinator.groups.flatMap(\.entries).first { $0.id == id } }
+            button.onPick = { coordinator.picked($0) }
+
+            update(button, context: context)
+            return button
+        }
+
+        func updateNSView(_ nsView: LabelOnlyPopUp, context: Context) {
+            update(nsView, context: context)
+        }
+
+        /// Rebuilds only what changed; the entries menu is rebuilt when the groups differ.
+        private func update(_ button: LabelOnlyPopUp, context: Context) {
+            let coordinator = context.coordinator
+            coordinator.picked = picker.picked
+            // Before anything draws: `show` reads both, and the groups branch below shows.
+            button.isCapped = picker.maxWidth != nil
+            button.prompt = picker.prompt
+            button.isHidden = picker.isHidden
+            button.listOverhang = picker.listOverhang
+
+            if coordinator.groups != picker.groups {
+                coordinator.groups = picker.groups
+                // Built the same way every time, appearance changes included, so the two never
+                // differ.
+                let build = { [groups = picker.groups] in ActionPicker.entriesMenu(for: groups, under: $0) }
+                button.buildEntries = build
+                button.entries = build(button.effectiveAppearance)
+                button.show(picker.selection)
+            } else if button.shownID != picker.selection {
+                button.show(picker.selection)
+            }
+            // The focus before the entries: the ring is on the control by the time its menu is up.
+            if picker.takesFocusOnAppear { button.focusOnce() }
+            if picker.opensOnAppear { button.openOnce() }
+            if picker.openRequests != coordinator.openRequests {
+                coordinator.openRequests = picker.openRequests
+                button.open(pressedWith: picker.openedWith)
+            }
+        }
+
+        /// A pop-up reports its widest item, never the one on show. Here the one item is the label,
+        /// so that figure already carries the insets and chevron.
+        func sizeThatFits(_ proposal: ProposedViewSize, nsView: LabelOnlyPopUp, context: Context) -> CGSize? {
+            var size = nsView.intrinsicContentSize
+            size.width = ActionPicker.width(hugging: size.width, cappedAt: picker.maxWidth)
+            return size
+        }
     }
 
     /// The control's width: what it wants, or the ceiling, whichever is less. Its own function so a
     /// test can read the rule without a `Context`.
     static func width(hugging wanted: CGFloat, cappedAt ceiling: CGFloat?) -> CGFloat {
         ceiling.map { min(wanted, $0) } ?? wanted
-    }
-}
-
-/// A pop-up that owns nothing but the label it draws. Its own menu holds one item; the entries are
-/// popped by hand, so no selection is synced into the label.
-final class LabelOnlyPopUp: NSPopUpButton {
-    /// The entries, with everything they need from this control attached here: the delegate,
-    /// because a drawn keycap must be told which row the pointer is on, and each item's target and
-    /// action. Wired here so nothing the button stores captures the button, which would be a cycle.
-    var entries: NSMenu? {
-        didSet {
-            entries?.delegate = self
-            for item in entries?.items ?? [] where item.representedObject is String {
-                item.target = self
-                item.action = #selector(picked(_:))
-            }
-        }
-    }
-    var entryFor: ((String) -> ActionPicker.Entry?)?
-    var onPick: ((String) -> Void)?
-    private(set) var shownID = ""
-    /// Whether the label is drawn to truncate. The ceiling itself is the view's.
-    var isCapped = false
-
-    /// What the label says when the selection names no entry.
-    var prompt: String?
-
-    private(set) var highlightedID: String?
-
-    /// Whether it has shown its entries by itself already. Once, not on every render: a menu
-    /// reopening on each render could never be dismissed.
-    private var hasOpened = false
-
-    /// Shows the entries without a click. Never during the render that asks for it: the view is not
-    /// in a window yet, and a menu needs one. Every render asks while the entries are unshown, so
-    /// the first to find a window opens them and the rest see the flag and leave.
-    func openOnce() {
-        guard !hasOpened else { return }
-        DispatchQueue.main.async { [weak self] in
-            guard let self, !hasOpened, window != nil else { return }
-            hasOpened = true
-            performClick(nil)
-        }
-    }
-
-    /// How the entries are put on screen. A closure so a test can watch what was presented without
-    /// a menu ever opening.
-    var present: (NSMenu, NSMenuItem?, NSView) -> Void = { menu, anchor, view in
-        menu.popUp(positioning: anchor, at: LabelOnlyPopUp.menuOrigin, in: view)
-    }
-
-    /// Where the entries are popped from, in the button's own coordinates, so the entry in force
-    /// lands over the button with its name on top of the name showing. A menu insets a name further
-    /// than a button insets its label; the nudge left is that difference.
-    static let menuOrigin = NSPoint(x: -12, y: 0)
-
-    /// Redrawn here, not only by AppKit: the label carries a keycap it will not grey.
-    override var isEnabled: Bool {
-        didSet { show(shownID) }
-    }
-
-    func show(_ id: String) {
-        shownID = id
-        // The prompt is an entry in no menu, so everything below is written once for both states.
-        let entry = entryFor?(id) ?? prompt.map { ActionPicker.Entry(id: id, name: $0, combination: nil) }
-        menu?.items.first?.attributedTitle = entry
-            .map { ActionPicker.label(for: $0, enabled: isEnabled, capped: isCapped, under: effectiveAppearance) }
-            ?? NSAttributedString()
-
-        // The choice in force is ticked, set here because the menu outlives a pick and the tick
-        // moves.
-        for item in entries?.items ?? [] where item.representedObject is String {
-            item.state = (item.representedObject as? String) == id ? .on : .off
-        }
-
-        // The keycap is a drawn image with nothing for VoiceOver to read, so the item the label is
-        // drawn from says the words. On the item, not the button: a label on the button becomes the
-        // description and the name is said twice.
-        menu?.items.first?.setAccessibilityLabel(entry?.spoken)
-        invalidateIntrinsicContentSize()
-    }
-
-    /// A keycap is coloured for the appearance it was built under, so it is built again for the new
-    /// one. The entries are replaced before `show` ticks the entry in force, or the new menu has
-    /// none.
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        entries = buildEntries?(effectiveAppearance) ?? entries
-        show(shownID)
-    }
-
-    /// How to build the entries menu for an appearance, so an appearance change can build it again.
-    var buildEntries: ((NSAppearance) -> NSMenu)?
-
-    /// Every way of activating this control ends here: a click, Space, the arrow keys and the
-    /// accessibility actions would each open the button's own one-item menu, with nothing to
-    /// choose.
-    override func performClick(_ sender: Any?) {
-        guard let entries else { return }
-
-        // Pressed for as long as the entries are up: this menu belongs to nothing that would draw
-        // the button. Presenting blocks until the menu goes.
-        highlight(true)
-        defer { highlight(false) }
-
-        // Never narrower than the button: AppKit arranges that for a menu a pop-up owns, not one
-        // handed in.
-        entries.minimumWidth = bounds.width
-        present(entries, entries.items.first { ($0.representedObject as? String) == shownID }, self)
-    }
-
-    override func mouseDown(with event: NSEvent) { performClick(self) }
-
-    /// A screen reader does not press this by sending keys: VoiceOver performs the actions a pop-up
-    /// advertises, which AppKit answers without `performClick`, leaving it on the label's own item.
-    override func accessibilityPerformPress() -> Bool {
-        performClick(self)
-        return true
-    }
-
-    override func accessibilityPerformShowMenu() -> Bool {
-        performClick(self)
-        return true
-    }
-
-    /// Arrow keys open a pop-up through the cell's own one-item menu, not the entries: send them
-    /// to `performClick`, as Space and VoiceOver already arrive.
-    override func keyDown(with event: NSEvent) {
-        guard let character = event.charactersIgnoringModifiers?.first,
-              Self.opensTheMenu.contains(character)
-        else { return super.keyDown(with: event) }
-        performClick(self)
-    }
-
-    /// By character, not key code: a key code names a position on the keyboard, not always this
-    /// key.
-    private static let opensTheMenu: Set<Character> = [
-        Character(UnicodeScalar(NSUpArrowFunctionKey)!),
-        Character(UnicodeScalar(NSDownArrowFunctionKey)!),
-    ]
-
-    /// One update: setting the label and resizing separately draws at the old width first.
-    @objc func picked(_ sender: NSMenuItem) {
-        guard let id = sender.representedObject as? String else { return }
-        show(id)
-        onPick?(id)
-    }
-}
-
-extension LabelOnlyPopUp: NSMenuDelegate {
-    /// A keycap is a bitmap, so it is drawn again for the ground it lands on; text turns white
-    /// itself.
-    func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
-        draw(itemFor(highlightedID), highlighted: false)
-        highlightedID = item?.representedObject as? String
-        draw(item, highlighted: true)
-    }
-
-    /// Before macOS 26.4 a closing menu may not report the highlight gone, which leaves the last
-    /// row's keycap drawn for a blue background.
-    func menuDidClose(_ menu: NSMenu) {
-        draw(itemFor(highlightedID), highlighted: false)
-        highlightedID = nil
-    }
-
-    private func itemFor(_ id: String?) -> NSMenuItem? {
-        id.flatMap { id in entries?.items.first { ($0.representedObject as? String) == id } }
-    }
-
-    private func draw(_ item: NSMenuItem?, highlighted: Bool) {
-        guard let item,
-              let id = item.representedObject as? String,
-              let entry = entryFor?(id),
-              let column = item.attributedTitle?
-                  .attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-        else { return }
-        item.attributedTitle = ActionPicker.entryTitle(for: entry, column: column, highlighted: highlighted,
-                                                       under: effectiveAppearance)
     }
 }

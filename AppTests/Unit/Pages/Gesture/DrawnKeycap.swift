@@ -1,0 +1,28 @@
+import AppKit
+
+extension NSAttributedString {
+    /// The keycap's pixels under a chosen appearance: the one AppKit would use is not under a
+    /// test's control.
+    func keycapPixels(drawnUnder appearance: NSAppearance = NSAppearance(named: .aqua)!) -> Data? {
+        guard let image = keycapImage else { return nil }
+        let pixels = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: pixels)
+        appearance.performAsCurrentDrawingAppearance {
+            image.draw(in: NSRect(origin: .zero, size: image.size))
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        return pixels.tiffRepresentation
+    }
+
+    var keycapImage: NSImage? {
+        var image: NSImage?
+        enumerateAttribute(.attachment, in: NSRange(location: 0, length: length)) { value, _, _ in
+            if let attachment = value as? NSTextAttachment { image = attachment.image }
+        }
+        return image
+    }
+}

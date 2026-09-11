@@ -34,13 +34,13 @@ import Testing
         #expect(watched.middleClicks == 1)
     }
 
-    /// A shortcut leaves as one call: posting it a key at a time would let two gestures interleave
-    /// modifiers.
-    @Test func aShortcutIsPostedAsItsWholeSequence() {
+    /// A key combination leaves as one call: posting it a key at a time would let two gestures
+    /// interleave modifiers.
+    @Test func aKeyCombinationIsPostedAsItsWholeSequence() {
         let watched = Watched(bound: { _ in nil })
         let copy = KeyCombination(key: 8, modifiers: .command)
 
-        watched.performer.perform(.shortcut(copy))
+        watched.performer.perform(.keyCombination(copy))
 
         #expect(watched.posted == [copy.keystrokes])
     }

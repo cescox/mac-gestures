@@ -13,6 +13,11 @@ struct GesturePage: View {
     /// Kept when the pointer leaves, so the pad goes on performing what was last asked about.
     @State private var highlighted: Int?
 
+    /// The person's Shortcuts by name, or nil until read. Read once per page, so the rows and the
+    /// pop-up cannot disagree; the child `shortcuts` process inherits the sandbox, with no
+    /// entitlement.
+    @State private var shortcuts: [String]?
+
     private static let atRest = 1
 
     private static func performance(fingers: Int, taps: Int) -> String {
@@ -43,7 +48,9 @@ struct GesturePage: View {
                 // leaf.
                 .accessibilityIdentifier("demoPad")
         } content: {
-            TapActions(fingers: fingers, boundActions: boundActions, highlighted: $highlighted)
+            TapActions(fingers: fingers, boundActions: boundActions, shortcuts: shortcuts,
+                       highlighted: $highlighted)
         }
+        .task { shortcuts = await Task.detached { Posting.shortcutNames() }.value }
     }
 }

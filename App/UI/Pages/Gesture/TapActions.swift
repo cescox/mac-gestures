@@ -7,6 +7,8 @@ import SwiftUI
 struct TapActions: View {
     let fingers: Int
     let boundActions: BoundActions
+    /// The person's Shortcuts by name, or nil until read; handed to every row.
+    let shortcuts: [String]?
     @Binding var highlighted: Int?
 
     /// The form's row inset, taken from the gap between two rows: nothing public reports it. Zero
@@ -28,7 +30,8 @@ struct TapActions: View {
 
     private func row(_ count: Int) -> some View {
         LabeledContent(Taps.label(count)) {
-            ActionRow(gesture: Gesture(fingers: fingers, taps: count), boundActions: boundActions)
+            ActionRow(gesture: Gesture(fingers: fingers, taps: count), boundActions: boundActions,
+                      shortcuts: shortcuts)
         }
         // Claimed, never released, as a System Settings row is: it stays lit until another row
         // takes it, so the gap between two rows is crossed with the row behind still lit.

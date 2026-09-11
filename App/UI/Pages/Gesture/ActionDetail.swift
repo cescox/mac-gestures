@@ -3,43 +3,52 @@ import SwiftUI
 
 /// The second line of a row: what a picked action still needs before it can fire. It sits beside
 /// the picker, so every row keeps one height. Every ceiling is on the thing inside the control,
-/// never on a frame around it: a `maxWidth` frame pushes the control to one end of itself. An empty
-/// control makes itself ready; one arriving full waits to be asked.
+/// never on a frame around it: a `maxWidth` frame pushes the control to one end of itself. A
+/// control just picked makes itself ready; one that appears because the window opened waits.
 struct ActionDetail: View {
     let detail: OfferedActions.Detail
     let action: Action?
 
-    /// Whether somebody has just asked for this control, rather than come back to an answer. The
-    /// row's fact, not one this view can work out: an empty control may already have been asked.
-    let asked: Bool
+    /// Which input somebody has just picked this control with, or nil for one they came back to. It
+    /// decides where the keyboard ends up: a keyboard pick takes it and keeps it, a pointer pick
+    /// leaves no focus behind, except the field, which takes it to be typed in either way.
+    let pickedWith: ActionPicker.Input?
+
+    /// The person's Shortcuts by name, or nil until the page has read them.
+    let shortcuts: [String]?
 
     let chosen: @MainActor (Action) -> Void
 
+    /// SwiftUI's own control takes SwiftUI's focus.
+    @FocusState private var appButtonHasFocus: Bool
+
     var body: some View {
         switch detail {
-        case .shortcut: recorder
+        case .keyCombination: recorder
         case .modifier: modifier
         case .app: app
         case .url: address
-        case .shortcutName: shortcut
+        case .shortcutName: runShortcut
         }
     }
 
     // MARK: The five
 
     private var recorder: some View {
-        ShortcutRecorder(combination: combination, armsOnAppear: asked) { chosen(.shortcut($0)) }
-            .frame(width: Self.recorderWidth, height: 22)
+        KeyCombinationRecorder(combination: combination, pickedWith: pickedWith) { chosen(.keyCombination($0)) }
+            .frame(width: RecordingField.width)
     }
 
     private var modifier: some View {
         ActionPicker(
             groups: Self.list(Action.ModifierKey.allCases.map { ($0.rawValue, $0.name) }),
-            selection: Binding(get: { chosenModifier?.rawValue ?? "" }) { id in
-                if let key = Action.ModifierKey(rawValue: id) { chosen(.modifier(key)) }
+            selection: chosenModifier?.rawValue ?? "",
+            picked: { pick in
+                if let key = Action.ModifierKey(rawValue: pick.id) { chosen(.modifier(key)) }
             },
             prompt: Self.choosing,
-            opensOnAppear: asked,
+            opensOnAppear: pickedWith != nil,
+            takesFocusOnAppear: pickedWith == .keyboard,
             maxWidth: Self.maximum)
     }
 
@@ -51,8 +60,8 @@ struct ActionDetail: View {
         })]
     }
 
-    /// The panel opens itself, deferred rather than run where it is noticed: the menu that picked
-    /// the entry is still unwinding, and a modal panel started inside that cannot be dismissed.
+    /// Deferred: the menu that picked the entry is still unwinding, and a modal panel started
+    /// inside it cannot be dismissed.
     @ViewBuilder private var app: some View {
         let chosen = chosenApp.map { (url: $0, name: name(of: $0)) }
         Button(action: choose) {
@@ -74,25 +83,31 @@ struct ActionDetail: View {
             }
         }
         .accessibilityLabel(chosen?.name ?? Self.choosing)
+        .focused($appButtonHasFocus)
         .onAppear {
-            guard asked else { return }
-            DispatchQueue.main.async { choose() }
+            guard let pickedWith else { return }
+            DispatchQueue.main.async {
+                choose()
+                if pickedWith == .keyboard { appButtonHasFocus = true }
+            }
         }
     }
 
     private var address: some View {
-        AddressField(address: chosenAddress, takesFocus: asked) { chosen(.openURL($0)) }
+        AddressField(address: chosenAddress, pickedWith: pickedWith) { chosen(.openURL($0)) }
             .frame(width: Self.addressWidth)
     }
 
-    private var shortcut: some View {
-        ShortcutsPicker(chosen: chosenShortcut, opensOnAppear: asked) { chosen(.runShortcut(name: $0)) }
+    private var runShortcut: some View {
+        ShortcutsPicker(names: shortcuts, chosen: chosenShortcut, pickedWith: pickedWith) {
+            chosen(.runShortcut(name: $0))
+        }
     }
 
     // MARK: What is filled in already
 
     private var combination: KeyCombination? {
-        if case let .shortcut(combination) = action { combination } else { nil }
+        if case let .keyCombination(combination) = action { combination } else { nil }
     }
 
     private var chosenModifier: Action.ModifierKey? {
@@ -136,10 +151,8 @@ struct ActionDetail: View {
     /// Where a long application name stops: the ceiling, less the icon and the button's bezel.
     private static let nameWidth = maximum - 50
 
-    /// A field and a recorder have no width of their own, so both are given one rather than
-    /// collapsing.
+    /// A field has no width of its own.
     private static let addressWidth = maximum
-    private static let recorderWidth: CGFloat = 120
 
     /// One word for every control that has appeared with nothing in it yet.
     static let choosing = String(
@@ -151,60 +164,34 @@ struct ActionDetail: View {
             """)
 }
 
-/// The person's own Shortcuts, listed by name. Read by a child `shortcuts` process, once when the
-/// control appears, since it spawns a process. It opens itself once the names are in: a menu popped
-/// before the process answers is empty.
+/// The person's own Shortcuts, listed by name. It opens itself once the names are in: a menu popped
+/// before the read answers is empty. With none to list it is a caption, not a control: a pop-up
+/// over nothing to choose is a dead end.
 private struct ShortcutsPicker: View {
+    let names: [String]?
     let chosen: String?
-    let opensOnAppear: Bool
+    let pickedWith: ActionPicker.Input?
     let picked: @MainActor (String) -> Void
 
-    @State private var names: [String] = []
-    @State private var listed = false
-
     var body: some View {
-        ActionPicker(
-            groups: ActionDetail.list(names.map { ($0, $0) }),
-            selection: Binding(get: { chosen ?? "" }) { picked($0) },
-            prompt: ActionDetail.choosing,
-            opensOnAppear: opensOnAppear && listed,
-            maxWidth: ActionDetail.maximum)
-            .accessibilityLabel(String(
-                localized: "Shortcut",
-                comment: "VoiceOver, for the popup listing the person's own Shortcuts."))
-            .task {
-                names = await Task.detached { Posting.shortcutNames() }.value
-                listed = true
-            }
+        if let names, names.isEmpty {
+            Text(Self.none).foregroundStyle(.secondary)
+        } else {
+            ActionPicker(
+                groups: ActionDetail.list((names ?? []).map { ($0, $0) }),
+                selection: chosen ?? "",
+                picked: { picked($0.id) },
+                prompt: ActionDetail.choosing,
+                opensOnAppear: pickedWith != nil && names != nil,
+                takesFocusOnAppear: pickedWith == .keyboard,
+                maxWidth: ActionDetail.maximum)
+                .accessibilityLabel(String(
+                    localized: "Shortcut",
+                    comment: "VoiceOver, for the popup listing the person's own Shortcuts."))
+        }
     }
-}
 
-/// The field a URL action's address is typed into. What was typed is held here, not read back from
-/// the store: an address binds only once it parses, so reading it back would erase keystrokes. It
-/// binds on every keystroke that parses. An empty one takes the keyboard as it appears.
-private struct AddressField: View {
-    let address: String
-    let takesFocus: Bool
-    let typed: @MainActor (URL) -> Void
-
-    @State private var text = ""
-    @FocusState private var typing: Bool
-
-    var body: some View {
-        // Not localised: it is a URL, so a translator could only copy it back.
-        TextField(text: $text, prompt: Text(verbatim: "https://…")) { EmptyView() }
-            .labelsHidden()
-            .accessibilityLabel(String(
-                localized: "Web address",
-                comment: "VoiceOver, for the field a URL action's address is typed into."))
-            .focused($typing)
-            .onAppear { text = address }
-            // After the field is placed: focus asked for in `onAppear` lands on a view the window
-            // lacks.
-            .task { typing = takesFocus }
-            .onChange(of: text) { _, entered in
-                guard let url = URL(string: entered), url.scheme != nil else { return }
-                typed(url)
-            }
-    }
+    private static let none = String(
+        localized: "No Shortcuts",
+        comment: "Dim words in place of the pop-up listing the person's own Shortcuts, on a row bound to a Shortcut when the Shortcuts app has none left to list.")
 }

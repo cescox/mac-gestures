@@ -53,6 +53,8 @@ struct KeyCombination: Hashable, Sendable {
         static let shift = Modifiers(rawValue: 1 << 3)
         static let command = Modifiers(rawValue: 1 << 4)
 
+        static let all = Modifiers(Held.inOrder.map(\.modifier))
+
         var spelled: String { held.map(\.symbol).joined() }
 
         fileprivate var held: [Held] { Held.inOrder.filter { contains($0.modifier) } }

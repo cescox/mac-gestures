@@ -18,6 +18,8 @@ enum KeyboardLayout {
         symbols[key] ?? read().characters[key]?.uppercased()
     }
 
+    static var legends: [String] { Array(symbols.values) }
+
     /// Keys macOS draws as a symbol. Function keys are here because `UCKeyTranslate` answers for
     /// them with a private-use scalar. Not localised: they are printed legends.
     private static let symbols: [CGKeyCode: String] = [

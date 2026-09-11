@@ -2,10 +2,10 @@ import CoreGraphics
 import Foundation
 
 /// What a gesture does when it fires. Each case asks macOS for a different thing.
-/// A preset like *Copy* is not a case: it stores `.shortcut` holding ⌘C, so the library can
+/// A preset like *Copy* is not a case: it stores `.keyCombination` holding ⌘C, so the library can
 /// change without anything stored going stale.
 enum Action: Hashable, Sendable {
-    case shortcut(KeyCombination)
+    case keyCombination(KeyCombination)
     /// A modifier key pressed and released on its own, e.g. a dictation hotkey.
     case modifier(ModifierKey)
     /// Play, skip or mute: a system-defined event, not a keystroke.
@@ -86,7 +86,8 @@ enum Action: Hashable, Sendable {
         }
     }
 
-    /// A key from the row above the numbers, sent as a system-defined event, not a keystroke.
+    /// A key from the row above the numbers. Not a `KeyCombination`: these travel as system-defined
+    /// events carrying an NX type, not keystrokes carrying a keycode.
     enum MediaKey: String, CaseIterable, Hashable, Sendable {
         case playPause, nextTrack, previousTrack, mute
 

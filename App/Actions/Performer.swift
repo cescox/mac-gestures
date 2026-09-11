@@ -37,7 +37,7 @@ final class Performer {
 
     func perform(_ action: Action) {
         switch action {
-        case let .shortcut(combination): post(combination.keystrokes)
+        case let .keyCombination(combination): post(combination.keystrokes)
         case let .modifier(modifier): post(modifier.keystrokes)
         case let .mediaKey(mediaKey): postMediaKey(mediaKey)
         case .middleClick: clickMiddle()

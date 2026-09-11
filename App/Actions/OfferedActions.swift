@@ -17,7 +17,7 @@ enum OfferedActions {
         @MainActor
         var combination: String? {
             switch action {
-            case let .shortcut(combination): combination.spelled.isEmpty ? nil : combination.spelled
+            case let .keyCombination(combination): combination.spelled.isEmpty ? nil : combination.spelled
             case let .mediaKey(mediaKey): mediaKey.symbol
             default: nil
             }
@@ -26,7 +26,7 @@ enum OfferedActions {
 
     /// What a picked entry still needs before it can fire.
     enum Detail: Hashable {
-        case shortcut, modifier, app, url, shortcutName
+        case keyCombination, modifier, app, url, shortcutName
     }
 
     /// Entries under one heading; nil where there is none. A missing entry is dropped, not offered
@@ -55,17 +55,40 @@ enum OfferedActions {
 
     private static func offered() -> [Group] {
         [
+            // First: these are what the app does. An empty row pops the list from its top.
+            Group(header: nil, offers: [
+                Offer(id: "keyCombination",
+                      name: String(localized: "Key Combination…", comment: "Action: any key combination the person presses. The ellipsis says a recorder follows."),
+                      action: nil, detail: .keyCombination),
+                Offer(id: "modifierKey",
+                      name: String(localized: "Modifier Key…", comment: "Action: a modifier key on its own, such as Right Option. The ellipsis says a choice follows."),
+                      action: nil, detail: .modifier),
+                Offer(id: "openApp",
+                      name: String(localized: "Open App…", comment: "Action: launches an application. Named as the Shortcuts app names its own action. The ellipsis says a choice follows."),
+                      action: nil, detail: .app),
+                Offer(id: "openURL",
+                      name: String(localized: "Open URL…", comment: "Action: opens a web address. Named as the Shortcuts app names its own action, singular because one address is opened. The ellipsis says a choice follows."),
+                      action: nil, detail: .url),
+                Offer(id: "runShortcut",
+                      name: String(localized: "Run Shortcut…", comment: "Action: runs one of the person's own Shortcuts. Named as the Shortcuts app names its own action. The ellipsis says a choice follows."),
+                      action: nil, detail: .shortcutName),
+            ]),
+            Group(header: String(localized: "Pointer", comment: "Heading over the mouse-button actions in the action picker."), offers: [
+                Offer(id: "middleClick",
+                      name: String(localized: "Middle Click", comment: "Action: the middle mouse button, which no trackpad has."),
+                      action: .middleClick, detail: nil),
+            ]),
             Group(header: String(localized: "Edit", comment: "Heading over the clipboard actions in the action picker."), offers: [
-                shortcut("copy", name: String(localized: "Copy", comment: "Action: sends ⌘C."), "c", .command),
-                shortcut("cut", name: String(localized: "Cut", comment: "Action: sends ⌘X."), "x", .command),
-                shortcut("paste", name: String(localized: "Paste", comment: "Action: sends ⌘V."), "v", .command),
-                shortcut("pasteAsText", name: String(localized: "Paste as Text", comment: "Action: sends ⌥⇧⌘V, the paste-without-formatting shortcut."), "v", [.option, .shift, .command]),
-                shortcut("undo", name: String(localized: "Undo", comment: "Action: sends ⌘Z."), "z", .command),
+                combination("copy", name: String(localized: "Copy", comment: "Action: sends ⌘C."), "c", .command),
+                combination("cut", name: String(localized: "Cut", comment: "Action: sends ⌘X."), "x", .command),
+                combination("paste", name: String(localized: "Paste", comment: "Action: sends ⌘V."), "v", .command),
+                combination("pasteAsText", name: String(localized: "Paste as Text", comment: "Action: sends ⌥⇧⌘V, which pastes without formatting."), "v", [.option, .shift, .command]),
+                combination("undo", name: String(localized: "Undo", comment: "Action: sends ⌘Z."), "z", .command),
             ]),
             Group(header: String(localized: "Tabs", comment: "Heading over the tab actions in the action picker."), offers: [
-                shortcut("closeTab", name: String(localized: "Close Tab", comment: "Action: sends ⌘W."), "w", .command),
-                shortcut("newTab", name: String(localized: "New Tab", comment: "Action: sends ⌘T."), "t", .command),
-                shortcut("reopenTab", name: String(localized: "Reopen Tab", comment: "Action: sends ⇧⌘T, which reopens the tab last closed."), "t", [.shift, .command]),
+                combination("closeTab", name: String(localized: "Close Tab", comment: "Action: sends ⌘W."), "w", .command),
+                combination("newTab", name: String(localized: "New Tab", comment: "Action: sends ⌘T."), "t", .command),
+                combination("reopenTab", name: String(localized: "Reopen Tab", comment: "Action: sends ⇧⌘T, which reopens the tab last closed."), "t", [.shift, .command]),
             ]),
             Group(header: String(localized: "Keys", comment: "Heading over the single-key actions in the action picker."), offers: [
                 key("escape", name: String(localized: "Escape", comment: "Action: sends the Escape key."), 53),
@@ -78,40 +101,12 @@ enum OfferedActions {
                 media(.mute),
             ]),
             Group(header: String(localized: "Screen", comment: "Heading over the whole-screen actions in the action picker."), offers: [
-                shortcut("screenshot", name: String(localized: "Screenshot", comment: "Action: sends ⇧⌘5, which opens the screenshot controls."), "5", [.shift, .command]),
-                shortcut("fill", name: String(localized: "Fill", comment: "Action: sends fn⌃F, which fills the screen with the front window."), "f", [.function, .control]),
-                shortcut("lockScreen", name: String(localized: "Lock Screen", comment: "Action: sends ⌃⌘Q, which locks the screen."), "q", [.control, .command]),
-            ]),
-            Group(header: String(localized: "Pointer", comment: "Heading over the mouse-button actions in the action picker."), offers: [
-                middleClick,
-            ]),
-            // No heading: every entry here opens a further choice, and its ellipsis already says
-            // so.
-            Group(header: nil, offers: [
-                Offer(id: "runShortcut",
-                      name: String(localized: "Run a Shortcut…", comment: "Action: runs one of the person's own Shortcuts. The ellipsis says a choice follows."),
-                      action: nil, detail: .shortcutName),
-                Offer(id: "openApp",
-                      name: String(localized: "Open an App…", comment: "Action: launches an application. The ellipsis says a choice follows."),
-                      action: nil, detail: .app),
-                Offer(id: "openURL",
-                      name: String(localized: "Open a URL…", comment: "Action: opens a web address. The ellipsis says a choice follows."),
-                      action: nil, detail: .url),
-                Offer(id: "customShortcut",
-                      name: String(localized: "Custom Shortcut…", comment: "Action: any key combination the person presses. The ellipsis says a recorder follows."),
-                      action: nil, detail: .shortcut),
-                Offer(id: "modifierKey",
-                      name: String(localized: "Modifier Key…", comment: "Action: a modifier key on its own, such as Right Option. The ellipsis says a choice follows."),
-                      action: nil, detail: .modifier),
+                combination("screenshot", name: String(localized: "Screenshot", comment: "Action: sends ⇧⌘5, which opens the screenshot controls."), "5", [.shift, .command]),
+                combination("fill", name: String(localized: "Fill", comment: "Action: sends fn⌃F, which fills the screen with the front window."), "f", [.function, .control]),
+                combination("lockScreen", name: String(localized: "Lock Screen", comment: "Action: sends ⌃⌘Q, which locks the screen."), "q", [.control, .command]),
             ]),
         ]
     }
-
-    /// Written out here because `name(for:)` reaches it: its name lives nowhere else.
-    static let middleClick = Offer(
-        id: "middleClick",
-        name: String(localized: "Middle Click", comment: "Action: the middle mouse button, which no trackpad has."),
-        action: .middleClick, detail: nil)
 
     static var all: [Offer] { groups.flatMap(\.offers) }
 
@@ -123,7 +118,7 @@ enum OfferedActions {
         if let named = offers.first(where: { $0.action == action }) { return named }
 
         let detail: Detail? = switch action {
-        case .shortcut: .shortcut
+        case .keyCombination: .keyCombination
         case .modifier: .modifier
         case .runShortcut: .shortcutName
         case .openApp: .app
@@ -138,41 +133,18 @@ enum OfferedActions {
         all.first { $0.id == id }
     }
 
-    /// What a bound action is called where it is summarised, as in the sidebar's lines. Not the
-    /// entry's own name: an entry that opens a further choice is named as the question it asks.
-    static func name(for action: Action) -> String {
-        switch action {
-        case let .shortcut(combination):
-            all.first { $0.action == action }?.name ?? combination.spelled
-        case let .modifier(modifier):
-            modifier.name
-        case let .mediaKey(mediaKey):
-            mediaKey.name
-        case .middleClick:
-            middleClick.name
-        case let .runShortcut(name):
-            name
-        case let .openApp(url):
-            // What the Finder calls it: a file name and its displayed name differ when localised.
-            FileManager.default.displayName(atPath: url.path)
-        case let .openURL(url):
-            // The site, not the whole address, for a narrow row; a URL with no host is drawn whole.
-            url.host() ?? url.absoluteString
-        }
-    }
-
     // MARK: - Writing the list
 
     /// Dropped where the character has no key on this keyboard.
-    private static func shortcut(
+    private static func combination(
         _ id: String, name: String, _ character: String, _ modifiers: KeyCombination.Modifiers
     ) -> Offer? {
         KeyCombination(character, modifiers)
-            .map { Offer(id: id, name: name, action: .shortcut($0), detail: nil) }
+            .map { Offer(id: id, name: name, action: .keyCombination($0), detail: nil) }
     }
 
     private static func key(_ id: String, name: String, _ keycode: CGKeyCode) -> Offer {
-        Offer(id: id, name: name, action: .shortcut(KeyCombination(key: keycode)), detail: nil)
+        Offer(id: id, name: name, action: .keyCombination(KeyCombination(key: keycode)), detail: nil)
     }
 
     private static func media(_ mediaKey: Action.MediaKey) -> Offer {

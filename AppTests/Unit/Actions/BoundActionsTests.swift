@@ -17,8 +17,8 @@ import struct Recognition.Gesture
 
     /// The writing and the reading name each field separately; only this catches them disagreeing.
     @Test(arguments: [
-        Action.shortcut(KeyCombination(key: 9, modifiers: [.option, .shift, .command])),
-        .shortcut(KeyCombination(key: 53)),
+        Action.keyCombination(KeyCombination(key: 9, modifiers: [.option, .shift, .command])),
+        .keyCombination(KeyCombination(key: 53)),
         .modifier(.rightOption),
         .mediaKey(.playPause),
         .middleClick,
@@ -73,7 +73,7 @@ import struct Recognition.Gesture
     }
 
     @Test func aFieldStoredWithTheWrongTypeIsNotABinding() {
-        #expect(BoundActions.action(from: ["kind": "shortcut", "key": "8", "modifiers": 1]) == nil)
+        #expect(BoundActions.action(from: ["kind": "keyCombination", "key": "8", "modifiers": 1]) == nil)
         #expect(BoundActions.action(from: ["kind": "modifier", "modifier": "leftPinkie"]) == nil)
         #expect(BoundActions.action(from: ["kind": "openURL", "url": 3]) == nil)
         #expect(BoundActions.action(from: [:]) == nil)
