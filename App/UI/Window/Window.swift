@@ -16,14 +16,7 @@ final class Window: NSWindowController {
         /// A gesture page's fit with the permission bar showing, which a first launch always is.
         static let height: CGFloat = 614
         static let sidebarThickness: CGFloat = 215
-        /// `NSSwitch.fittingSize` reports one size at every control size, so it cannot be asked;
-        /// this is `.large`.
-        static let switchSize = NSSize(width: 64, height: 28)
     }
-
-    /// A gap so the switch does not sit against the window's edge; unlike `Measured`, a design
-    /// choice.
-    private static let switchInset: CGFloat = 12
 
     /// The frame is remembered across launches; the divider is not.
     private static let frameName = NSWindow.FrameAutosaveName("Window")
@@ -36,9 +29,8 @@ final class Window: NSWindowController {
     private let whenPermissionSheetShown: @MainActor () -> Void
     /// The sheet while it is up. Dropping it ends the watch that took it down.
     private var permissionSheet: PermissionSheet.Raised?
-    /// The titlebar's on/off switch, held so it can follow `isOn`: the status menu may have written
-    /// it.
-    private let onOffControl = NSSwitch()
+    /// The on/off switch, held so it can follow `isOn`: the status menu may have written it.
+    private let onOff = SwitchItem()
     private let split: NSSplitViewController
     private let whenClosed: @MainActor () -> Void
 
@@ -111,6 +103,9 @@ final class Window: NSWindowController {
         split.addSplitViewItem(NSSplitViewItem(viewController: content))
 
         window.contentViewController = split
+        // Keeps Tab's order current as a page's controls come and go; SwiftUI does that only for a
+        // window it is the content of.
+        window.autorecalculatesKeyViewLoop = true
         window.title = Page.opening.title
         // Released on close, the window would be freed under a controller still holding it.
         window.isReleasedWhenClosed = false
@@ -131,16 +126,11 @@ final class Window: NSWindowController {
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
 
-        // The titlebar's height is macOS's to decide, and reads correctly only once the toolbar is
-        // installed.
-        let titlebar = window.frame.height - window.contentLayoutRect.height
-        window.addTitlebarAccessoryViewController(onOff(centredIn: titlebar))
-
         // Mandatory: this window and the status menu each carry a switch, and the menu is rebuilt
         // on every opening while this window stays open, so it must follow `isOn` as long as it
         // exists.
         onEveryChange(self) { window in
-            window.onOffControl.state = window.listening.isOn ? .on : .off
+            window.onOff.isOn = window.listening.isOn
         }
 
         // After the toolbar: sized before it, the window opens taller by the toolbar's height.
@@ -155,6 +145,7 @@ final class Window: NSWindowController {
         Self.forgetStaleTiling()
         window.setFrameAutosaveName(Self.frameName)
         window.setFrameUsingName(Self.frameName)
+        onOff.settle()
     }
 
     /// Drops the tiling macOS stores beside the frame once the frame shows a resize out of it: a
@@ -198,35 +189,6 @@ final class Window: NSWindowController {
         presentThePermissionSheet()
     }
 
-    /// The on/off control, as a titlebar accessory: a toolbar item wraps a custom view in a bezel
-    /// and stretches it, drawing `.large` smaller than `.regular`.
-    private func onOff(centredIn titlebar: CGFloat) -> NSTitlebarAccessoryViewController {
-        onOffControl.controlSize = .large
-        onOffControl.target = self
-        onOffControl.action = #selector(toggle)
-        // The name alone: a string that is only the name has nothing to translate.
-        onOffControl.setAccessibilityLabel(Bundle.main.name)
-        // Frames, not constraints: Auto Layout puts the accessory at the window's corner, and a
-        // container only as tall as the switch drops it to the row's bottom.
-        onOffControl.frame = NSRect(
-            origin: NSPoint(x: 0, y: (titlebar - Measured.switchSize.height) / 2),
-            size: Measured.switchSize
-        )
-
-        let container = NSView(frame: NSRect(
-            x: 0,
-            y: 0,
-            width: Measured.switchSize.width + Self.switchInset,
-            height: titlebar
-        ))
-        container.addSubview(onOffControl)
-
-        let accessory = NSTitlebarAccessoryViewController()
-        accessory.layoutAttribute = .trailing
-        accessory.view = container
-        return accessory
-    }
-
     /// Writes the store and nothing else: `SettingsStore` owns what "on" means, so this switch and
     /// the status menu's agree.
     @objc private func toggle(_ sender: NSSwitch) {
@@ -243,30 +205,108 @@ extension Window: NSWindowDelegate {
 }
 
 extension Window: NSToolbarDelegate {
-    /// The toolbar's one item: the separator that keeps the titlebar's divider over the sidebar's.
-    /// It tracks the split view, so sidebar animation cannot push a trailing item into overflow.
+    /// The toolbar's two items: a separator that tracks the split view, and the on/off switch. The
+    /// switch is a toolbar item so Tab reaches it; a titlebar accessory is never on the key view
+    /// loop.
     func toolbar(
         _ toolbar: NSToolbar,
         itemForItemIdentifier identifier: NSToolbarItem.Identifier,
         willBeInsertedIntoToolbar flag: Bool
     ) -> NSToolbarItem? {
-        guard identifier == .trackingSeparator else { return nil }
-        return NSTrackingSeparatorToolbarItem(
-            identifier: identifier,
-            splitView: split.splitView,
-            dividerIndex: 0
-        )
+        switch identifier {
+        case .trackingSeparator:
+            return NSTrackingSeparatorToolbarItem(
+                identifier: identifier,
+                splitView: split.splitView,
+                dividerIndex: 0
+            )
+        case .onOff:
+            onOff.switch.target = self
+            onOff.switch.action = #selector(toggle)
+            let item = NSToolbarItem(itemIdentifier: identifier)
+            item.view = onOff
+            // No capsule behind it: a toolbar item draws one, and a switch already is one.
+            item.isBordered = false
+            return item
+        default:
+            return nil
+        }
     }
 
     func toolbarDefaultItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.trackingSeparator]
+        [.trackingSeparator, .flexibleSpace, .onOff]
     }
 
     func toolbarAllowedItemIdentifiers(_ toolbar: NSToolbar) -> [NSToolbarItem.Identifier] {
-        [.trackingSeparator]
+        [.trackingSeparator, .flexibleSpace, .onOff]
     }
 }
 
 private extension NSToolbarItem.Identifier {
     static let trackingSeparator = NSToolbarItem.Identifier("trackingSeparator")
+    static let onOff = NSToolbarItem.Identifier("onOff")
+}
+
+/// The toolbar item's view for the on/off switch: the switch, and the gap that keeps it off the
+/// window's edge. The toolbar loses the size signal inside its own layout, so `settle()` is called
+/// before the window first shows.
+private final class SwitchItem: NSView {
+    let `switch` = NSSwitch()
+    private var intrinsic: NSSize
+
+    var isOn: Bool {
+        get { `switch`.state == .on }
+        set { `switch`.state = newValue ? .on : .off }
+    }
+
+    init() {
+        `switch`.controlSize = .large
+        // The name alone: a string that is only the name has nothing to translate.
+        `switch`.setAccessibilityLabel(Bundle.main.name)
+        // What the switch says for now, so there is a layout to read from; corrected in `layout`.
+        intrinsic = `switch`.fittingSize
+        super.init(frame: .zero)
+        // A group, so a screen reader reaches the switch: a toolbar item stands in for a button
+        // view and wraps anything else.
+        setAccessibilityElement(true)
+        setAccessibilityRole(.group)
+        addSubview(`switch`)
+        `switch`.translatesAutoresizingMaskIntoConstraints = false
+        translatesAutoresizingMaskIntoConstraints = false
+        NSLayoutConstraint.activate([
+            `switch`.leadingAnchor.constraint(equalTo: leadingAnchor),
+            `switch`.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    override var intrinsicContentSize: NSSize { intrinsic }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        `switch`.invalidateIntrinsicContentSize()
+    }
+
+    /// Lays the window out so the switch's place is read, then hands the toolbar the size that
+    /// reading asked for, and lays it out again to take it.
+    func settle() {
+        window?.layoutIfNeeded()
+        invalidateIntrinsicContentSize()
+        window?.layoutIfNeeded()
+    }
+
+    /// Reads where the toolbar put the switch and sizes this view to match, on every pass: the
+    /// toolbar places this after it, so a stale read is followed by a right one.
+    override func layout() {
+        super.layout()
+        guard let window else { return }
+        let placed = `switch`.convert(`switch`.bounds, to: nil)
+        let gapAbove = window.frame.height - placed.maxY
+        let gapBeside = window.frame.width - convert(bounds, to: nil).maxX
+        let wanted = NSSize(width: placed.width + gapAbove - gapBeside, height: placed.height)
+        guard wanted != intrinsic else { return }
+        intrinsic = wanted
+        invalidateIntrinsicContentSize()
+    }
 }

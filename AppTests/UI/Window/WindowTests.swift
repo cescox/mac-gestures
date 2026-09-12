@@ -36,8 +36,7 @@ final class WindowTests: UITestCase {
 
     // MARK: - The switch in its titlebar
 
-    /// The switch has to be inside the window, not merely present: one drawn past the trailing edge
-    /// still exists and toggles.
+    /// Present is not enough: a switch pushed into overflow or past the edge still toggles.
     func testTheSwitchIsDrawnInsideTheWindow() {
         let window = XCUIApplication.launched().openSettings()
 
