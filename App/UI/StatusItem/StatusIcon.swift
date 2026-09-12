@@ -32,11 +32,10 @@ enum StatusIcon {
     private static let handInset: CGFloat = 1
 
     /// How far apart the outermost fingertips sit, as a fraction of the width inside the outline,
-    /// and how much of the gap between two a dot fills.
-    /// The icon's own, not the pad's or the sidebar's: a mark that reads at one size need not read
-    /// at another.
+    /// and how wide a fingertip's dot is, in points. The icon's own, not the pad's or the
+    /// sidebar's: a mark that reads at one size need not read at another.
     private static let handSpan: CGFloat = 2.0 / 3
-    private static let dot: CGFloat = 0.82
+    private static let dot: CGFloat = 4
 
     /// How much of the fingertips' ink the outline is drawn with: the frame is context, not
     /// subject.
@@ -66,7 +65,7 @@ enum StatusIcon {
         let image = NSImage(size: Self.size, flipped: false) { rect in
             let ink = situation == .watching ? 1 : Self.faded
             Self.trackpad(in: rect, ink: ink * Self.outlineInk)
-            Self.fingertips(in: rect, ink: ink)
+            Self.fingertips(ink: ink)
             switch situation {
             case .watching: break
             case .switchedOff: Self.slash(in: rect)
@@ -89,24 +88,40 @@ enum StatusIcon {
         path.stroke()
     }
 
-    /// The hand, centred in the space the outline leaves. Scaled by the hand it draws, not the
-    /// widest, so `handSpan` can be checked by looking at the icon.
-    private static func fingertips(in rect: NSRect, ink: CGFloat) {
-        let inside = rect.insetBy(
+    /// The hand, centred in the space the outline leaves, on the display's pixel grid.
+    private static func fingertips(ink: CGFloat) {
+        // The handler runs once per rasterisation, under a transform scaled to pixels per point.
+        let dots = Self.dots(at: NSGraphicsContext.current?.cgContext.ctm.a ?? 1)
+        NSColor.black.withAlphaComponent(ink).set()
+        for centre in dots.centres {
+            NSBezierPath(ovalIn: NSRect(
+                x: centre.x - dots.width / 2, y: centre.y - dots.width / 2,
+                width: dots.width, height: dots.width)).fill()
+        }
+    }
+
+    /// Where each fingertip is centred and how wide a dot is, in points, for a display of this
+    /// scale: centres on pixel corners and an even pixel width, so edges are whole pixels. Rounded
+    /// as offsets from the middle, not as positions: rounding each outer fingertip alone can send
+    /// the two sides of a symmetric hand different ways.
+    static func dots(at scale: CGFloat) -> (centres: [NSPoint], width: CGFloat) {
+        let inside = NSRect(origin: .zero, size: Self.size).insetBy(
             dx: Self.outline + Self.handInset, dy: Self.outline + Self.handInset)
-        let hand = HandDiagram(fingers: Self.fingers).fingertips
+        let hand = HandDiagram.fingertips(of: Self.fingers, spacing: 1, thumbDrop: 0)
         // The diagram is centred on its own extent, so twice the outermost fingertip is its width.
         let span = 2 * (hand.map { abs($0.dx) }.max() ?? 0)
-        let scale = inside.width * Self.handSpan / span
-        let dot = scale * HandDiagram.gap * Self.dot
+        let spacing = inside.width * Self.handSpan / span
 
-        NSColor.black.withAlphaComponent(ink).set()
-        for tip in hand {
-            let centre = NSPoint(x: inside.midX + tip.dx * scale, y: inside.midY + tip.dy * scale)
-            NSBezierPath(ovalIn: NSRect(
-                x: centre.x - dot / 2, y: centre.y - dot / 2,
-                width: dot, height: dot)).fill()
+        // Everything below is in pixels until the last line.
+        let middle = NSPoint(x: (inside.midX * scale).rounded(), y: (inside.midY * scale).rounded())
+        let width = 2 * (Self.dot * scale / 2).rounded()
+        // Outward across, to the nearest along: a shade wider rather than closer, or three touches
+        // read as a cluster.
+        let centres = hand.map { tip in
+            NSPoint(x: (middle.x + (tip.dx * spacing * scale).rounded(.awayFromZero)) / scale,
+                    y: (middle.y + (tip.dy * spacing * scale).rounded()) / scale)
         }
+        return (centres, width / scale)
     }
 
     /// What the icon says to somebody who cannot see it: the name while the app is working, the

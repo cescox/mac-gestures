@@ -65,9 +65,18 @@ struct Pad: View {
     /// nothing had re-measured.
     fileprivate static let radius: CGFloat = 19
 
-    /// How wide a hand is drawn across this pad. Published because only the pad knows what its dots
-    /// need: wide enough that neighbouring pairs read as two marks. Re-check it if `radius` moves.
-    static let handWidth: CGFloat = 180
+    /// How far apart neighbouring fingertips are drawn. Wide enough that neighbouring pairs read as
+    /// two marks with their halos lit; re-check it if `radius` moves.
+    private static let fingertipDistance: CGFloat = 56
+
+    /// How far the thumb hangs below the middle pair of fingertips. The pad's own, not the sidebar
+    /// icon's: this pad's dots and halos fill a different share of `fingertipDistance`.
+    private static let thumbDrop: CGFloat = 118
+
+    /// Where a hand's fingertips sit on this pad, in points from its centre.
+    static func hand(fingers: Int) -> [CGVector] {
+        HandDiagram.fingertips(of: fingers, spacing: fingertipDistance, thumbDrop: thumbDrop)
+    }
 
     static let drawnSize = CGSize(
         width: maxWidth,

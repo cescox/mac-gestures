@@ -74,6 +74,20 @@ import Testing
         #expect(Set(drawn).count == drawn.count)
     }
 
+    /// A dot straddling a pixel boundary is antialiased into a different size, and the two outer
+    /// fingertips of the arch never land on the grid by themselves.
+    @Test(arguments: [CGFloat(1), 2]) func fingertipsSitOnThePixelGrid(scale: CGFloat) {
+        let dots = StatusIcon.dots(at: scale)
+        let pixels = dots.centres.map { ($0.x * scale, $0.y * scale) }
+
+        #expect(pixels.allSatisfy { $0.0 == $0.0.rounded() && $0.1 == $0.1.rounded() })
+        #expect((dots.width * scale).truncatingRemainder(dividingBy: 2) == 0)
+        #expect(dots.width > 0)
+        let xs = dots.centres.map(\.x).sorted()
+        #expect(xs.count == 3)
+        #expect(xs[1] - xs[0] == xs[2] - xs[1])
+    }
+
     @Test func theIconIsShapedLikeATrackpad() {
         for situation in Self.situations {
             let size = StatusIcon.image(for: situation).size

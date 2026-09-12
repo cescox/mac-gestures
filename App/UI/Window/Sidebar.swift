@@ -111,70 +111,36 @@ private struct Mark: View {
     }
 }
 
-/// A page's icon: fingertips on the accent colour for a gesture, its symbol on grey for a utility.
+/// A page's icon: dots for a gesture, a plain symbol for a utility. A selected row turns both to
+/// the label's colour, decided here so the two cannot drift apart.
 private struct PageIcon: View {
-    /// The tile System Settings draws a sidebar row's icon in.
-    static let tile: CGFloat = 20
+    static let size: CGFloat = 20
+
+    private static let symbolSize: CGFloat = 14
 
     let page: Page
 
+    @Environment(\.backgroundProminence) private var prominence
+
     var body: some View {
-        content
-            .foregroundStyle(.white)
-            .frame(width: Self.tile, height: Self.tile)
-            .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(fill))
-    }
-
-    @ViewBuilder private var content: some View {
-        switch page {
-        case let .gesture(fingers):
-            Fingertips(count: fingers)
-        case let .utility(utility):
-            Image(systemName: Self.symbol(for: utility)).font(.system(size: 12, weight: .semibold))
+        let selected = prominence == .increased
+        Group {
+            switch page {
+            case let .gesture(fingers):
+                GestureIcon(fingers: fingers, ink: selected ? .primary : .accentColor)
+            case let .utility(utility):
+                Image(systemName: Self.symbol(for: utility))
+                    .font(.system(size: Self.symbolSize, weight: .medium))
+                    .foregroundStyle(selected ? .primary : .secondary)
+            }
         }
-    }
-
-    private var fill: Color {
-        switch page {
-        case .gesture: .accentColor
-        case .utility: Color(nsColor: .systemGray)
-        }
+        .frame(width: Self.size, height: Self.size)
     }
 
     private static func symbol(for utility: Page.Utility) -> String {
         switch utility {
         case .tapTuning: "hand.tap"
         case .general: "gearshape"
-        }
-    }
-
-    /// A tap as marks on the glass: the gesture page's hand, at its own scale to fill the tile.
-    private struct Fingertips: View {
-        let count: Int
-
-        /// How far the widest hand stops short of the tile's edge, as a fraction of it.
-        private static let inset: CGFloat = 0.06
-
-        /// Share of the gap between fingertips a dot fills: above it they crowd into one mark.
-        private static let dot: CGFloat = 0.72
-
-        var body: some View {
-            GeometryReader { geometry in
-                // The widest hand fills the tile and every count shares that scale, so fewer
-                // fingers draw a narrower hand rather than a stretched one.
-                let widest = geometry.size.width * (1 - 2 * Self.inset)
-                let dot = widest * HandDiagram.gap * Self.dot
-                ForEach(Array(HandDiagram(fingers: count).fingertips.enumerated()), id: \.offset) { _, tip in
-                    Circle()
-                        .frame(width: dot, height: dot)
-                        .position(
-                            x: geometry.size.width / 2 + tip.dx * widest,
-                            // Up is positive in a hand; a view lays out downward.
-                            y: geometry.size.height / 2 - tip.dy * widest
-                        )
-                }
-            }
-            .padding(2)
         }
     }
 }

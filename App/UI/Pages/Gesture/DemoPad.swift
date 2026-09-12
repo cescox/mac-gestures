@@ -123,14 +123,13 @@ struct Demo {
             + [Beat(does: .leave, then: Pad.fadeOut), Beat(does: .hold, then: Self.resting)]
     }
 
-    /// Where one tap's fingers sit: the hand `HandDiagram` draws, at this pad's size.
-    /// `Pad.handWidth` sizes both axes, then each offset is divided by its own axis: a `Point` is a
-    /// fraction of an axis, not a distance.
+    /// Where one tap's fingers sit. The pad answers in points from its centre; each axis is divided
+    /// by its own length, since a `Point` is a fraction of an axis.
     var positions: [Point] {
-        HandDiagram(fingers: gesture.fingers).fingertips.map {
+        Pad.hand(fingers: gesture.fingers).map {
             Point(
-                x: 0.5 + $0.dx * Pad.handWidth / Pad.drawnSize.width,
-                y: 0.5 + $0.dy * Pad.handWidth / Pad.drawnSize.height)
+                x: 0.5 + $0.dx / Pad.drawnSize.width,
+                y: 0.5 + $0.dy / Pad.drawnSize.height)
         }
     }
 }
