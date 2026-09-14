@@ -115,8 +115,8 @@ final class RecordingField: NSTextField {
     /// render after a recording would hide the combination just taken behind *Press keys…*.
     private var hasArmed = false
 
-    /// Accepting also puts it on Tab's path.
-    override var acceptsFirstResponder: Bool { true }
+    /// Accepting also puts it on Tab's path; disabled, it is off the path and refuses a click.
+    override var acceptsFirstResponder: Bool { isEnabled }
 
     /// A click gives it the keyboard as for any text field: the window reads this on mouse-down and
     /// focuses the view first, and an uneditable field answers false by default.

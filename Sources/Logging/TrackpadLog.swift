@@ -85,6 +85,13 @@ public final class TrackpadLog {
         write(String(format: "t=%.3f  %@", time.value, what))
     }
 
+    /// Logged when a bound gesture is left to macOS, naming the option that has it, stamped like
+    /// the gesture line. The name arrives already worded.
+    public func report(withheld gesture: Gesture, by option: String, at time: Instant) {
+        guard isOn else { return }
+        write(String(format: "t=%.3f  withheld %@ — %@ has it", time.value, "\(gesture)", option))
+    }
+
     /// Words a condition the sensor can only state.
     public func report(_ notice: Notice) {
         guard isOn else { return }

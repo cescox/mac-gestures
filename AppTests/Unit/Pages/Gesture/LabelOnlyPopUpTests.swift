@@ -68,6 +68,23 @@ import Testing
         }
     }
 
+    /// AppKit drops a click on a disabled control before `mouseDown`, which this control skips on
+    /// its way to `performClick`, so a dimmed row would still pop its list. Every route ends in
+    /// `performClick`.
+    @Test func aDisabledControlPresentsNothingByAnyRoute() {
+        let button = Self.button()
+        button.isEnabled = false
+        var presented: NSMenu?
+        button.present = { menu, _, _, _ in presented = menu }
+
+        button.performClick(nil)
+        _ = button.accessibilityPerformPress()
+        _ = button.accessibilityPerformShowMenu()
+        button.keyDown(with: Self.downArrow)
+
+        #expect(presented == nil)
+    }
+
     /// The item holds a drawn string, so its title would be spoken with the keycap's attachment
     /// character. The words belong on the value alone: set on the button too, the name is said
     /// twice.

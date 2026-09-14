@@ -41,6 +41,7 @@ final class Window: NSWindowController {
         reported: Reported,
         settingsStore: SettingsStore,
         boundActions: BoundActions,
+        systemGestures: SystemGestures,
         recording: Recording.Writer?,
         isPermissionSheetOwed: @escaping @MainActor () -> Bool,
         whenPermissionSheetShown: @escaping @MainActor () -> Void,
@@ -70,11 +71,12 @@ final class Window: NSWindowController {
             DetailPane(
                 page: page, trackpadMonitor: trackpadMonitor, reported: reported,
                 listening: listening, permission: permission,
-                settingsStore: settingsStore, boundActions: boundActions, recording: recording)
+                settingsStore: settingsStore, boundActions: boundActions,
+                systemGestures: systemGestures, recording: recording)
         }
         let content = NSHostingController(rootView: detail(.opening))
         let sidebar = NSHostingController(
-            rootView: Sidebar(boundActions: boundActions, show: { [weak window] page in
+            rootView: Sidebar(boundActions: boundActions, systemGestures: systemGestures, show: { [weak window] page in
                 content.rootView = detail(page)
                 content.view.setAccessibilityLabel(page.title)
                 window?.title = page.title

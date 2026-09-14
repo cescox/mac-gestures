@@ -6,6 +6,8 @@ import SwiftUI
 struct Sidebar: View {
     /// Carried only so a row can draw itself; observed, never copied.
     let boundActions: BoundActions
+    /// Whether what is bound is running, or macOS has it.
+    let systemGestures: SystemGestures
     let show: (Page) -> Void
 
     /// Optional because clicking below the last row selects nothing; the page showing does not
@@ -36,16 +38,19 @@ struct Sidebar: View {
 
     private func rows(_ pages: [Page]) -> some View {
         ForEach(pages, id: \.self) { page in
-            Row(page: page, boundActions: boundActions)
+            Row(page: page, boundActions: boundActions, systemGestures: systemGestures)
         }
     }
 }
 
 /// One row: an icon against the title, and a mark where the gesture has something bound. The
 /// mark is one bit at a fixed trailing offset; a name would overrun the row at this width.
+///
+/// A gesture macOS is using gets the triangle: a dot there would say it runs.
 private struct Row: View {
     let page: Page
     let boundActions: BoundActions
+    let systemGestures: SystemGestures
 
 
     var body: some View {
@@ -56,29 +61,43 @@ private struct Row: View {
                 // One element, announced once. The icon is left out: a combined element's frame
                 // would put the icon's colours inside the rectangle the contrast audit samples.
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(Self.announced(page, set: set))
+                .accessibilityValue(Self.announced(page, set: bound.count, taken: taken > 0))
                 .accessibilityIdentifier(page.rowID)
             Spacer(minLength: 0)
-            if set > 0 {
-                Mark()
+            if let mark = Sidebar.Mark.Kind(set: bound.count, taken: taken) {
+                Sidebar.Mark(kind: mark)
             }
         }
     }
 
-    private var set: Int {
-        guard case let .gesture(fingers) = page else { return 0 }
-        return OfferedGestures.tapCounts.count { boundActions[Gesture(fingers: fingers, taps: $0)] != nil }
+    private var bound: [Gesture] {
+        guard case let .gesture(fingers) = page else { return [] }
+        return OfferedGestures.tapCounts.map { Gesture(fingers: fingers, taps: $0) }
+            .filter { boundActions[$0] != nil }
     }
 
-    /// Says the count outright, which the mark cannot.
-    private static func announced(_ page: Page, set: Int) -> String {
+    private var taken: Int {
+        bound.count { systemGestures.owner(of: $0) != nil }
+    }
+
+    /// Says the count outright, and whether macOS is using any of it, which the mark cannot.
+    private static func announced(_ page: Page, set: Int, taken: Bool) -> String {
         guard case .gesture = page else { return page.title }
-        return String(
+        let counted = String(
             localized: "\(page.title), \(actions(set))",
             comment: """
                 What VoiceOver reads for a gesture's sidebar row, as "Three Fingers, 3 actions \
                 set". The page's title for the finger count, then how many of its tap counts have \
                 an action. Never drawn on screen: the row draws a mark instead.
+                """
+        )
+        guard taken else { return counted }
+        return String(
+            localized: "\(counted), used by macOS",
+            comment: """
+                What VoiceOver reads for a gesture's sidebar row while a macOS setting is using \
+                taps that have an action, as "Three Fingers, 2 actions set, used by macOS". The \
+                value is the row's usual announcement; the page itself says which setting.
                 """
         )
     }
@@ -97,17 +116,40 @@ private struct Row: View {
     }
 }
 
-/// What a gesture row draws beside its title: that something is bound here. The label's own
-/// colour, never the accent: a coloured dot reads as unread in macOS, and the sidebar turns a
-/// selected row's contents white, where an accent dot would sink into the fill.
-private struct Mark: View {
-    private static let size: CGFloat = 8
+/// What a gesture row draws beside its title: a dot where something is bound, a triangle where
+/// macOS is using it. The dot takes the label's colour, never the accent: an accent dot reads as
+/// unread, and sinks into a selected row.
+extension Sidebar {
+    struct Mark: View {
+        enum Kind {
+            case set
+            case taken
 
-    var body: some View {
-        Circle()
-            .fill(.primary)
-            .frame(width: Self.size, height: Self.size)
+            /// Nil where nothing is bound. The triangle wins as soon as one binding is macOS's.
+            init?(set: Int, taken: Int) {
+                guard set > 0 else { return nil }
+                self = taken > 0 ? .taken : .set
+            }
+        }
+
+        let kind: Kind
+
+        private static let size: CGFloat = 8
+
+        var body: some View {
+            Group {
+                switch kind {
+                case .set:
+                    Circle()
+                        .fill(.primary)
+                        .frame(width: Self.size, height: Self.size)
+                case .taken:
+                    WarningSymbol()
+                        .font(.caption)
+                }
+            }
             .accessibilityHidden(true)
+        }
     }
 }
 

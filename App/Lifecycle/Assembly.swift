@@ -17,6 +17,7 @@ final class Assembly {
     let settingsStore: SettingsStore
     let reported: Reported
     let boundActions: BoundActions
+    let systemGestures: SystemGestures
     /// Debug builds only; nil in a release build.
     let summary: StatusMenuDebug?
     /// Nil in a release build, and when Application Support cannot be reached.
@@ -68,21 +69,28 @@ final class Assembly {
 
         // Before the monitor, because its outcome closure is where a gesture is performed from.
         boundActions = BoundActions(defaults: .standard)
+        // Which gestures macOS has, asked before any of those runs. The same object the window
+        // gets, so a tap withheld and a page saying why cannot disagree.
+        systemGestures = SystemGestures(domain: SystemGestures.builtInTrackpadDomain)
+
+        // Captured as locals, here and below: a closure that captured `self` would be one the
+        // monitor holds and this holds back.
         let boundActions = boundActions
+        let systemGestures = systemGestures
+        let log = log
         performer = Performer(
             bound: { boundActions[$0] },
+            owner: { systemGestures.owner(of: $0) },
             post: Posting.post,
             postMediaKey: Posting.postMediaKey,
             clickMiddle: Posting.clickMiddle,
             open: Posting.open,
-            runShortcut: Posting.runShortcut(named:)
+            runShortcut: Posting.runShortcut(named:),
+            withheld: { log.report(withheld: $0, by: $1.name, at: $2) }
         )
 
-        // Captured as locals: a closure that captured `self` would be one the monitor holds and
-        // this holds back.
         let summary = summary
         let recording = recording
-        let log = log
         let reported = reported
         let performer = performer
         // The monitor takes the loaded thresholds, not the shipped defaults.
@@ -175,7 +183,7 @@ final class Assembly {
             settings = Window(
                 listening: listening, permission: permission,
                 trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
-                boundActions: boundActions, recording: recording,
+                boundActions: boundActions, systemGestures: systemGestures, recording: recording,
                 isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
                 whenPermissionSheetShown: { [weak self] in self?.permissionSheetShown = true },
                 whenClosed: { [weak self] in

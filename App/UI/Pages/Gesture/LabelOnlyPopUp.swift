@@ -145,11 +145,11 @@ final class LabelOnlyPopUp: NSPopUpButton {
     /// How to build the entries menu for an appearance, so an appearance change can build it again.
     var buildEntries: ((NSAppearance) -> NSMenu)?
 
-    /// Every way of activating this control ends here: a click, Space, the arrow keys and the
-    /// accessibility actions would each open the button's own one-item menu, with nothing to
-    /// choose.
+    /// Every way of activating the control ends here: AppKit would otherwise open the button's own
+    /// one-item menu. Disabled, none opens anything; `mouseDown` skips AppKit's check, so it is
+    /// made here.
     override func performClick(_ sender: Any?) {
-        guard let entries else { return }
+        guard isEnabled, let entries else { return }
 
         // Pressed for as long as the entries are up: this menu belongs to nothing that would draw
         // the button. Presenting blocks until the menu goes.

@@ -146,6 +146,19 @@ import Testing
         #expect(lines.filter { $0.contains("t=14.000") }.count == 1)
     }
 
+    // MARK: - A gesture left to macOS
+
+    @Test func aWithheldGestureNamesTheOptionThatHasIt() {
+        let (log, lines) = collecting()
+
+        log.report(withheld: Gesture(fingers: 3, taps: 2), by: "Look up & data detectors", at: 14)
+
+        #expect(lines.count == 1)
+        #expect(lines[0].contains("3F×2"))
+        #expect(lines[0].contains("Look up & data detectors"))
+        #expect(lines[0].contains("t=14.000"))
+    }
+
     // MARK: - The registry, worded elsewhere
 
     /// Lines, not trackpads: this module cannot see a `Trackpad`.
@@ -169,6 +182,7 @@ import Testing
         log.report(.gesture(Gesture(fingers: 1, taps: 1), at: 0.1))
         log.report(Notice.tapReenabled)
         log.report(registry: ["trackpad 1"])
+        log.report(withheld: Gesture(fingers: 3, taps: 1), by: "Look up & data detectors", at: 0)
 
         #expect(lines.isEmpty)
     }

@@ -97,6 +97,18 @@
         }
       }
     },
+    "%@, used by macOS": {
+      "comment": "What VoiceOver reads for a gesture's sidebar row while a macOS setting is using taps that have an action, as \"Three Fingers, 2 actions set, used by macOS\". The value is the row's usual announcement; the page itself says which setting.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, used by macOS"
+          }
+        }
+      }
+    },
     "%lld Fingers": {
       "comment": "How many fingers a gesture is made of, on Tap Tuning's readout — as \"3 Fingers\" in \"3 Fingers · 2 Taps\". Every count the trackpad reports reaches this, one included.",
       "extractionState": "manual",
@@ -633,6 +645,18 @@
         }
       }
     },
+    "Look up & data detectors": {
+      "comment": "The macOS trackpad option that hands three-finger taps to Look up, named on the Three Fingers page's note and in the log line for a tap left to it. Must match System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look up & data detectors"
+          }
+        }
+      }
+    },
     "Media": {
       "comment": "Heading over the playback actions in the action picker.",
       "extractionState": "manual",
@@ -813,6 +837,18 @@
         }
       }
     },
+    "Open Trackpad Settings…": {
+      "comment": "Help tag and VoiceOver label of the round button ending the line that says macOS is using a gesture. Opens System Settings at the Trackpad pane; the ellipsis says another window follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Trackpad Settings…"
+          }
+        }
+      }
+    },
     "Open URL…": {
       "comment": "Action: opens a web address. Named as the Shortcuts app names its own action, singular because one address is opened. The ellipsis says a choice follows.",
       "extractionState": "manual",
@@ -869,6 +905,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Play / Pause"
+          }
+        }
+      }
+    },
+    "Point & Click": {
+      "comment": "The heading of the Trackpad pane that Look up & data detectors sits under, named in the help tag of the button that opens the pane. Must match System Settings › Trackpad in this language: the Trackpad extension's string Point & Click.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Point & Click"
           }
         }
       }
@@ -1233,6 +1281,18 @@
         }
       }
     },
+    "Tap with Three Fingers": {
+      "comment": "The choice of Look up & data detectors under which macOS takes three-finger taps, named in the help tag of the line saying so. Must match the pop-up in System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP_T3FAP.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap with Three Fingers"
+          }
+        }
+      }
+    },
     "Tap your trackpad to try it out": {
       "comment": "Tap Tuning's readout before anything has been tapped, inviting the first try.",
       "extractionState": "manual",
@@ -1241,6 +1301,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap your trackpad to try it out"
+          }
+        }
+      }
+    },
+    "Taps are used by macOS for “%@”": {
+      "comment": "Heads the list of tap counts on a gesture page while one macOS setting has every tap of that many fingers; the rows under it are dimmed. The value is the setting's name as System Settings spells it; the quotes around it are yours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Taps are used by macOS for “%@”"
           }
         }
       }
@@ -1281,6 +1353,18 @@
         }
       }
     },
+    "Trackpad settings › %1$@ › “%2$@” is set to %3$@.": {
+      "comment": "Help tag on the line saying macOS is using a gesture: the path to the setting in System Settings, then what it is set to. The values are the heading, the setting and its chosen option, all as System Settings spells them; the separators and the quotes are yours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trackpad settings › %1$@ › “%2$@” is set to %3$@."
+          }
+        }
+      }
+    },
     "Trackpads": {
       "comment": "Heading of General's group listing the trackpads attached right now.",
       "extractionState": "manual",
@@ -1301,6 +1385,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Undo"
+          }
+        }
+      }
+    },
+    "Used by macOS for “%@”": {
+      "comment": "In place of a gesture row's controls while a macOS setting has that one gesture. The value is the setting's name as System Settings spells it; the quotes around it are yours.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used by macOS for “%@”"
           }
         }
       }

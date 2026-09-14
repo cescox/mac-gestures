@@ -73,7 +73,44 @@ import Testing
         #expect(watched.opened == [app, site])
     }
 
+    // MARK: - A gesture macOS has
+
+    @Test func aBoundGestureMacOSHasIsWithheldAndReported() {
+        let lookUp = SystemGesture.taking { $0.fingers == 3 }
+        let watched = Watched(bound: { _ in .middleClick }, owner: { _ in lookUp })
+
+        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 1), at: 0))
+
+        #expect(watched.isSilent)
+        #expect(
+            watched.withheld == [Withheld(gesture: Gesture(fingers: 3, taps: 1), by: "Look up")])
+    }
+
+    @Test func aBoundGestureNobodyOwnsIsPerformed() {
+        let watched = Watched(bound: { _ in .middleClick }, owner: { _ in nil })
+
+        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 1), at: 0))
+
+        #expect(watched.middleClicks == 1)
+        #expect(watched.withheld.isEmpty)
+    }
+
+    @Test func anOwnedGestureWithNothingBoundReportsNothing() {
+        let lookUp = SystemGesture.taking { _ in true }
+        let watched = Watched(bound: { _ in nil }, owner: { _ in lookUp })
+
+        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 1), at: 0))
+
+        #expect(watched.isSilent)
+        #expect(watched.withheld.isEmpty)
+    }
+
     // MARK: -
+
+    private struct Withheld: Equatable {
+        let gesture: Gesture
+        let by: String
+    }
 
     /// Records what the performer was asked to do. A class: a `Performer`'s closures outlive the
     /// call.
@@ -84,17 +121,25 @@ import Testing
         var middleClicks = 0
         var opened: [URL] = []
         var shortcuts: [String] = []
+        var withheld: [Withheld] = []
 
         private(set) var performer: Performer!
 
-        init(bound: @escaping (Gesture) -> Action?) {
+        init(
+            bound: @escaping (Gesture) -> Action?,
+            owner: @escaping (Gesture) -> SystemGesture? = { _ in nil }
+        ) {
             performer = Performer(
                 bound: bound,
+                owner: owner,
                 post: { [weak self] in self?.posted.append($0) },
                 postMediaKey: { [weak self] in self?.mediaKeys.append($0) },
                 clickMiddle: { [weak self] in self?.middleClicks += 1 },
                 open: { [weak self] in self?.opened.append($0) },
-                runShortcut: { [weak self] in self?.shortcuts.append($0) })
+                runShortcut: { [weak self] in self?.shortcuts.append($0) },
+                withheld: { [weak self] gesture, owner, _ in
+                    self?.withheld.append(Withheld(gesture: gesture, by: owner.name))
+                })
         }
 
         var isSilent: Bool {
