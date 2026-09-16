@@ -17,6 +17,8 @@ final class SettingsStore {
         static let durationCap = "durationCap"
         static let travelCap = "travelCap"
         static let multiTapInterval = "multiTapInterval"
+        static let isPalmGuardOn = "isPalmGuardOn"
+        static let palmGuardWidth = "palmGuardWidth"
         static let isOn = "isOn"
         static let isLogging = "isLogging"
         static let isRecording = "isRecording"
@@ -81,6 +83,12 @@ final class SettingsStore {
         if let value = number(Key.multiTapInterval, in: defaults) {
             settings.thresholds.multiTapInterval = value
         }
+        if let value = defaults.object(forKey: Key.isPalmGuardOn) as? Bool {
+            settings.thresholds.isPalmGuardOn = value
+        }
+        if let value = number(Key.palmGuardWidth, in: defaults) {
+            settings.thresholds.palmGuardWidth = .init(value)
+        }
         if let value = defaults.object(forKey: Key.isOn) as? Bool { settings.isOn = value }
         if let value = defaults.object(forKey: Key.isLogging) as? Bool { settings.isLogging = value }
         if let value = defaults.object(forKey: Key.isRecording) as? Bool {
@@ -109,6 +117,12 @@ final class SettingsStore {
         writeIfChanged(
             settings.thresholds.multiTapInterval, old.thresholds.multiTapInterval,
             forKey: Key.multiTapInterval)
+        writeIfChanged(
+            settings.thresholds.isPalmGuardOn, old.thresholds.isPalmGuardOn,
+            forKey: Key.isPalmGuardOn)
+        writeIfChanged(
+            settings.thresholds.palmGuardWidth.value, old.thresholds.palmGuardWidth.value,
+            forKey: Key.palmGuardWidth)
         writeIfChanged(settings.isOn, old.isOn, forKey: Key.isOn)
         writeIfChanged(settings.isLogging, old.isLogging, forKey: Key.isLogging)
         writeIfChanged(settings.isRecording, old.isRecording, forKey: Key.isRecording)

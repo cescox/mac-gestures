@@ -56,7 +56,7 @@ import Recognition
 
         var stream = Reporting()
 
-        _ = recogniser.read(stream.lands(1, at: Position(x: 5, y: 5)), at: 0)
+        _ = recogniser.read(stream.lands(1, at: Position(x: 20, y: 20)), at: 0)
         _ = recogniser.read(stream.lands(2, 3), at: 1.0)
         let settled = recogniser.read(stream.lifts(2, 3), at: 1.07)
 
@@ -86,9 +86,9 @@ import Recognition
     @Test func aGroupThatStrayedPastTheTravelCapIsASwipe() {
         var recogniser = Recogniser(thresholds: Thresholds())
 
-        _ = recogniser.read([down(1, at: Position(x: 0, y: 0)), down(2, at: Position(x: 20, y: 0))], at: 0)
+        _ = recogniser.read([down(1, at: Position(x: 40, y: 50)), down(2, at: Position(x: 60, y: 50))], at: 0)
         let settled = recogniser.read(
-            [up(1, at: Position(x: 20, y: 0)), up(2, at: Position(x: 40, y: 0))], at: 0.07
+            [up(1, at: Position(x: 60, y: 50)), up(2, at: Position(x: 80, y: 50))], at: 0.07
         )
         #expect(settled.taps.isEmpty)
         #expect(settled.travels == [Millimetres(20)])
@@ -109,9 +109,9 @@ import Recognition
     @Test func aGroupThatBrokeBothCapsIsSilentRatherThanASwipe() {
         var recogniser = Recogniser(thresholds: Thresholds())
 
-        _ = recogniser.read([down(1, at: Position(x: 0, y: 0)), down(2, at: Position(x: 20, y: 0))], at: 0)
+        _ = recogniser.read([down(1, at: Position(x: 40, y: 50)), down(2, at: Position(x: 60, y: 50))], at: 0)
         let settled = recogniser.read(
-            [up(1, at: Position(x: 20, y: 0)), up(2, at: Position(x: 40, y: 0))], at: 0.3
+            [up(1, at: Position(x: 60, y: 50)), up(2, at: Position(x: 80, y: 50))], at: 0.3
         )
 
         #expect(settled.isEmpty)
@@ -139,14 +139,14 @@ import Recognition
         var stream = Reporting()
 
         _ = recogniser.read(stream.lands(1, 2), at: 0)
-        _ = recogniser.read(stream.lands(1, at: Position(x: 1, y: 0)), at: 0.020)
+        _ = recogniser.read(stream.lands(1, at: Position(x: 79, y: 55)), at: 0.020)
         // Gone and back at the coordinate it last had: a re-issued touch is reported where it was.
-        _ = recogniser.read(stream.lifts(1, at: Position(x: 1, y: 0)), at: 0.030)
-        _ = recogniser.read(stream.lands(1, at: Position(x: 1, y: 0)), at: 0.050)
+        _ = recogniser.read(stream.lifts(1, at: Position(x: 79, y: 55)), at: 0.030)
+        _ = recogniser.read(stream.lands(1, at: Position(x: 79, y: 55)), at: 0.050)
 
         #expect(recogniser.glass.count == 2)
         #expect(recogniser.glass.first?.landed == 0)
-        #expect(recogniser.glass.first?.origin == Position(x: 0, y: 0))
+        #expect(recogniser.glass.first?.origin == middleOfTheGlass)
 
         let settled = recogniser.read(stream.lifts(1, 2), at: 0.070)
 
@@ -160,15 +160,15 @@ import Recognition
     @Test func aTouchLandingAgainPastTheDropoutIntervalIsANewContact() {
         var recogniser = Recogniser(thresholds: Thresholds())
 
-        _ = recogniser.read([down(1, at: Position(x: 0, y: 0)), down(2)], at: 0)
+        _ = recogniser.read([down(1, at: Position(x: 40, y: 50)), down(2)], at: 0)
         _ = recogniser.read([down(2)], at: 0.030)
 
         let past = Instant(0.030 + Recogniser.dropoutInterval + 0.010)
-        _ = recogniser.read([down(1, at: Position(x: 9, y: 0)), down(2)], at: past)
+        _ = recogniser.read([down(1, at: Position(x: 49, y: 50)), down(2)], at: past)
 
         let returned = recogniser.glass.first { $0.touch == Touch(value: 1) }
         #expect(returned?.landed == past)
-        #expect(returned?.origin == Position(x: 9, y: 0))
+        #expect(returned?.origin == Position(x: 49, y: 50))
     }
 
     // MARK: - The lift stated by omission
@@ -207,19 +207,19 @@ import Recognition
     @Test func aTouchLeftOutAndReportedAgainInsideTheDropoutIntervalIsOneContact() {
         var recogniser = Recogniser(thresholds: Thresholds())
 
-        _ = recogniser.read([down(1, at: Position(x: 5, y: 0)), down(2)], at: 0)
+        _ = recogniser.read([down(1, at: Position(x: 45, y: 50)), down(2)], at: 0)
         _ = recogniser.read([down(2)], at: 0.030)
         // Left out and still on the glass: dropped, not gone, so the report below reopens it.
         #expect(recogniser.glass.map(\.touch) == [Touch(value: 1), Touch(value: 2)])
 
-        _ = recogniser.read([down(1, at: Position(x: 5, y: 0)), down(2)], at: 0.050)
+        _ = recogniser.read([down(1, at: Position(x: 45, y: 50)), down(2)], at: 0.050)
 
         // Asked of touch 1 by name: its companion has the same landing and origin, so any would
         // pass.
         let healed = recogniser.glass.first { $0.touch == Touch(value: 1) }
         #expect(recogniser.glass.count == 2)
         #expect(healed?.landed == 0)
-        #expect(healed?.origin == Position(x: 5, y: 0))
+        #expect(healed?.origin == Position(x: 45, y: 50))
     }
 
     // MARK: - The hidden touch
@@ -382,7 +382,7 @@ import Recognition
     /// The other half: a resting touch re-issued around a tap comes back, so it is not of the tap.
     @Test func aRestingTouchReIssuedAroundATapThatComesBackIsNotOfIt() {
         var recogniser = Recogniser(thresholds: Thresholds())
-        let palm = Position(x: 150, y: 5)
+        let palm = Position(x: 130, y: 20)
         let fingers = [down(1, at: Position(x: 60, y: 80)), down(2, at: Position(x: 80, y: 80)), down(3, at: Position(x: 100, y: 80))]
         let lifts = [up(1, at: Position(x: 60, y: 80)), up(2, at: Position(x: 80, y: 80)), up(3, at: Position(x: 100, y: 80))]
         var settled: [Outcome] = []
@@ -596,7 +596,7 @@ import Recognition
     /// back.
     @Test func aGroupThatLiftedWholeSettlesAtItsLastLift() {
         var recogniser = Recogniser(thresholds: Thresholds())
-        let palm = Position(x: 150, y: 5)
+        let palm = Position(x: 130, y: 20)
         let fingers = [down(1, at: Position(x: 60, y: 80)), down(2, at: Position(x: 80, y: 80)), down(3, at: Position(x: 100, y: 80))]
 
         _ = recogniser.read([down(9, at: palm)], at: 0)
@@ -612,7 +612,7 @@ import Recognition
     /// short.
     @Test func aMemberOfAGroupThatLiftedWholeLandingAgainIsANewContact() {
         var recogniser = Recogniser(thresholds: Thresholds())
-        let palm = Position(x: 150, y: 5)
+        let palm = Position(x: 130, y: 20)
         let (thumb, index, middle) = (Position(x: 40, y: 15), Position(x: 80, y: 80), Position(x: 100, y: 80))
         let land = [down(1, at: thumb), down(2, at: index), down(3, at: middle), down(9, at: palm)]
         let lift = [up(1, at: thumb), up(2, at: index), up(3, at: middle), down(9, at: palm)]
@@ -627,6 +627,185 @@ import Recognition
 
         #expect(settled.taps.map(\.fingers) == [3, 3])
         #expect(settled.gestures == [Gesture(fingers: 3, taps: 2)])
+        #expect(settled.travels.isEmpty)
+    }
+
+    @Test func aBrushStillDownWhenTheFingersLiftHoldsNothingBack() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, 3, 4) + stream.lands(9, at: Self.brush), at: 0)
+        let settled = recogniser.read(stream.lifts(1, 2, 3, 4), at: 0.060)
+        let later = recogniser.read(stream.lifts(9), at: 0.300) + recogniser.everythingStillOwed()
+
+        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.instants == [0.060])
+        #expect(later.taps.isEmpty)
+        #expect(later.travels.isEmpty)
+    }
+
+    // MARK: - The palm guard
+
+    /// The whole of the palm guard: a brush along the bottom or a side edge is left out of the tap
+    /// and holds nothing back.
+    @Test(arguments: [brush, Position(x: 2, y: 40), Position(x: 154, y: 40)])
+    func aBrushLandingInTheGuardWithFourFingersSettlesAFourFingerTap(_ brush: Position) {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, 3, 4) + stream.lands(9, at: brush), at: 0)
+        let settled = recogniser.read(stream.lifts(1, 2, 3, 4, 9), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.instants == [0.060])
+    }
+
+    /// A healed dropout keeps the landing origin; read as a landing where it came back, a brush
+    /// rolling inward would be a finger that landed with the tap.
+    @Test func aBrushThatLiftsAndLandsAgainInsideOneTapIsIgnoredEveryTime() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, 3, 4) + stream.lands(9, at: Self.brush), at: 0)
+        _ = recogniser.read(stream.lifts(9), at: 0.030)
+        _ = recogniser.read(stream.lands(9, at: Position(x: 120, y: 12)), at: 0.050)
+        let settled = recogniser.read(stream.lifts(1, 2, 3, 4, 9), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.instants == [0.060])
+    }
+
+    /// Where a contact landed decides, never where it is now.
+    @Test func aContactThatLandsInTheGuardAndSlidesOutStaysOut() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, 3, 4) + stream.lands(9, at: Self.brush), at: 0)
+        _ = recogniser.read(stream.lands(9, at: Position(x: 120, y: 30)), at: 0.030)
+        let settled = recogniser.read(stream.lifts(1, 2, 3, 4, 9), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.travels.isEmpty)
+    }
+
+    /// A finger landing outside the guard and sliding in is a member throughout: read as a lift, a
+    /// short drag towards the edge would settle as a tap.
+    @Test func aContactThatLandsOutsideTheGuardAndSlidesInIsRefusedOnTravel() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1) + stream.lands(2, at: Position(x: 120, y: 20)), at: 0)
+        let settled = recogniser.read(stream.lifts(1) + stream.lifts(2, at: Self.brush), at: 0.060)
+
+        #expect(settled.taps.isEmpty)
+        #expect(settled.travels == [Millimetres(18)])
+    }
+
+    /// A guarded contact's origin is what guards it, so a rested brush returning further in must
+    /// not get a new one.
+    @Test func aRestedBrushThatComesBackFurtherInWithATapStaysOut() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+        var settled: [Outcome] = []
+
+        settled += recogniser.read(stream.lands(9, at: Self.brush), at: 0)
+        settled += recogniser.read(stream.lifts(9), at: 0.300)
+        settled += recogniser.read(
+            stream.lands(1, 2, 3, 4) + stream.lands(9, at: Position(x: 120, y: 12)), at: 0.350)
+        settled += recogniser.read(stream.lifts(1, 2, 3, 4, 9), at: 0.400)
+        settled += recogniser.everythingStillOwed()
+
+        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.gestures == [Gesture(fingers: 4, taps: 1)])
+    }
+
+    /// It is never a one-finger tap, so a double tap with a brush after it still fires as a double.
+    @Test func aLoneGuardedContactPublishesNothingAndLeavesADoubleTapCounting() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var tapping = Tapping()
+        var stream = Reporting()
+        var settled: [Outcome] = []
+
+        settled += tapping.tap(3, landing: 0, lifting: 0.050, through: &recogniser)
+        settled += tapping.tap(3, landing: 0.200, lifting: 0.250, through: &recogniser)
+        settled += recogniser.read(stream.lands(9, at: Self.brush), at: 0.300)
+        settled += recogniser.read(stream.lifts(9), at: 0.350)
+        settled += recogniser.everythingStillOwed()
+
+        #expect(settled.taps.map(\.fingers) == [3, 3])
+        #expect(settled.gestures == [Gesture(fingers: 3, taps: 2)])
+    }
+
+    /// A guarded contact never had a window to run out, so it has no expiry and draws unlit.
+    @Test func aGuardedContactOnTheGlassHasNoExpiry() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1) + stream.lands(9, at: Self.brush), at: 0)
+
+        #expect(recogniser.glass.map(\.expires) == [0.250, nil])
+    }
+
+    @Test func withTheGuardOffABrushIsAFingerAndLights() {
+        var off = Thresholds()
+        off.isPalmGuardOn = false
+        var recogniser = Recogniser(thresholds: off)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, 3, 4) + stream.lands(9, at: Self.brush), at: 0)
+        #expect(recogniser.glass.map(\.expires) == [0.250, 0.250, 0.250, 0.250, 0.250])
+
+        let settled = recogniser.read(stream.lifts(1, 2, 3, 4, 9), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [5])
+    }
+
+    @Test func theGuardIsMeasuredFromEachTrackpadsOwnEdges() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting(sizes: [2: Size(millimetresWide: 100, high: 80)])
+        let nearTheNarrowPadsRightEdge = Position(x: 95, y: 40)
+
+        _ = recogniser.read(
+            stream.lands(1, 2, at: Position(x: 50, y: 40), on: 1)
+                + stream.lands(3, at: nearTheNarrowPadsRightEdge, on: 1), at: 0)
+        _ = recogniser.read(
+            stream.lands(4, 5, at: Position(x: 50, y: 40), on: 2)
+                + stream.lands(6, at: nearTheNarrowPadsRightEdge, on: 2), at: 0)
+        let settled = recogniser.read(
+            stream.lifts(1, 2, 3, on: 1) + stream.lifts(4, 5, 6, on: 2), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [3, 2])
+    }
+
+    /// The side guard stops at half the trackpad's height: a finger placed high beside an edge is a
+    /// finger.
+    @Test func aContactHighOnTheSideIsAFinger() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2) + stream.lands(3, at: Position(x: 2, y: 80)), at: 0)
+        let settled = recogniser.read(stream.lifts(1, 2, 3), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [3])
+    }
+
+    @Test func theTopEdgeIsNotGuarded() {
+        var recogniser = Recogniser(thresholds: Self.guarded)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2) + stream.lands(3, at: Position(x: 78, y: 108)), at: 0)
+        let settled = recogniser.read(stream.lifts(1, 2, 3), at: 0.060)
+
+        #expect(settled.taps.map(\.fingers) == [3])
+    }
+
+    private static let brush = Position(x: 120, y: 2)
+
+    /// The guard switched on; it ships off, so every test of it says so.
+    private static var guarded: Thresholds {
+        var thresholds = Thresholds()
+        thresholds.isPalmGuardOn = true
+        return thresholds
     }
 
     // MARK: - Time, and thresholds
@@ -660,20 +839,20 @@ import Recognition
 // MARK: - Authoring
 
 private func down(
-    _ touch: Int, at position: Position = Position(x: 0, y: 0), on trackpad: Int = 1
+    _ touch: Int, at position: Position = middleOfTheGlass, on trackpad: Int = 1
 ) -> Sample {
     Sample(
         touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-        position: position, phase: .down
+        position: position, phase: .down, size: corpusSize
     )
 }
 
 private func up(
-    _ touch: Int, at position: Position = Position(x: 0, y: 0), on trackpad: Int = 1
+    _ touch: Int, at position: Position = middleOfTheGlass, on trackpad: Int = 1
 ) -> Sample {
     Sample(
         touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-        position: position, phase: .lifted
+        position: position, phase: .lifted, size: corpusSize
     )
 }
 

@@ -217,17 +217,19 @@ import Testing
         return (TrackpadLog { lines.append($0) }, lines)
     }
 
+    private let size = Size(millimetresWide: 156, high: 110)
+
     private func down(_ touch: Int, on trackpad: Int = 1) -> Sample {
         Sample(
             touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-            position: Position(x: 10, y: 10), phase: .down
+            position: Position(x: 10, y: 10), phase: .down, size: size
         )
     }
 
     private func up(_ touch: Int, on trackpad: Int = 1) -> Sample {
         Sample(
             touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-            position: Position(x: 10, y: 10), phase: .lifted
+            position: Position(x: 10, y: 10), phase: .lifted, size: size
         )
     }
 

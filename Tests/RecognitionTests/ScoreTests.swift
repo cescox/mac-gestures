@@ -5,9 +5,8 @@ import Recognition
 /// The engine against every recording, replayed through `read` event by event, the door the live
 /// stream uses. Scored against the stream, never against a claim about what was performed.
 @Suite struct ScoreTests {
-    /// Each run is named for its gesture: its taps all come out at that finger count, and the
-    /// gesture most make is that count tapped that many times. Every size the run settles is
-    /// stated, since a tap at a size nobody performed is what a modal count would let through.
+    /// Each run's taps all come out at its finger count, every size the run settles stated. Scored
+    /// with the palm guard on, though it ships off: only the palm-brushing run depends on it.
     @Test(arguments: Run.deliberate)
     func aRunsTapsAreTheGestureItsNameSays(_ run: Run) throws {
         let outcomes = try score(run.recording)
@@ -39,6 +38,31 @@ import Recognition
             .mapValues(\.count)
 
         #expect(sizes == stretch.sizes)
+    }
+
+    /// Read with the guard off, most taps count the brush as a fifth finger; the rest were kept out
+    /// by timing alone.
+    @Test func withTheGuardOffMostBrushesAreAFifthFinger() throws {
+        var off = Thresholds()
+        off.isPalmGuardOn = false
+        let taps = try score("4f-1t-palm-brushing", by: off).taps.map(\.fingers)
+
+        #expect(Dictionary(grouping: taps, by: { $0 }).mapValues(\.count) == [4: 12, 5: 41])
+    }
+
+    /// The guard loses no real finger: recordings made before it existed settle the same outcomes
+    /// at the same instants with it on and off.
+    @Test(arguments: corpus.filter { $0 != "4f-1t-palm-brushing" })
+    func theGuardChangesNothingOnARunMadeWithoutIt(_ recording: String) throws {
+        var off = Thresholds()
+        off.isPalmGuardOn = false
+        let guarded = try score(recording)
+        let unguarded = try score(recording, by: off)
+
+        #expect(guarded.taps.map(\.fingers) == unguarded.taps.map(\.fingers))
+        #expect(guarded.gestures == unguarded.gestures)
+        #expect(guarded.travels == unguarded.travels)
+        #expect(guarded.instants == unguarded.instants)
     }
 
     /// One finger's lift is stated by omission: a reader of the phase alone would leave the stroke
@@ -85,8 +109,15 @@ import Recognition
 
     private static let deliberateRecordings = Run.deliberate.map(\.recording)
 
-    private func score(_ recording: String) throws -> [Outcome] {
-        var recogniser = Recogniser(thresholds: Thresholds())
+    /// What the app ships with plus the palm guard on, the setting the corpus is judged at.
+    private static var guarded: Thresholds {
+        var thresholds = Thresholds()
+        thresholds.isPalmGuardOn = true
+        return thresholds
+    }
+
+    private func score(_ recording: String, by thresholds: Thresholds = guarded) throws -> [Outcome] {
+        var recogniser = Recogniser(thresholds: thresholds)
         var outcomes: [Outcome] = []
 
         for event in try Replay.of(recording) {
@@ -122,5 +153,6 @@ struct Run: Sendable {
         Run(recording: "5f-1t", fingers: 5, tapsEach: 1, sizes: [5: 20]),
         Run(recording: "5f-1t-palm-parked", fingers: 5, tapsEach: 1, sizes: [5: 20]),
         Run(recording: "5f-2t", fingers: 5, tapsEach: 2, sizes: [5: 40]),
+        Run(recording: "4f-1t-palm-brushing", fingers: 4, tapsEach: 1, sizes: [4: 53]),
     ]
 }

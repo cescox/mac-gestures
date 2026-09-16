@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 import struct Recognition.Thresholds
 
-/// The three thresholds behind *Advanced*: what a tap is judged by, less the Tap speed on the page.
-/// A `Form` of its own: a grouped form draws dividers between rows, an expanding section does not.
-/// Dismissed, not confirmed: every slider has already written through `SettingsStore`.
+/// The four thresholds behind *Advanced*: what a tap is judged by, less the Tap speed and the palm
+/// guard on the page. A `Form` of its own: a grouped form draws dividers between rows, an expanding
+/// section does not. Dismissed, not confirmed: every slider has already written through
+/// `SettingsStore`.
 struct AdvancedThresholds: View {
     @Bindable var settingsStore: SettingsStore
 
@@ -25,7 +26,7 @@ struct AdvancedThresholds: View {
                     .font(.headline)
                 Text(
                     "How \(Bundle.main.name) decides whether what you did was a tap. Change these if your taps are being missed or refused.",
-                    comment: "The line under Tap Tuning's Advanced heading, saying what the three sliders below it are for. %@ is the app's name."
+                    comment: "The line under Tap Tuning's Advanced heading, saying what the four sliders below it are for. %@ is the app's name."
                 )
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
@@ -36,7 +37,7 @@ struct AdvancedThresholds: View {
 
             Form {
                 Section {
-                    ForEach(TapThreshold.advanced, id: \.self) { threshold in
+                    ForEach(ThresholdGroup.advanced.sliders, id: \.self) { threshold in
                         ThresholdRow(threshold: threshold, thresholds: $settingsStore.settings.thresholds)
                     }
                 }
@@ -51,18 +52,19 @@ struct AdvancedThresholds: View {
             Divider()
             HStack {
                 ThresholdDefaultsButton(
-                    group: TapThreshold.advanced,
+                    group: ThresholdGroup.advanced,
                     thresholds: $settingsStore.settings.thresholds,
                     question: Text(
                         "Restore the default values?",
                         comment: "Title of the alert confirming Tap Tuning's Advanced reset."
                     ),
                     message: Text(
-                        "The three values here go back to what \(Bundle.main.name) ships with. Tap speed is not affected.",
+                        "The four values here go back to what \(Bundle.main.name) ships with. Tap speed and Ignore palm brushes are not affected.",
                         comment: """
                             Body of the alert confirming Tap Tuning's Advanced reset. Says what is \
-                            not affected because Tap speed is on the page behind this sheet and has \
-                            a reset of its own. %@ is the app's name.
+                            not affected because Tap speed and the Ignore palm brushes switch are \
+                            on the page behind this sheet and have a reset of their own. The four \
+                            are Tap length, Finger drift, Finger timing and Ignored border. %@ is the app's name.
                             """
                     )
                 )
@@ -100,7 +102,7 @@ private struct ThresholdRow: View {
                 ofSize: NSFont.preferredFont(forTextStyle: .body).pointSize,
                 weight: .regular
             ),
-            labels: TapThreshold.advanced.map { $0.reading($0.scale.range.upperBound) }
+            labels: ThresholdGroup.advanced.sliders.map { $0.reading($0.scale.range.upperBound) }
         )
     }
 
@@ -114,7 +116,7 @@ private struct ThresholdRow: View {
                     HStack {
                         Slider(value: value, in: threshold.scale.range, step: threshold.scale.step)
                         Text(threshold.reading(threshold.displayed(in: thresholds)))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(wordsStyle)
                             .font(column.drawn)
                             .frame(width: column.width, alignment: .trailing)
                     }
@@ -124,19 +126,30 @@ private struct ThresholdRow: View {
                         Text(threshold.ends.forgiving)
                     }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(wordsStyle)
                     // Under the track alone, so the two words land at its ends, not the row's: the
                     // reading's column is not part of the slider.
                     .padding(.trailing, column.width + Self.besideTheReading)
                 }
             } label: {
                 Text(threshold.title)
+                    .foregroundStyle(titleStyle)
             }
             Text(threshold.caption)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(wordsStyle)
         }
+        // Greyed, never hidden, while its switch is off: the number is kept but ignored, as macOS
+        // shows every control that depends on another.
+        .disabled(!isEnabled)
     }
+
+    private var isEnabled: Bool { threshold.isEnabled(in: thresholds) }
+
+    /// `disabled` alone greys the knob and leaves every `Text` at full strength, so the words are
+    /// greyed here or the row reads half-disabled.
+    private var titleStyle: HierarchicalShapeStyle { isEnabled ? .primary : .tertiary }
+    private var wordsStyle: HierarchicalShapeStyle { isEnabled ? .secondary : .tertiary }
 
     private var value: Binding<Double> {
         threshold.scale.position(of: Binding(

@@ -2,32 +2,23 @@ import Foundation
 import struct Recognition.Millimetres
 import struct Recognition.Thresholds
 
-/// The four sliders Tap Tuning presents: what each reads and writes, how far it may be moved, and
+/// The five sliders Tap Tuning presents: what each reads and writes, how far it may be moved, and
 /// what it is called. A case is named in the engine's words; a title is named so its label rises
 /// with the value, and the two need not agree. Takes the `Thresholds` it works on, so what a
 /// restore covers is checkable without a view or a store.
 enum TapThreshold: CaseIterable {
-    case durationCap, travelCap, togetherInterval, multiTapInterval
-
-    // MARK: - Which surface shows which
-
-    /// On the page itself: a preference stated before anything goes wrong, not an answer to
-    /// something watched going wrong.
-    static let onThePage: [TapThreshold] = [.multiTapInterval]
-
-    /// Behind *Advanced*: each answers a tap that did not come out as meant.
-    static let advanced: [TapThreshold] = [.durationCap, .travelCap, .togetherInterval]
+    case durationCap, travelCap, togetherInterval, multiTapInterval, palmGuardWidth
 
     // MARK: - Reading and writing, in the units the slider shows
 
-    /// Milliseconds on screen, seconds underneath, stated once for the three durations. The travel
-    /// cap is its own type and converts nothing.
+    /// Milliseconds on screen, seconds underneath, for the durations.
     func displayed(in thresholds: Thresholds) -> Double {
         switch self {
         case .durationCap: thresholds.durationCap * 1000
         case .togetherInterval: thresholds.togetherInterval * 1000
         case .multiTapInterval: thresholds.multiTapInterval * 1000
         case .travelCap: thresholds.travelCap.value
+        case .palmGuardWidth: thresholds.palmGuardWidth.value
         }
     }
 
@@ -37,27 +28,31 @@ enum TapThreshold: CaseIterable {
         case .togetherInterval: thresholds.togetherInterval = displayed / 1000
         case .multiTapInterval: thresholds.multiTapInterval = displayed / 1000
         case .travelCap: thresholds.travelCap = Millimetres(displayed)
+        case .palmGuardWidth: thresholds.palmGuardWidth = Millimetres(displayed)
         }
     }
 
-    static func restoreDefaults(_ group: [TapThreshold], in thresholds: inout Thresholds) {
-        let shipped = Thresholds()
-        for threshold in group {
-            threshold.set(threshold.displayed(in: shipped), in: &thresholds)
-        }
+    func isShipped(in thresholds: Thresholds) -> Bool {
+        displayed(in: thresholds) == displayed(in: Thresholds())
     }
 
-    static func allAreShipped(_ group: [TapThreshold], in thresholds: Thresholds) -> Bool {
-        let shipped = Thresholds()
-        return group.allSatisfy { $0.displayed(in: thresholds) == $0.displayed(in: shipped) }
+    func restoreDefault(in thresholds: inout Thresholds) {
+        set(displayed(in: Thresholds()), in: &thresholds)
+    }
+
+    /// Whether the slider can be moved: the width is kept but ignored while its switch is off, so
+    /// its row is greyed.
+    func isEnabled(in thresholds: Thresholds) -> Bool {
+        switch self {
+        case .palmGuardWidth: thresholds.isPalmGuardOn
+        case .durationCap, .travelCap, .togetherInterval, .multiTapInterval: true
+        }
     }
 
     // MARK: - How far it may be moved
 
-    /// The range is the guard: an end sits where the evidence stops supporting a value. Ends differ
-    /// where the failures do: a short Tap speed splits a multi-tap and runs the single-tap action
-    /// twice, a long one is only slower, so its ceiling is what macOS allows between two clicks.
-    /// The shipped default must land on a step, or Restore strands the knob.
+    /// Range and step in shown units. The range is the guard. Every default must land on a step,
+    /// or Restore strands the knob.
     var scale: Scale {
         switch self {
         case .durationCap: Scale(125 ... 500, by: 25)
@@ -68,9 +63,11 @@ enum TapThreshold: CaseIterable {
         // Chosen, not measured: it describes how a hand synchronises, and the guard is for hands
         // nobody recorded.
         case .togetherInterval: Scale(40 ... 160, by: 10)
-        // Falling, and the only one: a longer interval is a slower tap, and `Scale` holds the
-        // reflection.
+        // The only falling scale: a longer interval is a slower tap.
         case .multiTapInterval: Scale(200 ... 800, by: 50, running: .falling)
+        // The floor is above zero: the switch is the off. The ceiling stays under where a thumb
+        // lands.
+        case .palmGuardWidth: Scale(2 ... 10, by: 1)
         }
     }
 
@@ -88,6 +85,16 @@ enum TapThreshold: CaseIterable {
             String(
                 localized: "Tap speed",
                 comment: "Tap Tuning's row label for how long %@ waits for a further tap."
+            )
+        case .palmGuardWidth:
+            String(
+                localized: "Ignored border",
+                comment: """
+                    Tap Tuning row label, behind Advanced: the border along the trackpad's bottom \
+                    and side edges inside which a touch is taken for the palm — its width is what \
+                    the slider sets, and the Ignore palm brushes switch on the page is what \
+                    ignores it.
+                    """
             )
         }
     }
@@ -125,7 +132,16 @@ enum TapThreshold: CaseIterable {
                 localized: "How long \(Bundle.main.name) waits for a further tap before it acts.",
                 comment: """
                     Tap Tuning caption under Tap speed, drawn under the row on the page itself — \
-                    the same place the three behind Advanced draw theirs. %@ is the app's name.
+                    the same place the four behind Advanced draw theirs. %@ is the app's name.
+                    """
+            )
+        case .palmGuardWidth:
+            String(
+                localized: "How wide the border along the bottom and side edges is where a touch is ignored as your palm. Widen it if your palm still counts as a finger; narrow it if a tap loses a finger.",
+                comment: """
+                    Tap Tuning caption under Ignored border, behind Advanced. Sets how wide \
+                    the border along the bottom and side edges is, inside which the Ignore palm \
+                    brushes switch on the page ignores a touch.
                     """
             )
         }
@@ -148,6 +164,11 @@ enum TapThreshold: CaseIterable {
                 String(localized: "Strict", comment: "The unforgiving end of a Tap Tuning slider."),
                 String(localized: "Forgiving", comment: "The tolerant end of a Tap Tuning slider.")
             )
+        case .palmGuardWidth:
+            (
+                String(localized: "Narrow", comment: "The end of Tap Tuning's Ignored border slider where the border along the trackpad's edges is thinnest."),
+                String(localized: "Wide", comment: "The end of Tap Tuning's Ignored border slider where the border along the trackpad's edges is widest.")
+            )
         }
     }
 
@@ -168,6 +189,11 @@ enum TapThreshold: CaseIterable {
             String(
                 localized: "\(Int(value.rounded())) ms",
                 comment: "A duration threshold's live value on Tap Tuning, in milliseconds — for example \"80 ms\"."
+            )
+        case .palmGuardWidth:
+            String(
+                localized: "\(Int(value.rounded())) mm",
+                comment: "The Ignored border's live value on Tap Tuning, in whole millimetres — for example \"7 mm\"."
             )
         }
     }

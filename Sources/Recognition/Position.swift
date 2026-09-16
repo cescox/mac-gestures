@@ -1,5 +1,5 @@
-/// Where something is on the glass, in millimetres from the lower left. The stream's normalised
-/// pair is converted once, as it is read, so nothing downstream compares unconverted values.
+/// Where something is on the glass, in millimetres from the lower left. The engine converts a
+/// `Point` once, as it reads a touch, so nothing downstream can forget to.
 public struct Position: Equatable, Sendable {
     public let x: Double
     public let y: Double

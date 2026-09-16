@@ -17,13 +17,13 @@ enum Replay {
             forResource: recording, withExtension: "jsonl", subdirectory: "Recordings"
         ) else { throw Unreadable.noSuchRecording(recording) }
         let text = try String(contentsOf: file, encoding: .utf8)
-        var trackpads: [Int: (width: Double, height: Double)] = [:]
+        var trackpads: [Int: Size] = [:]
         var events: [Event] = []
 
         for line in text.split(separator: "\n") {
             let read = try JSONDecoder().decode(Line.self, from: Data(line.utf8))
             if let width = read.width, let height = read.height, let trackpad = read.trackpad {
-                trackpads[trackpad] = (width, height)
+                trackpads[trackpad] = Size(millimetresWide: width, high: height)
             } else if let touches = read.touches {
                 guard let trackpad = read.trackpad else { throw Unreadable.reportWithoutATrackpad }
                 guard let size = trackpads[trackpad] else {
@@ -56,7 +56,7 @@ enum Replay {
             let x: Double
             let y: Double
 
-            func sample(on trackpad: Int, _ size: (width: Double, height: Double)) throws -> Sample {
+            func sample(on trackpad: Int, _ size: Size) throws -> Sample {
                 guard let phase = Self.phases[phase] else { throw Unreadable.unknownPhase(phase) }
                 // Checked, not assumed: a file in millimetres, points or from the top left keeps
                 // the keys but would silently put fingers where they never were.
@@ -66,8 +66,9 @@ enum Replay {
                 return Sample(
                     touch: Touch(value: identity),
                     trackpad: TrackpadNumber(value: trackpad),
-                    position: Position(x: x * size.width, y: y * size.height),
-                    phase: phase
+                    position: size.position(of: Point(x: x, y: y)),
+                    phase: phase,
+                    size: size
                 )
             }
 

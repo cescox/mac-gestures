@@ -395,7 +395,8 @@ import Trackpads
             (1 ... 3).map {
                 Sample(
                     touch: Touch(value: $0), trackpad: TrackpadNumber(value: 1),
-                    position: Position(x: Double($0) * 20, y: 20), phase: phase
+                    position: Position(x: Double($0) * 20, y: 20), phase: phase,
+                    size: Size(millimetresWide: 156, high: 110)
                 )
             }
         }

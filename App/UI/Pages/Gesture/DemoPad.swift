@@ -1,7 +1,7 @@
 import Foundation
-import Trackpads
 // Scoped: `SwiftUI` declares a `Gesture` of its own.
 import struct Recognition.Gesture
+import struct Recognition.Point
 import SwiftUI
 
 /// The scripted `Pad`: performs a gesture on a loop, so a page can show what to do. It takes no
@@ -20,7 +20,8 @@ struct DemoPad: View {
 
     var body: some View {
         let demo = Demo(gesture: gesture, multiTapInterval: multiTapInterval)
-        return Pad(dots: dots(of: demo), rings: rings(of: demo))
+        // No guard: a demonstration shows the gesture; the guard is Tap Tuning's to show.
+        return Pad(dots: dots(of: demo), rings: rings(of: demo), palmGuard: nil)
             .task(id: demo.performance) { await perform(demo.performance) }
     }
 

@@ -60,9 +60,9 @@ public final class TrackpadSensor {
     private var touches = Numbering.Expiring()
     private var trackpads = Numbering()
 
-    /// How big each trackpad the stream has mentioned is. Kept because a `TrackpadNumber` never
-    /// joins to the registry's `Trackpad`, so a pad has no other route to the proportions. Cleared
-    /// with the numbers.
+    /// How big each trackpad the stream has mentioned is. Kept because a pad drawing one trackpad's
+    /// glass has no sample in hand, and a `TrackpadNumber` never joins to the registry's
+    /// `Trackpad`. Cleared with the numbers.
     public private(set) var sizes: [TrackpadNumber: Size] = [:]
 
     private var departures: TrackpadWatch?
@@ -220,7 +220,8 @@ public final class TrackpadSensor {
                 touch: Touch(value: touches.number(for: reading.identity, at: time)),
                 trackpad: trackpad,
                 position: reading.size.position(of: reading.position),
-                phase: phase
+                phase: phase,
+                size: reading.size
             )
         }
     }

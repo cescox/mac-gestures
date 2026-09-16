@@ -41,6 +41,19 @@ import struct Recognition.Thresholds
         #expect(loaded.isOn == Settings().isOn)
     }
 
+    /// Never through the accessor that answers zero for an unset key: a zero width is a guard that
+    /// is on and catches nothing.
+    @Test func anUnsetGuardWidthLoadsAsShippedRatherThanZero() {
+        let suite = DefaultsSuite.fresh()
+        defer { suite.remove() }
+        suite.defaults.set(true, forKey: "isPalmGuardOn")
+
+        let loaded = SettingsStore.load(from: suite.defaults)
+
+        #expect(loaded.thresholds.isPalmGuardOn == true)
+        #expect(loaded.thresholds.palmGuardWidth == 7)
+    }
+
     // MARK: - Saving
 
     /// Reading and writing name each key separately; only this catches them disagreeing.
@@ -56,6 +69,8 @@ import struct Recognition.Thresholds
         changed.thresholds.durationCap = 0.3
         changed.thresholds.travelCap = 12
         changed.thresholds.multiTapInterval = 0.5
+        changed.thresholds.isPalmGuardOn = true
+        changed.thresholds.palmGuardWidth = 4
         changed.isOn = false
         changed.isLogging = false
         store.settings = changed

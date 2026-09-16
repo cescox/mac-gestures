@@ -2,8 +2,7 @@ import Foundation
 import Testing
 import struct Recognition.Thresholds
 
-/// What Tap Tuning's four rows read, write and restore. A restore resets only what its surface
-/// shows: one that also put Tap speed back would silently discard a setting out of view.
+/// What Tap Tuning's five sliders read and write, and the scales they are drawn on.
 @Suite struct TapThresholdTests {
     @Test func eachReadsItsOwnFieldInWhatTheSliderShows() {
         let shipped = Thresholds()
@@ -12,18 +11,13 @@ import struct Recognition.Thresholds
         #expect(TapThreshold.durationCap.displayed(in: shipped) == 250)
         #expect(TapThreshold.multiTapInterval.displayed(in: shipped) == 350)
         #expect(TapThreshold.travelCap.displayed(in: shipped) == 3)
+        #expect(TapThreshold.palmGuardWidth.displayed(in: shipped) == 7)
     }
 
     /// Counted, so a field added with no row to set it fails here.
     @Test func everyThresholdFieldIsSetOnTapTuning() {
-        #expect(Mirror(reflecting: Thresholds()).children.count == TapThreshold.allCases.count)
-    }
-
-    @Test func everyThresholdIsInOneGroupAndOnlyOne() {
-        let grouped = TapThreshold.onThePage + TapThreshold.advanced
-
-        #expect(Set(grouped) == Set(TapThreshold.allCases))
-        #expect(grouped.count == TapThreshold.allCases.count)
+        #expect(Mirror(reflecting: Thresholds()).children.count
+            == TapThreshold.allCases.count + TapSwitch.allCases.count)
     }
 
     @Test func writingReadsBackAsTheSameValue() {
@@ -34,7 +28,7 @@ import struct Recognition.Thresholds
         }
     }
 
-    @Test func writingOneLeavesTheOtherThreeStanding() {
+    @Test func writingOneLeavesTheOthersStanding() {
         var thresholds = Thresholds()
         TapThreshold.togetherInterval.set(100, in: &thresholds)
 
@@ -42,64 +36,30 @@ import struct Recognition.Thresholds
         #expect(thresholds.durationCap == Thresholds().durationCap)
         #expect(thresholds.multiTapInterval == Thresholds().multiTapInterval)
         #expect(thresholds.travelCap == Thresholds().travelCap)
+        #expect(thresholds.palmGuardWidth == Thresholds().palmGuardWidth)
+        #expect(thresholds.isPalmGuardOn == Thresholds().isPalmGuardOn)
     }
 
-    // MARK: - What a restore covers
+    // MARK: - Which can be moved
 
-    @Test func restoringTheSheetPutsItsThreeBack() {
-        var moved = Thresholds()
-        moved.togetherInterval = 0.120
-        moved.durationCap = 0.500
-        moved.travelCap = 5
+    /// The width is kept but ignored while the switch is off, so its row greys out.
+    @Test func theWidthIsEnabledOnlyWhileTheGuardIsOn() {
+        var thresholds = Thresholds()
+        #expect(!TapThreshold.palmGuardWidth.isEnabled(in: thresholds))
 
-        TapThreshold.restoreDefaults(TapThreshold.advanced, in: &moved)
+        thresholds.isPalmGuardOn = true
+        #expect(TapThreshold.palmGuardWidth.isEnabled(in: thresholds))
 
-        #expect(moved.togetherInterval == Thresholds().togetherInterval)
-        #expect(moved.durationCap == Thresholds().durationCap)
-        #expect(moved.travelCap == Thresholds().travelCap)
+        thresholds.isPalmGuardOn = false
+        for threshold in TapThreshold.allCases where threshold != .palmGuardWidth {
+            #expect(threshold.isEnabled(in: thresholds), "\(threshold)")
+        }
     }
 
-    /// The groups are one type, so only the group passed in keeps a restore inside its view.
-    @Test func restoringTheSheetLeavesTapSpeedAlone() {
-        var moved = Thresholds()
-        moved.multiTapInterval = 0.475
-        moved.travelCap = 5
+    // MARK: - The scales these five are drawn on
 
-        TapThreshold.restoreDefaults(TapThreshold.advanced, in: &moved)
-
-        #expect(moved.multiTapInterval == 0.475)
-        #expect(moved.travelCap == Thresholds().travelCap)
-    }
-
-    @Test func restoringThePageLeavesTheSheetsThreeAlone() {
-        var moved = Thresholds()
-        moved.multiTapInterval = 0.475
-        moved.travelCap = 5
-
-        TapThreshold.restoreDefaults(TapThreshold.onThePage, in: &moved)
-
-        #expect(moved.multiTapInterval == Thresholds().multiTapInterval)
-        #expect(moved.travelCap == 5)
-    }
-
-    @Test func eachGroupIsShippedIndependentlyOfTheOther() {
-        var moved = Thresholds()
-        moved.travelCap = 5
-
-        #expect(TapThreshold.allAreShipped(TapThreshold.onThePage, in: moved))
-        #expect(!TapThreshold.allAreShipped(TapThreshold.advanced, in: moved))
-    }
-
-    @Test func aMovedTapSpeedIsEnoughToNotBeShipped() {
-        var moved = Thresholds()
-        moved.multiTapInterval = 0.475
-
-        #expect(!TapThreshold.allAreShipped(TapThreshold.onThePage, in: moved))
-    }
-
-    // MARK: - The scales these four are drawn on
-
-    /// A value off its slider's grid leaves Restore Defaults stranding the knob between two ticks.
+    /// Otherwise Restore Defaults strands the knob between two ticks, which no visual check would
+    /// notice.
     @Test func everyShippedValueLandsOnItsScale() {
         let shipped = Thresholds()
         for threshold in TapThreshold.allCases {

@@ -1,5 +1,3 @@
-import Recognition
-
 /// A trackpad's physical dimensions in millimetres: the only way to turn a `Point` into a
 /// `Position`.
 public struct Size: Equatable, Sendable {

@@ -181,6 +181,10 @@
         }
       }
     },
+    "%lld mm": {
+      "comment": "The Ignored border's live value on Tap Tuning, in whole millimetres — for example \"7 mm\".",
+      "extractionState": "manual"
+    },
     "%lld ms": {
       "comment": "A duration threshold's live value on Tap Tuning, in milliseconds — for example \"80 ms\".",
       "extractionState": "manual",
@@ -192,6 +196,10 @@
           }
         }
       }
+    },
+    "A palm that grazes the bottom or side edge as your fingers land is not counted as a finger.": {
+      "comment": "Tap Tuning caption under the Ignore palm brushes switch, on the page itself. Names the edges the pad hatches a border along; the top edge is never one of them.",
+      "extractionState": "manual"
     },
     "About %@": {
       "comment": "App menu item that opens the standard About panel. the app's name is the app's name. %@ is the app's name.",
@@ -466,7 +474,7 @@
       }
     },
     "How %@ decides whether what you did was a tap. Change these if your taps are being missed or refused.": {
-      "comment": "The line under Tap Tuning's Advanced heading, saying what the three sliders below it are for. %@ is the app's name.",
+      "comment": "The line under Tap Tuning's Advanced heading, saying what the four sliders below it are for. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -486,7 +494,7 @@
       "extractionState": "manual"
     },
     "How long %@ waits for a further tap before it acts.": {
-      "comment": "Tap Tuning caption under Tap speed, drawn under the row on the page itself — the same place the three behind Advanced draw theirs. %@ is the app's name.",
+      "comment": "Tap Tuning caption under Tap speed, drawn under the row on the page itself — the same place the four behind Advanced draw theirs. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -499,6 +507,18 @@
     },
     "How long your fingers may stay down before it's a hold. Raise it if a tap you meant goes dark under your fingers before you lift.": {
       "comment": "Tap Tuning caption under Tap length. \"Goes dark\" describes the pad's own dots losing their light, which is this threshold's only feedback.",
+      "extractionState": "manual"
+    },
+    "How wide the border along the bottom and side edges is where a touch is ignored as your palm. Widen it if your palm still counts as a finger; narrow it if a tap loses a finger.": {
+      "comment": "Tap Tuning caption under Ignored border, behind Advanced. Sets how wide the border along the bottom and side edges is, inside which the Ignore palm brushes switch on the page ignores a touch.",
+      "extractionState": "manual"
+    },
+    "Ignore palm brushes": {
+      "comment": "Tap Tuning's switch label. \"Brushes\", not touches: a palm that rests on the trackpad is ignored already; this ignores one that only grazes the bottom or side edge in the instant the fingers land.",
+      "extractionState": "manual"
+    },
+    "Ignored border": {
+      "comment": "Tap Tuning row label, behind Advanced: the border along the trackpad's bottom and side edges inside which a touch is taken for the palm — its width is what the slider sets, and the Ignore palm brushes switch on the page is what ignores it.",
       "extractionState": "manual"
     },
     "Key Combination…": {
@@ -716,6 +736,10 @@
           }
         }
       }
+    },
+    "Narrow": {
+      "comment": "The end of Tap Tuning's Ignored border slider where the border along the trackpad's edges is thinnest.",
+      "extractionState": "manual"
     },
     "New Tab": {
       "comment": "Action: sends ⌘T.",
@@ -1042,7 +1066,7 @@
       }
     },
     "Restore Defaults": {
-      "comment": "Puts the settings of the view it is in back to their shipped values. Appears on Tap Tuning under Tap speed, and again in the Advanced sheet for the three thresholds there — and on each alert confirming one.",
+      "comment": "Puts the settings of the view it is in back to their shipped values. Appears on Tap Tuning under Tap speed and Ignore palm brushes, and again in the Advanced sheet for the four thresholds there — and on each alert confirming one.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1053,14 +1077,14 @@
         }
       }
     },
-    "Restore the default Tap speed?": {
-      "comment": "Title of the alert confirming Tap Tuning's Tap speed reset.",
+    "Restore Tap speed and Ignore palm brushes to their defaults?": {
+      "comment": "Title of the alert confirming the reset of Tap Tuning's own two settings, Tap speed and the Ignore palm brushes switch.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Restore the default Tap speed?"
+            "value": "Restore Tap speed and Ignore palm brushes to their defaults?"
           }
         }
       }
@@ -1269,14 +1293,14 @@
         }
       }
     },
-    "Tap speed goes back to what %@ ships with. The values behind Advanced are not affected.": {
-      "comment": "Body of the alert confirming Tap Tuning's Tap speed reset. Says what is not affected because the three thresholds behind Advanced have a reset of their own. %@ is the app's name.",
+    "Tap speed and Ignore palm brushes go back to what %@ ships with. The values behind Advanced are not affected.": {
+      "comment": "Body of the alert confirming the reset of Tap Tuning's own two settings. Says what is not affected because the four thresholds behind Advanced have a reset of their own. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap speed goes back to what %@ ships with. The values behind Advanced are not affected."
+            "value": "Tap speed and Ignore palm brushes go back to what %@ ships with. The values behind Advanced are not affected."
           }
         }
       }
@@ -1317,14 +1341,14 @@
         }
       }
     },
-    "The three values here go back to what %@ ships with. Tap speed is not affected.": {
-      "comment": "Body of the alert confirming Tap Tuning's Advanced reset. Says what is not affected because Tap speed is on the page behind this sheet and has a reset of its own. %@ is the app's name.",
+    "The four values here go back to what %@ ships with. Tap speed and Ignore palm brushes are not affected.": {
+      "comment": "Body of the alert confirming Tap Tuning's Advanced reset. Says what is not affected because Tap speed and the Ignore palm brushes switch are on the page behind this sheet and have a reset of their own. The four are Tap length, Finger drift, Finger timing and Ignored border. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The three values here go back to what %@ ships with. Tap speed is not affected."
+            "value": "The four values here go back to what %@ ships with. Tap speed and Ignore palm brushes are not affected."
           }
         }
       }
@@ -1424,6 +1448,10 @@
           }
         }
       }
+    },
+    "Wide": {
+      "comment": "The end of Tap Tuning's Ignored border slider where the border along the trackpad's edges is widest.",
+      "extractionState": "manual"
     },
     "Window": {
       "comment": "Title of the menu bar's Window menu.",

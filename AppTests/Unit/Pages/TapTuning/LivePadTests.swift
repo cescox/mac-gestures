@@ -18,7 +18,7 @@ import Trackpads
             xs.enumerated().map { index, x in
                 Sample(
                     touch: Touch(value: index + 1), trackpad: trackpad ?? self.trackpad,
-                    position: Position(x: x, y: 55), phase: .down
+                    position: Position(x: x, y: 55), phase: .down, size: size
                 )
             },
             at: landed
@@ -95,7 +95,10 @@ import Trackpads
         let touch = Touch(value: 1)
         func report(_ x: Double, _ phase: Sample.Phase, at time: Instant) -> [Contact] {
             _ = recogniser.read(
-                [Sample(touch: touch, trackpad: trackpad, position: Position(x: x, y: 55), phase: phase)],
+                [Sample(
+                    touch: touch, trackpad: trackpad, position: Position(x: x, y: 55),
+                    phase: phase, size: size
+                )],
                 at: time)
             return recogniser.glass
         }
@@ -170,7 +173,7 @@ import Trackpads
             (1 ... fingers).map {
                 Sample(
                     touch: Touch(value: $0), trackpad: TrackpadNumber(value: trackpad),
-                    position: Position(x: Double($0) * 30, y: 55), phase: phase
+                    position: Position(x: Double($0) * 30, y: 55), phase: phase, size: size
                 )
             }
         }

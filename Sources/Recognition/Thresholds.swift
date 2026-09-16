@@ -26,5 +26,22 @@ public struct Thresholds: Sendable, Equatable {
     /// interval is the latency.
     public var multiTapInterval: TimeInterval = 0.350
 
+    /// Whether a contact that lands along the bottom, left or right edge is kept out of every tap,
+    /// as *Ignore palm brushes*. A brush arrives with the fingers, so only where it lands tells it
+    /// apart. Off by default: a guard on for everyone would silently take a thumb that lands low on
+    /// some hands; a person whose taps count a finger too many finds the switch on the page.
+    public var isPalmGuardOn = false
+
+    /// How far in from the bottom, left and right edges the palm guard reaches, as *Ignored
+    /// border*. Leans towards catching the brush over sparing the thumb, since that is the side
+    /// where being wrong runs an action. Kept while the guard is off.
+    public var palmGuardWidth: Millimetres = 7
+
+    /// The guard in force: the width while the switch is on, none while it is off. Read here, so
+    /// nothing can apply a guard the switch has turned off.
+    public var palmGuard: PalmGuard? {
+        isPalmGuardOn ? PalmGuard(width: palmGuardWidth) : nil
+    }
+
     public init() {}
 }

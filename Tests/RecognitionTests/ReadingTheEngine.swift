@@ -36,6 +36,12 @@ extension [Outcome] {
     }
 }
 
+/// The trackpad the corpus was recorded on, the default for every authored touch.
+let corpusSize = Size(millimetresWide: 156, high: 110)
+
+/// Well clear of the palm guard.
+let middleOfTheGlass = Position(x: 78, y: 55)
+
 /// What the stream is saying, so a suite names the change and this carries the rest.
 ///
 /// One call is one whole report: a touch left out of it reads as a lift, so authoring touch by
@@ -48,9 +54,18 @@ struct Reporting {
     }
 
     private var touching: [Touching] = []
+    private let sizes: [Int: Size]
+
+    init(sizes: [Int: Size] = [:]) {
+        self.sizes = sizes
+    }
+
+    private func size(on trackpad: Int) -> Size {
+        sizes[trackpad] ?? corpusSize
+    }
 
     mutating func lands(
-        _ touches: Int..., at position: Position = Position(x: 0, y: 0), on trackpad: Int = 1
+        _ touches: Int..., at position: Position = middleOfTheGlass, on trackpad: Int = 1
     ) -> [Sample] {
         for touch in touches {
             if let index = index(of: touch, on: trackpad) {
@@ -71,7 +86,7 @@ struct Reporting {
             let left = touching.remove(at: index)
             leaving.append(Sample(
                 touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-                position: position ?? left.position, phase: .lifted
+                position: position ?? left.position, phase: .lifted, size: size(on: trackpad)
             ))
         }
         return report() + leaving
@@ -85,7 +100,7 @@ struct Reporting {
         touching.map {
             Sample(
                 touch: Touch(value: $0.touch), trackpad: TrackpadNumber(value: $0.trackpad),
-                position: $0.position, phase: .down
+                position: $0.position, phase: .down, size: size(on: $0.trackpad)
             )
         }
     }

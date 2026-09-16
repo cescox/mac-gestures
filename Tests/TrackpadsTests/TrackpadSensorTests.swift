@@ -120,6 +120,15 @@ private func reading(
         #expect(abs((samples.first?.position.y ?? 0) - halfHeight) < 1e-9)
     }
 
+    @Test func aSampleCarriesTheSizeOfTheTrackpadItWasReportedOn() {
+        let sensor = TrackpadSensor(report: { _, _, _ in })
+
+        let reported = reading(touch: 1)
+        let samples = sensor.samples(from: [reported], at: 0)
+
+        #expect(samples.first?.size == reported.size)
+    }
+
     /// Kept because nothing downstream can ask: a `TrackpadNumber` never joins the registry's
     /// `Trackpad`.
     @Test func theSensorRemembersHowBigEachTrackpadIs() {

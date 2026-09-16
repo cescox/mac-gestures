@@ -5,6 +5,15 @@ import Recognition
 /// What a recording can hold that `Replay` will not read: each stops the run, since a skipped line
 /// is a miscount nothing announces.
 @Suite struct ReplayTests {
+    /// Pinned on a trackpad that is not the corpus one, so defaulting the size could not pass.
+    @Test func aReplayedSampleCarriesTheSizeFromTheTrackpadLine() throws {
+        let events = try Replay.of("a-trackpad-of-another-size")
+
+        let samples = events.flatMap(\.samples)
+        #expect(!samples.isEmpty)
+        #expect(samples.allSatisfy { $0.size == Size(millimetresWide: 120, high: 80) })
+    }
+
     /// A reader that skipped what it could not place would replay no events and score a clean
     /// nothing.
     @Test func aReportThatNamesNoTrackpadStopsTheRun() {

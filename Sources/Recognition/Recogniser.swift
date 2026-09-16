@@ -61,8 +61,8 @@ public struct Recogniser {
 
     /// Every contact the engine has not concluded has left, each told when its group stops being
     /// able to tap. A hidden or dropped one counts: reporting it gone would make its dot leave and
-    /// return. As of the last read, never live: a caller may hold a dropped contact one report too
-    /// long.
+    /// return. One that landed inside the palm guard carries no expiry at all. As of the last read,
+    /// never live: a caller may hold a dropped contact one report too long.
     public var glass: [Contact] {
         guard let now = latest else { return [] }
 
@@ -75,7 +75,7 @@ public struct Recogniser {
         return contacts.indices.compactMap { index in
             guard isOnTheGlass(contacts[index], at: now) else { return nil }
             var contact = contacts[index]
-            contact.expires = expiry[index]
+            contact.expires = landedInTheGuard(contact) ? nil : expiry[index]
             return contact
         }
     }
@@ -106,9 +106,9 @@ public struct Recogniser {
     }
 
     /// Where this sample's contact sits: still down for that touch, else dropped or hidden, else
-    /// new. A touch number is reused across real lifts. Reopening an outlived contact on a clear
-    /// pad is provisional: `settle` may read it back as a landing. The last eligible contact, not
-    /// the first: one touch's contacts never overlap.
+    /// new. A touch number is reused across real lifts. A guarded contact that comes back keeps its
+    /// origin, so a brush rolling inward never becomes a finger. The last eligible contact, not the
+    /// first: one touch's contacts never overlap.
     private mutating func contact(for sample: Sample, at now: Instant) -> Int {
         if let down = contacts.firstIndex(where: { $0.isOf(sample) && $0.lifted == nil }) {
             return down
@@ -121,7 +121,8 @@ public struct Recogniser {
         if let dropped = contacts.lastIndex(where: {
             $0.isOf(sample) && isOnTheGlass($0, at: now)
         }) {
-            if !contacts[dropped].hidden && outlivedTheTapWindow(contacts[dropped]) {
+            if !contacts[dropped].hidden && outlivedTheTapWindow(contacts[dropped])
+                && !landedInTheGuard(contacts[dropped]) {
                 // Measured as a new visit from here; the resting contact's own travel is never
                 // published, since it can never be a tap.
                 contacts[dropped].landedAgain = now
@@ -138,13 +139,13 @@ public struct Recogniser {
         return contacts.count - 1
     }
 
-    /// Marks what this report hid: a contact gone that outlived the tap window while a younger one
-    /// is still down on its trackpad. Asked after the whole report is taken, so a same-report
-    /// landing counts.
+    /// Marks what this report hid: a contact gone that could never tap while a younger one is still
+    /// down on its trackpad. Asked after the whole report is taken, so a same-report landing
+    /// counts.
     private mutating func noteWhatWasHidden(at now: Instant) {
         for index in contacts.indices where contacts[index].lifted == now {
             let gone = contacts[index]
-            contacts[index].hidden = outlivedTheTapWindow(gone)
+            contacts[index].hidden = canNeverTap(gone)
                 && contacts.contains { isYounger($0, than: gone) }
         }
     }
@@ -153,9 +154,21 @@ public struct Recogniser {
         contact.trackpad == other.trackpad && contact.lifted == nil && contact.landed > other.landed
     }
 
+    /// Whether this contact can never be a tap: it joins no group, publishes nothing and holds
+    /// nothing back.
+    private func canNeverTap(_ contact: Contact) -> Bool {
+        outlivedTheTapWindow(contact) || landedInTheGuard(contact)
+    }
+
     private func outlivedTheTapWindow(_ contact: Contact) -> Bool {
         guard let lifted = contact.lifted else { return false }
         return lifted - contact.landed > thresholds.durationCap
+    }
+
+    /// Judged on where it landed, never where it is: a brush rolling inward stays guarded, and a
+    /// finger sliding towards the edge stays a finger, refused for its travel like any other.
+    private func landedInTheGuard(_ contact: Contact) -> Bool {
+        thresholds.palmGuard?.covers(contact.origin, on: contact.size) ?? false
     }
 
     /// Lifts every contact the report left out, after `take`: a report lists every touch on the
@@ -179,9 +192,9 @@ public struct Recogniser {
         /// Indices into `contacts`.
         let held: [Int]
         let lastLift: Instant
-        /// Whether a member outlived the tap window. Such a group can never be a tap, so it holds
-        /// nothing back and is kept a dropout interval past its lift for its touch to reopen.
-        let outlived: Bool
+        /// Whether a member can never tap. Such a group holds nothing back and is kept a dropout
+        /// interval past its lift for its touch to reopen.
+        let canNeverTap: Bool
         /// Whether the trackpad hid a member rather than the finger leaving.
         let hidden: Bool
     }
@@ -191,7 +204,7 @@ public struct Recogniser {
         return groups(of: lifted, joinedBy: ofOneTap).map { held in
             Settling(
                 held: held, lastLift: lastLift(of: held.map { contacts[$0] }),
-                outlived: held.contains { outlivedTheTapWindow(contacts[$0]) },
+                canNeverTap: held.contains { canNeverTap(contacts[$0]) },
                 hidden: held.contains { contacts[$0].hidden }
             )
         }
@@ -202,7 +215,7 @@ public struct Recogniser {
     /// never another's. A hidden one waits while a younger contact is down on its trackpad. It
     /// settles no earlier than an outlived contact that returned with it and left with it.
     private func settles(_ group: Settling) -> Instant? {
-        if group.outlived {
+        if group.canNeverTap {
             // Members sit in landing order, so the first is what "younger" is measured from.
             let first = contacts[group.held[0]]
             if group.hidden, contacts.contains(where: { isYounger($0, than: first) }) { return nil }
@@ -210,7 +223,7 @@ public struct Recogniser {
         }
         var due = mayFlickerBack(group) ? group.lastLift + Self.dropoutInterval : group.lastLift
         for other in settling
-        where other.outlived && other.held.contains(where: { returnedWith(contacts[$0], group) }) {
+        where other.canNeverTap && other.held.contains(where: { returnedWith(contacts[$0], group) }) {
             due = max(due, settles(other) ?? other.lastLift + Self.dropoutInterval)
         }
         return due
@@ -241,11 +254,11 @@ public struct Recogniser {
     /// and is read back as a landing.
     private mutating func settle(at now: Instant) -> [Outcome] {
         let held = settling
-        for group in held where group.outlived {
+        for group in held where group.canNeverTap {
             guard let due = settles(group), due <= now else { continue }
             for index in group.held {
                 guard let landedAgain = contacts[index].landedAgain,
-                    held.contains(where: { !$0.outlived && returnedWith(contacts[index], $0) })
+                    held.contains(where: { !$0.canNeverTap && returnedWith(contacts[index], $0) })
                 else { continue }
                 contacts[index].landed = landedAgain
                 contacts[index].landedAgain = nil
@@ -269,7 +282,8 @@ public struct Recogniser {
     /// is then the one refusal published, and only where it is the whole reason it failed.
     private mutating func judge(_ members: [Contact]) -> [Outcome] {
         let tap = Tap(contacts: members)
-        guard tap.duration <= thresholds.durationCap else { return [] }
+        guard !members.contains(where: landedInTheGuard), tap.duration <= thresholds.durationCap
+        else { return [] }
         guard tap.travel <= thresholds.travelCap else {
             return [.travelled(tap.travel, at: tap.lifted)]
         }
@@ -302,7 +316,7 @@ public struct Recogniser {
     /// joining tap, so the count waits. Anything still down cannot be, and nor can one that can
     /// never tap.
     private func isHeldBack(_ pending: PendingGesture) -> Bool {
-        settling.contains { !$0.outlived && $0.lastLift <= pending.fires }
+        settling.contains { !$0.canNeverTap && $0.lastLift <= pending.fires }
     }
 
     /// Fires what is being counted, stamped at the instant that settled it.
@@ -322,9 +336,11 @@ public struct Recogniser {
         return landedTogether(a, b) && abs(left - right) <= thresholds.togetherInterval
     }
 
-    /// The landing half alone, for contacts that have not lifted yet.
+    /// The landing half alone, for contacts that have not lifted yet. One that landed inside the
+    /// palm guard joins nothing: a brush arrives with the fingers and would otherwise be counted.
     private func landedTogether(_ a: Contact, _ b: Contact) -> Bool {
         a.trackpad == b.trackpad && abs(a.landed - b.landed) <= thresholds.togetherInterval
+            && !landedInTheGuard(a) && !landedInTheGuard(b)
     }
 
     /// Returned in the order each group's first member appears, members in the order opened.

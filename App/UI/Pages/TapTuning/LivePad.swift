@@ -9,6 +9,8 @@ import Trackpads
 struct LivePad: View {
     let monitor: TrackpadMonitor
     let reported: Reported
+    /// What the engine is judging by, for the one part the pad draws: the palm guard.
+    let thresholds: Thresholds
 
     /// When the pad last looked at what was running out. Moved by the wake-ups alone: a report says
     /// nothing about a deadline arriving.
@@ -24,7 +26,8 @@ struct LivePad: View {
         return Pad(
             dots: Self.dots(
                 glass, acknowledged, sizes: monitor.sizes, at: now, date: monitor.date(of:)),
-            rings: Self.rings(acknowledged, sizes: monitor.sizes))
+            rings: Self.rings(acknowledged, sizes: monitor.sizes),
+            palmGuard: thresholds.palmGuard)
             .task(id: Running(glass: glass, acknowledged: acknowledged)) {
                 await lookAgain(at: deadlines(glass, acknowledged))
             }

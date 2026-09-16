@@ -1,9 +1,8 @@
 import SwiftUI
 
-/// Tap Tuning's own row: Tap speed, the one threshold set on the page itself, and the button that
-/// opens the rest. Binds to the owner and constructs nothing: a fresh `Thresholds()` would carry
-/// the shipped defaults, not what a slider was moved to. Only a restore constructs one. A change
-/// reaches `TrackpadMonitor` through `settingsStore.settings.thresholds`'s own `didSet`.
+/// Tap Tuning's own rows: Tap speed, the palm-brush switch, and the button that opens the rest.
+/// Binds to the owner and builds no `Thresholds` of its own: a fresh one would carry defaults, not
+/// what a slider was set to.
 struct ThresholdControls: View {
     @Bindable var settingsStore: SettingsStore
 
@@ -13,8 +12,8 @@ struct ThresholdControls: View {
         VStack(spacing: 0) {
             Form {
                 Section {
-                    // Inside the row, against the title's leading edge, as `ThresholdRow` draws the
-                    // others; a section footer would sit outside the box.
+                    // Inside the row, as `ThresholdRow` draws the others; a section footer would
+                    // sit outside the box.
                     VStack(alignment: .leading) {
                         LabeledContent {
                             // Icons beside the track, words under it, as macOS labels Double-click
@@ -35,24 +34,30 @@ struct ThresholdControls: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    VStack(alignment: .leading) {
+                        Toggle(TapSwitch.palmGuard.title, isOn: isPalmGuardOn)
+                        Text(TapSwitch.palmGuard.caption)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .boxed()
             // Below the box: neither is a setting, so a row inside it would read as one.
             HStack {
                 ThresholdDefaultsButton(
-                    group: TapThreshold.onThePage,
+                    group: ThresholdGroup.onThePage,
                     thresholds: $settingsStore.settings.thresholds,
                     question: Text(
-                        "Restore the default Tap speed?",
-                        comment: "Title of the alert confirming Tap Tuning's Tap speed reset."
+                        "Restore Tap speed and Ignore palm brushes to their defaults?",
+                        comment: "Title of the alert confirming the reset of Tap Tuning's own two settings, Tap speed and the Ignore palm brushes switch."
                     ),
                     message: Text(
-                        "Tap speed goes back to what \(Bundle.main.name) ships with. The values behind Advanced are not affected.",
+                        "Tap speed and Ignore palm brushes go back to what \(Bundle.main.name) ships with. The values behind Advanced are not affected.",
                         comment: """
-                            Body of the alert confirming Tap Tuning's Tap speed reset. Says what is \
-                            not affected because the three thresholds behind Advanced have a reset \
-                            of their own. %@ is the app's name.
+                            Body of the alert confirming the reset of Tap Tuning's own two settings. \
+                            Says what is not affected because the four thresholds behind Advanced \
+                            have a reset of their own. %@ is the app's name.
                             """
                     )
                 )
@@ -92,5 +97,12 @@ struct ThresholdControls: View {
             get: { TapThreshold.multiTapInterval.displayed(in: settingsStore.settings.thresholds) },
             set: { TapThreshold.multiTapInterval.set($0, in: &settingsStore.settings.thresholds) }
         ))
+    }
+
+    private var isPalmGuardOn: Binding<Bool> {
+        Binding(
+            get: { TapSwitch.palmGuard.isOn(in: settingsStore.settings.thresholds) },
+            set: { TapSwitch.palmGuard.set($0, in: &settingsStore.settings.thresholds) }
+        )
     }
 }

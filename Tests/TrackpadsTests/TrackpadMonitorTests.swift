@@ -33,17 +33,19 @@ final class HandWoundClock: Scheduling {
     }
 }
 
+private let size = Size(millimetresWide: 156, high: 110)
+
 private func down(_ touch: Int, at x: Double = 20, on trackpad: Int = 1) -> Sample {
     Sample(
         touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-        position: Position(x: x, y: 20), phase: .down
+        position: Position(x: x, y: 20), phase: .down, size: size
     )
 }
 
 private func up(_ touch: Int, at x: Double = 20, on trackpad: Int = 1) -> Sample {
     Sample(
         touch: Touch(value: touch), trackpad: TrackpadNumber(value: trackpad),
-        position: Position(x: x, y: 20), phase: .lifted
+        position: Position(x: x, y: 20), phase: .lifted, size: size
     )
 }
 

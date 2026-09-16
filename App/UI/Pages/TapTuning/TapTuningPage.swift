@@ -14,7 +14,9 @@ struct TapTuningPage: View {
     var body: some View {
         PageLayout {
             VStack {
-                LivePad(monitor: monitor, reported: reported)
+                LivePad(
+                    monitor: monitor, reported: reported,
+                    thresholds: settingsStore.settings.thresholds)
                 Readout(monitor: monitor, reported: reported, listening: listening)
                     .frame(width: Pad.drawnSize.width, alignment: .center)
             }

@@ -1,6 +1,6 @@
 import AppKit
+import Recognition
 import SwiftUI
-import Trackpads
 
 /// The trackpad's glass, and what is on it: a dot for each contact, and the rings taps have shed.
 /// Every duration and curve lives here, so a live pad and a demonstration cannot draw the same
@@ -38,6 +38,8 @@ struct Pad: View {
     /// A list: taps overlap as the ordinary case, since a double tap's second fires while the
     /// first's ring is still flying, and none replaces or truncates another.
     let rings: [Ring]
+    /// The engine's palm guard, or nil while it is off.
+    let palmGuard: PalmGuard?
 
     // MARK: - What a caller has to know about the pad's own clock
 
@@ -84,8 +86,8 @@ struct Pad: View {
 
     /// A Magic Trackpad's proportions. Several trackpads can be attached at once, so the pad
     /// pictures none in particular: following whichever spoke last would resize it as attention
-    /// moved between them.
-    private static let reservedProportions = Size(millimetresWide: 156, high: 110)
+    /// moved between them. Not `private`: `GuardedArea` draws at the same scale.
+    static let reservedProportions = Size(millimetresWide: 156, high: 110)
 
     // MARK: - Durations, and the curves they are run on
 
@@ -102,12 +104,18 @@ struct Pad: View {
     /// information, and smearing it reads as no moment at all.
     static let membershipFades: TimeInterval = 0.20
 
-    /// A dot arriving, and a dot leaving. Interrupted rather than restarted: a lift mid-arrival
-    /// reverses from the opacity reached, so a dot never brightens by leaving. A dot arriving
-    /// already acknowledging a tap arrives lit, taking over from the fingers that made it.
+    /// Anything appearing on or leaving the glass. One transition, so a lift mid-arrival reverses
+    /// from the opacity reached and a dot never brightens by leaving.
+    fileprivate static let fading: AnyTransition = .asymmetric(
+        insertion: .opacity.animation(.easeInOut(duration: fadeIn)),
+        removal: .opacity.animation(.easeInOut(duration: fadeOut)))
+
+    /// A dot arriving or leaving: `fading`, except that a dot arriving already acknowledging a tap
+    /// arrives lit, taking over from the fingers that made it.
     fileprivate static func presence(acknowledging: Bool) -> AnyTransition {
-        .asymmetric(
-            insertion: acknowledging ? .identity : .opacity.animation(.easeInOut(duration: fadeIn)),
+        guard acknowledging else { return fading }
+        return .asymmetric(
+            insertion: .identity,
             removal: .opacity.animation(.easeInOut(duration: fadeOut)))
     }
 
@@ -137,6 +145,9 @@ struct Pad: View {
         static let softness: CGFloat = 0.10
     }
 
+    /// The one grey on the pad, shared by an unlit dot and `GuardedArea`'s hatching.
+    static let grey = Color(nsColor: .systemGray)
+
     /// An unlit dot's opacity, so a contact that can no longer tap does not hold the eye. On the
     /// alpha, so it works over any background.
     private static let greyDrawsAt: CGFloat = 0.5
@@ -144,7 +155,7 @@ struct Pad: View {
     /// A dot's colour: the user's accent when lit, grey when not. Resolved as the view draws, so
     /// a changed accent applies without a relaunch.
     fileprivate static func colour(lit: Bool) -> Color {
-        guard lit else { return Color(nsColor: .systemGray).opacity(greyDrawsAt) }
+        guard lit else { return grey.opacity(greyDrawsAt) }
         let raw = NSColor.controlAccentColor.usingColorSpace(.sRGB) ?? .systemBlue
         return Color(nsColor: raw.blended(withFraction: 0.14, of: .white) ?? raw)
     }
@@ -156,6 +167,10 @@ struct Pad: View {
 
     var body: some View {
         ZStack {
+            // Present only with a guard, so it fades in and out but a change of width redraws.
+            if let palmGuard {
+                GuardedArea(of: palmGuard).transition(Self.fading)
+            }
             ForEach(dots) { DrawnDot(dot: $0) }
             // Over the dots: a ring travels out across whatever is beside it.
             ForEach(rings) { DrawnRing(at: $0.at) }
