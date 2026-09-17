@@ -1,6 +1,6 @@
 import Foundation
 // Scoped, because `SwiftUI` declares a `Gesture` of its own.
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import struct Recognition.Millimetres
 import class SwiftUI.ImageRenderer
 import struct SwiftUI.ProposedViewSize
@@ -57,8 +57,8 @@ import Testing
         let now = Date()
         return [
             Statement(said: now, heard: now, reading: .invitation),
-            Statement(said: now, heard: now, reading: .counting(Gesture(fingers: 3, taps: 2))),
-            Statement(said: now, heard: now, reading: .fired(Gesture(fingers: 3, taps: 2))),
+            Statement(said: now, heard: now, reading: .counting(Gesture.taps(fingers: 3, count: 2))),
+            Statement(said: now, heard: now, reading: .fired(Gesture.taps(fingers: 3, count: 2))),
             Statement(said: now, heard: now, reading: .travelled(Millimetres(18))),
             Statement(said: now, heard: now, reading: .disabled),
         ]

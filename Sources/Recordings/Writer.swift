@@ -126,15 +126,14 @@ public extension Recording {
                 append(Line.Mark(
                     at: at.value, mark: "tap", reason: nil, fingers: tap.fingers, taps: nil
                 ))
-            case let .travelled(distance, at):
+            case let .refused(stroke, at):
                 append(Line.Mark(
                     at: at.value, mark: "travelled",
-                    reason: String(format: "%.1f mm", distance.value), fingers: nil, taps: nil
+                    reason: String(format: "%.1f mm", stroke.travel.value), fingers: nil, taps: nil
                 ))
-            case let .gesture(gesture, at):
+            case let .fired(.taps(fingers, count), at):
                 append(Line.Mark(
-                    at: at.value, mark: "gesture", reason: nil,
-                    fingers: gesture.fingers, taps: gesture.taps
+                    at: at.value, mark: "gesture", reason: nil, fingers: fingers, taps: count
                 ))
             }
         }

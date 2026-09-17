@@ -6,11 +6,12 @@ import Testing
 @MainActor
 @Suite struct PerformerTests {
     /// A refusal is not a gesture, and neither is a tap: firing on one would fire twice per double
-    /// tap. The tap half cannot be exercised here: only the engine builds a `Tap`.
+    /// tap.
     @Test func anOutcomeThatIsNotAGestureFiresNothing() {
         let watched = Watched(bound: { _ in .middleClick })
 
-        watched.performer.heard(.travelled(9, at: 0))
+        watched.performer.heard(.tap(Settled.tap(fingers: 3), at: 0))
+        watched.performer.heard(.refused(Settled.refusal(travelling: 9), at: 0))
 
         #expect(watched.isSilent)
     }
@@ -19,18 +20,18 @@ import Testing
     @Test func aGestureWithNothingBoundDoesNothing() {
         let watched = Watched(bound: { _ in nil })
 
-        watched.performer.heard(.gesture(Gesture(fingers: 1, taps: 1), at: 0))
+        watched.performer.heard(.fired(Gesture.taps(fingers: 1, count: 1), at: 0))
 
         #expect(watched.isSilent)
     }
 
     @Test func theActionBoundToTheGestureThatFiredIsTheOneRun() {
-        let watched = Watched(bound: { $0 == Gesture(fingers: 4, taps: 2) ? .middleClick : nil })
+        let watched = Watched(bound: { $0 == Gesture.taps(fingers: 4, count: 2) ? .middleClick : nil })
 
-        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 2), at: 0))
+        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 2), at: 0))
         #expect(watched.middleClicks == 0)
 
-        watched.performer.heard(.gesture(Gesture(fingers: 4, taps: 2), at: 0))
+        watched.performer.heard(.fired(Gesture.taps(fingers: 4, count: 2), at: 0))
         #expect(watched.middleClicks == 1)
     }
 
@@ -79,17 +80,17 @@ import Testing
         let lookUp = SystemGesture.taking { $0.fingers == 3 }
         let watched = Watched(bound: { _ in .middleClick }, owner: { _ in lookUp })
 
-        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 1), at: 0))
+        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
 
         #expect(watched.isSilent)
         #expect(
-            watched.withheld == [Withheld(gesture: Gesture(fingers: 3, taps: 1), by: "Look up")])
+            watched.withheld == [Withheld(gesture: Gesture.taps(fingers: 3, count: 1), by: "Look up")])
     }
 
     @Test func aBoundGestureNobodyOwnsIsPerformed() {
         let watched = Watched(bound: { _ in .middleClick }, owner: { _ in nil })
 
-        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 1), at: 0))
+        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
 
         #expect(watched.middleClicks == 1)
         #expect(watched.withheld.isEmpty)
@@ -99,7 +100,7 @@ import Testing
         let lookUp = SystemGesture.taking { _ in true }
         let watched = Watched(bound: { _ in nil }, owner: { _ in lookUp })
 
-        watched.performer.heard(.gesture(Gesture(fingers: 3, taps: 1), at: 0))
+        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
 
         #expect(watched.isSilent)
         #expect(watched.withheld.isEmpty)

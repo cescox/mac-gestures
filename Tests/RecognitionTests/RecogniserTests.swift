@@ -22,7 +22,7 @@ import Recognition
 
         let fires = Instant(0.079) + Thresholds().multiTapInterval
         #expect(recogniser.nextRead == fires)
-        #expect(recogniser.read([], at: fires).gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(recogniser.read([], at: fires).fired == [Gesture.taps(fingers: 3, count: 1)])
     }
 
     @Test func contactsLandingFurtherApartThanTheIntervalAreNotOneTap() {
@@ -91,7 +91,7 @@ import Recognition
             [up(1, at: Position(x: 60, y: 50)), up(2, at: Position(x: 80, y: 50))], at: 0.07
         )
         #expect(settled.taps.isEmpty)
-        #expect(settled.travels == [Millimetres(20)])
+        #expect(settled.refused.map(\.travel) == [Millimetres(20)])
     }
 
     /// A hold, unlike a swipe, publishes nothing at all.
@@ -163,7 +163,7 @@ import Recognition
         _ = recogniser.read([down(1, at: Position(x: 40, y: 50)), down(2)], at: 0)
         _ = recogniser.read([down(2)], at: 0.030)
 
-        let past = Instant(0.030 + Recogniser.dropoutInterval + 0.010)
+        let past = Instant(0.030 + Glass.dropoutInterval + 0.010)
         _ = recogniser.read([down(1, at: Position(x: 49, y: 50)), down(2)], at: past)
 
         let returned = recogniser.glass.first { $0.touch == Touch(value: 1) }
@@ -180,7 +180,7 @@ import Recognition
 
         _ = recogniser.read([down(1), down(2)], at: 0)
         _ = recogniser.read([down(2)], at: 0.050)
-        _ = recogniser.read([down(2)], at: Instant(0.050) + Recogniser.dropoutInterval)
+        _ = recogniser.read([down(2)], at: Instant(0.050) + Glass.dropoutInterval)
 
         #expect(recogniser.glass.map(\.touch) == [Touch(value: 2)])
     }
@@ -252,7 +252,7 @@ import Recognition
         settled += recogniser.everythingStillOwed()
 
         #expect(settled.taps.map(\.fingers) == [2, 2])
-        #expect(settled.gestures == [Gesture(fingers: 2, taps: 2)])
+        #expect(settled.fired == [Gesture.taps(fingers: 2, count: 2)])
     }
 
     /// Only a younger contact can hide one: a resting thumb is older than every tap beside it, so
@@ -350,7 +350,7 @@ import Recognition
 
         let fires = Instant(0.390) + Thresholds().multiTapInterval
         #expect(recogniser.nextRead == fires)
-        #expect(recogniser.read([], at: fires).gestures == [Gesture(fingers: 2, taps: 1)])
+        #expect(recogniser.read([], at: fires).fired == [Gesture.taps(fingers: 2, count: 1)])
     }
 
     // MARK: - The return that stays gone
@@ -370,7 +370,7 @@ import Recognition
         settled += recogniser.read(stream.lands(1, 2, 3, 4, 5), at: 0.515)
         settled += recogniser.read(stream.lifts(1, 2, 3, 4, 5), at: 0.545)
         #expect(settled.taps.map(\.fingers) == [4])
-        #expect(recogniser.nextRead == Instant(0.545) + Recogniser.dropoutInterval)
+        #expect(recogniser.nextRead == Instant(0.545) + Glass.dropoutInterval)
 
         settled += recogniser.everythingStillOwed()
 
@@ -412,7 +412,7 @@ import Recognition
         settled += recogniser.read(stream.lifts(5), at: 0.500)
         settled += recogniser.read(stream.lands(1, 2, 3, 4, 5), at: 0.515)
         settled += recogniser.read(stream.lifts(2, 3, 4, 5), at: 0.545)
-        #expect(recogniser.nextRead == Instant(0.545) + Recogniser.dropoutInterval)
+        #expect(recogniser.nextRead == Instant(0.545) + Glass.dropoutInterval)
 
         settled += recogniser.read([], at: 1.000)
         #expect(settled.taps.map(\.fingers) == [4, 3])
@@ -443,7 +443,7 @@ import Recognition
         _ = recogniser.read(stream.lands(3, 4, 5), at: joining - held)
         _ = recogniser.read(stream.lifts(3, 4), at: joining)
 
-        #expect(recogniser.everythingStillOwed().gestures == [Gesture(fingers: 2, taps: 2)])
+        #expect(recogniser.everythingStillOwed().fired == [Gesture.taps(fingers: 2, count: 2)])
     }
 
     @Test func aTapOfAnotherFingerCountDisplacesTheGestureBeingCounted() {
@@ -454,7 +454,7 @@ import Recognition
         answered += tapping.tap(3, landing: 0.200, lifting: 0.270, through: &recogniser)
         answered += recogniser.everythingStillOwed()
 
-        #expect(answered.gestures == [Gesture(fingers: 2, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.fired == [Gesture.taps(fingers: 2, count: 1), Gesture.taps(fingers: 3, count: 1)])
     }
 
     /// The count carries its trackpad, so the same finger count on the other pad displaces it.
@@ -466,7 +466,7 @@ import Recognition
         answered += tapping.tap(2, landing: 0.200, lifting: 0.270, on: 2, through: &recogniser)
         answered += recogniser.everythingStillOwed()
 
-        #expect(answered.gestures == [Gesture(fingers: 2, taps: 1), Gesture(fingers: 2, taps: 1)])
+        #expect(answered.fired == [Gesture.taps(fingers: 2, count: 1), Gesture.taps(fingers: 2, count: 1)])
     }
 
     /// Without the wait this is two single taps, running the single-tap action twice.
@@ -490,8 +490,8 @@ import Recognition
         _ = recogniser.read(stream.lands(3, 4), at: deadline - 0.005 - held)
         _ = recogniser.read(stream.lifts(3, 4), at: deadline - 0.005)
 
-        #expect(recogniser.read([], at: deadline).gestures.isEmpty)
-        #expect(recogniser.everythingStillOwed().gestures == [Gesture(fingers: 2, taps: 2)])
+        #expect(recogniser.read([], at: deadline).fired.isEmpty)
+        #expect(recogniser.everythingStillOwed().fired == [Gesture.taps(fingers: 2, count: 2)])
     }
 
     // MARK: - The readings
@@ -526,7 +526,7 @@ import Recognition
 
         _ = recogniser.read(stream.lands(1, 2), at: 0)
         _ = recogniser.read(stream.lifts(1), at: 0.05)
-        _ = recogniser.read(stream.lands(2), at: Instant(0.05) + Recogniser.dropoutInterval)
+        _ = recogniser.read(stream.lands(2), at: Instant(0.05) + Glass.dropoutInterval)
 
         #expect(recogniser.glass.map(\.touch) == [Touch(value: 2)])
         #expect(recogniser.glass.map(\.expires) == [0.250])
@@ -557,7 +557,7 @@ import Recognition
         _ = recogniser.read(stream.lifts(1), at: 0.050)
         #expect(recogniser.glass.map(\.touch) == [Touch(value: 1), Touch(value: 2)])
 
-        _ = recogniser.read(stream.lands(2), at: Instant(0.050) + Recogniser.dropoutInterval)
+        _ = recogniser.read(stream.lands(2), at: Instant(0.050) + Glass.dropoutInterval)
         #expect(recogniser.glass.map(\.touch) == [Touch(value: 2)])
     }
 
@@ -583,7 +583,7 @@ import Recognition
 
         _ = recogniser.read(stream.lifts(1), at: 0.050)
         _ = recogniser.read(stream.lifts(2), at: 0.079)
-        #expect(recogniser.nextRead == Instant(0.079) + Recogniser.dropoutInterval)
+        #expect(recogniser.nextRead == Instant(0.079) + Glass.dropoutInterval)
 
         let settled = recogniser.read(stream.lifts(3), at: 0.100)
 
@@ -626,8 +626,8 @@ import Recognition
         settled += recogniser.everythingStillOwed()
 
         #expect(settled.taps.map(\.fingers) == [3, 3])
-        #expect(settled.gestures == [Gesture(fingers: 3, taps: 2)])
-        #expect(settled.travels.isEmpty)
+        #expect(settled.fired == [Gesture.taps(fingers: 3, count: 2)])
+        #expect(settled.refused.map(\.travel).isEmpty)
     }
 
     @Test func aBrushStillDownWhenTheFingersLiftHoldsNothingBack() {
@@ -641,7 +641,7 @@ import Recognition
         #expect(settled.taps.map(\.fingers) == [4])
         #expect(settled.instants == [0.060])
         #expect(later.taps.isEmpty)
-        #expect(later.travels.isEmpty)
+        #expect(later.refused.map(\.travel).isEmpty)
     }
 
     // MARK: - The palm guard
@@ -685,7 +685,7 @@ import Recognition
         let settled = recogniser.read(stream.lifts(1, 2, 3, 4, 9), at: 0.060)
 
         #expect(settled.taps.map(\.fingers) == [4])
-        #expect(settled.travels.isEmpty)
+        #expect(settled.refused.map(\.travel).isEmpty)
     }
 
     /// A finger landing outside the guard and sliding in is a member throughout: read as a lift, a
@@ -698,7 +698,7 @@ import Recognition
         let settled = recogniser.read(stream.lifts(1) + stream.lifts(2, at: Self.brush), at: 0.060)
 
         #expect(settled.taps.isEmpty)
-        #expect(settled.travels == [Millimetres(18)])
+        #expect(settled.refused.map(\.travel) == [Millimetres(18)])
     }
 
     /// A guarded contact's origin is what guards it, so a rested brush returning further in must
@@ -716,7 +716,7 @@ import Recognition
         settled += recogniser.everythingStillOwed()
 
         #expect(settled.taps.map(\.fingers) == [4])
-        #expect(settled.gestures == [Gesture(fingers: 4, taps: 1)])
+        #expect(settled.fired == [Gesture.taps(fingers: 4, count: 1)])
     }
 
     /// It is never a one-finger tap, so a double tap with a brush after it still fires as a double.
@@ -733,7 +733,7 @@ import Recognition
         settled += recogniser.everythingStillOwed()
 
         #expect(settled.taps.map(\.fingers) == [3, 3])
-        #expect(settled.gestures == [Gesture(fingers: 3, taps: 2)])
+        #expect(settled.fired == [Gesture.taps(fingers: 3, count: 2)])
     }
 
     /// A guarded contact never had a window to run out, so it has no expiry and draws unlit.
@@ -819,7 +819,7 @@ import Recognition
         let answered = tapping.tap(3, landing: 0, lifting: 0.070, through: &recogniser)
 
         #expect(answered.taps.map(\.fingers) == [3])
-        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(answered.fired == [Gesture.taps(fingers: 3, count: 1)])
         #expect(answered.instants == [0.070, 0.070])
         #expect(recogniser.pending == nil)
         #expect(recogniser.nextRead == nil)
@@ -835,7 +835,7 @@ import Recognition
         answered += tapping.tap(3, landing: 0.200, lifting: 0.270, through: &recogniser)
         answered += recogniser.everythingStillOwed()
 
-        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.fired == [Gesture.taps(fingers: 3, count: 1), Gesture.taps(fingers: 3, count: 1)])
         #expect(answered.instants == [0.070, 0.070, 0.270, 0.270])
     }
 
@@ -846,7 +846,7 @@ import Recognition
         var answered = tapping.tap(3, landing: 0, lifting: 0.070, on: 1, through: &recogniser)
         answered += tapping.tap(3, landing: 0.200, lifting: 0.270, on: 2, through: &recogniser)
 
-        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.fired == [Gesture.taps(fingers: 3, count: 1), Gesture.taps(fingers: 3, count: 1)])
         #expect(answered.taps.map(\.trackpad) == [TrackpadNumber(value: 1), TrackpadNumber(value: 2)])
     }
 
@@ -861,7 +861,7 @@ import Recognition
         let fires = Instant(0.070) + Thresholds().multiTapInterval
         #expect(recogniser.nextRead == fires)
         let fired = recogniser.read([], at: fires)
-        #expect(fired.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(fired.fired == [Gesture.taps(fingers: 3, count: 1)])
         #expect(fired.instants == [fires])
     }
 
@@ -874,7 +874,7 @@ import Recognition
         recogniser.set(thresholds: Self.singles)
         let answered = tapping.tap(3, landing: 0.200, lifting: 0.270, through: &recogniser)
 
-        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.fired == [Gesture.taps(fingers: 3, count: 1), Gesture.taps(fingers: 3, count: 1)])
         #expect(answered.instants == [0.270, 0.270, 0.270])
         #expect(recogniser.pending == nil)
     }
@@ -888,8 +888,8 @@ import Recognition
 
         _ = recogniser.read(stream.lands(1, 2, at: Position(x: 40, y: 50)), at: 0)
         let swiped = recogniser.read(stream.lifts(1, 2, at: Position(x: 60, y: 50)), at: 0.070)
-        #expect(swiped.travels == [Millimetres(20)])
-        #expect(swiped.gestures.isEmpty)
+        #expect(swiped.refused.map(\.travel) == [Millimetres(20)])
+        #expect(swiped.fired.isEmpty)
 
         _ = recogniser.read(stream.lands(3, 4), at: 1)
         _ = recogniser.read(stream.lifts(3, 4), at: 1.300)
@@ -898,7 +898,7 @@ import Recognition
         _ = recogniser.read(stream.lands(5, 6, 7, 8) + stream.lands(9, at: Self.brush), at: 2)
         let brushed = recogniser.read(stream.lifts(5, 6, 7, 8, 9), at: 2.060)
         #expect(brushed.taps.map(\.fingers) == [4])
-        #expect(brushed.gestures == [Gesture(fingers: 4, taps: 1)])
+        #expect(brushed.fired == [Gesture.taps(fingers: 4, count: 1)])
     }
 
     /// Multiple taps switched off; they ship on, so every test of the switch says so.

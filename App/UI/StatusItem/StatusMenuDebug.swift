@@ -23,7 +23,7 @@ final class StatusMenuDebug {
 
     /// Only a gesture shows here: a tap and a swipe are steps toward one.
     func record(_ outcome: Outcome) {
-        if case let .gesture(gesture, _) = outcome { lastGesture = gesture }
+        if case let .fired(gesture, _) = outcome { lastGesture = gesture }
     }
 
     func record(_ notice: Notice) {

@@ -11,17 +11,17 @@ import Recognition
     func aRunsTapsAreTheGestureItsNameSays(_ run: Run) throws {
         let outcomes = try score(run.recording)
         let sizes = Dictionary(grouping: outcomes.taps.map(\.fingers), by: { $0 }).mapValues(\.count)
-        let gestures = Dictionary(grouping: outcomes.gestures, by: { $0 }).mapValues(\.count)
+        let gestures = Dictionary(grouping: outcomes.fired, by: { $0 }).mapValues(\.count)
 
         #expect(sizes == run.sizes)
-        #expect(gestures.values.max() == gestures[Gesture(fingers: run.fingers, taps: run.tapsEach)])
+        #expect(gestures.values.max() == gestures[Gesture.taps(fingers: run.fingers, count: run.tapsEach)])
     }
 
     /// Nothing the app offers may fire in runs of ordinary use. One and two fingers are pointing
     /// and scrolling, so a gesture of one or two is not a false fire.
     @Test(arguments: ["hand-planted", "scrolling-and-pointing", "typing"])
     func aRunOfOrdinaryUseFiresNothingTheAppOffers(_ recording: String) throws {
-        let fired = try score(recording).gestures.filter { Run.offered.contains($0.fingers) }
+        let fired = try score(recording).fired.filter { Run.offered.contains($0.fingers) }
 
         #expect(fired.isEmpty)
     }
@@ -60,8 +60,8 @@ import Recognition
         let unguarded = try score(recording, by: off)
 
         #expect(guarded.taps.map(\.fingers) == unguarded.taps.map(\.fingers))
-        #expect(guarded.gestures == unguarded.gestures)
-        #expect(guarded.travels == unguarded.travels)
+        #expect(guarded.fired == unguarded.fired)
+        #expect(guarded.refused.map(\.travel) == unguarded.refused.map(\.travel))
         #expect(guarded.instants == unguarded.instants)
     }
 
@@ -71,11 +71,11 @@ import Recognition
         let atOnce = try score(recording, by: Self.singles)
 
         #expect(atOnce.taps.map(\.fingers) == counted.taps.map(\.fingers))
-        #expect(atOnce.travels == counted.travels)
-        #expect(atOnce.gestures == atOnce.taps.map { Gesture(fingers: $0.fingers, taps: 1) })
+        #expect(atOnce.refused.map(\.travel) == counted.refused.map(\.travel))
+        #expect(atOnce.fired == atOnce.taps.map { Gesture.taps(fingers: $0.fingers, count: 1) })
 
         let lifts = atOnce.compactMap { if case let .tap(_, at) = $0 { at } else { nil } }
-        let fired = atOnce.compactMap { if case let .gesture(_, at) = $0 { at } else { nil } }
+        let fired = atOnce.compactMap { if case let .fired(_, at) = $0 { at } else { nil } }
         #expect(lifts == counted.compactMap { if case let .tap(_, at) = $0 { at } else { nil } })
         #expect(fired == lifts)
     }
@@ -87,7 +87,7 @@ import Recognition
 
         // Three refusals: one per swipe, and the leftover contact, judged on its own and refused
         // like them.
-        #expect(outcomes.travels.count == 3)
+        #expect(outcomes.refused.map(\.travel).count == 3)
         // Nothing here is a tap: both swipes and what they leave behind are refused.
         #expect(outcomes.taps.isEmpty)
     }
@@ -110,7 +110,7 @@ import Recognition
             }
         }
 
-        #expect(apart > Recogniser.fingerSpacing, "two touches were \(apart.value) mm apart")
+        #expect(apart > Glass.fingerSpacing, "two touches were \(apart.value) mm apart")
         // A rule that brings two fingers nearer shows up here, not as the guard accepting another
         // finger.
         #expect(apart > 15, "the closest two touches got was \(apart.value) mm")

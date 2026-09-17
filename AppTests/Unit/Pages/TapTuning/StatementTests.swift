@@ -23,18 +23,18 @@ import Testing
         for tap in 1...3 {
             statement = statement.after(
                 tapped(fingers: 3),
-                pending: Gesture(fingers: 3, taps: tap),
+                pending: Gesture.taps(fingers: 3, count: tap),
                 at: opened + Double(tap) * 0.15
             )
         }
         let pushed = statement.said
 
         statement = statement.after(
-            fired(Gesture(fingers: 3, taps: 3)), pending: nil, at: opened + 0.8)
+            fired(Gesture.taps(fingers: 3, count: 3)), pending: nil, at: opened + 0.8)
 
         #expect(statement.said == pushed)
         #expect(pushed == opened + 0.15)
-        #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 3)))
+        #expect(isFired(statement.reading, Gesture.taps(fingers: 3, count: 3)))
     }
 
     /// `heard` is what the ring drains from and `Readout` measures its silence from, so a statement
@@ -47,7 +47,7 @@ import Testing
         for tap in 1...5 {
             let at = opened + Double(tap) * 0.15
             statement = statement.after(
-                tapped(fingers: 3), pending: Gesture(fingers: 3, taps: tap), at: at)
+                tapped(fingers: 3), pending: Gesture.taps(fingers: 3, count: tap), at: at)
             #expect(statement.heard == at)
             #expect(statement.said == opened + 0.15)
         }
@@ -57,7 +57,7 @@ import Testing
         }
 
         statement = statement.after(
-            fired(Gesture(fingers: 3, taps: 5)), pending: nil, at: opened + 1.2)
+            fired(Gesture.taps(fingers: 3, count: 5)), pending: nil, at: opened + 1.2)
 
         #expect(statement.heard == opened + 1.2)
         #expect(statement.said == opened + 0.15)
@@ -68,17 +68,17 @@ import Testing
     @Test func aGestureDisplacedByADifferentFingerCountIsStillNamed() {
         let opened = Date()
         var statement = Statement.invitation.after(
-            tapped(fingers: 3), pending: Gesture(fingers: 3, taps: 1), at: opened)
+            tapped(fingers: 3), pending: Gesture.taps(fingers: 3, count: 1), at: opened)
         let began = statement.said
 
         statement = statement.after(
-            tapped(fingers: 4), pending: Gesture(fingers: 4, taps: 1), at: opened + 0.15)
+            tapped(fingers: 4), pending: Gesture.taps(fingers: 4, count: 1), at: opened + 0.15)
         #expect(statement.said != began)
 
         statement = statement.after(
-            fired(Gesture(fingers: 3, taps: 1)), pending: nil, at: opened + 0.15)
+            fired(Gesture.taps(fingers: 3, count: 1)), pending: nil, at: opened + 0.15)
 
-        #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 1)))
+        #expect(isFired(statement.reading, Gesture.taps(fingers: 3, count: 1)))
     }
 
     /// With multiple taps off there is no wait to describe, so the line never says it is counting.
@@ -89,21 +89,21 @@ import Testing
         statement = statement.after(tapped(fingers: 3), pending: nil, at: opened)
         #expect(statement.reading.isStanding)
 
-        statement = statement.after(fired(Gesture(fingers: 3, taps: 1)), pending: nil, at: opened)
-        #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 1)))
+        statement = statement.after(fired(Gesture.taps(fingers: 3, count: 1)), pending: nil, at: opened)
+        #expect(isFired(statement.reading, Gesture.taps(fingers: 3, count: 1)))
         let first = statement.said
 
         statement = statement.after(tapped(fingers: 3), pending: nil, at: opened + 0.2)
         statement = statement.after(
-            fired(Gesture(fingers: 3, taps: 1)), pending: nil, at: opened + 0.2)
-        #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 1)))
+            fired(Gesture.taps(fingers: 3, count: 1)), pending: nil, at: opened + 0.2)
+        #expect(isFired(statement.reading, Gesture.taps(fingers: 3, count: 1)))
         #expect(statement.said != first)
     }
 
     @Test func aSwipeArrivingDuringACountIsStillShown() {
         let opened = Date()
         let counting = Statement.invitation.after(
-            tapped(fingers: 3), pending: Gesture(fingers: 3, taps: 1), at: opened)
+            tapped(fingers: 3), pending: Gesture.taps(fingers: 3, count: 1), at: opened)
 
         let swipe = counting.after(travelled(18), pending: nil, at: opened + 0.1)
 
@@ -120,10 +120,10 @@ import Testing
         var statement = Statement.invitation
 
         for (step, outcome) in [
-            tapped(fingers: 3), fired(Gesture(fingers: 3, taps: 1)), travelled(18),
+            tapped(fingers: 3), fired(Gesture.taps(fingers: 3, count: 1)), travelled(18),
         ].enumerated() {
             statement = statement.after(
-                outcome, pending: Gesture(fingers: 3, taps: 1), at: opened + Double(step))
+                outcome, pending: Gesture.taps(fingers: 3, count: 1), at: opened + Double(step))
             if case .invitation = statement.reading {
                 Issue.record("the line went back to the invitation after an outcome")
             }
@@ -135,8 +135,8 @@ import Testing
     @Test func onlyTheInvitationAndBeingDisabledAreStanding() {
         let standing: [Statement.Reading] = [.invitation, .disabled]
         let events: [Statement.Reading] = [
-            .counting(Gesture(fingers: 3, taps: 1)),
-            .fired(Gesture(fingers: 3, taps: 1)),
+            .counting(Gesture.taps(fingers: 3, count: 1)),
+            .fired(Gesture.taps(fingers: 3, count: 1)),
             .travelled(Millimetres(18)),
         ]
 
@@ -155,34 +155,16 @@ import Testing
 
     // MARK: -
 
-    /// Settled through the engine: nothing outside `Recognition` makes a `Tap`.
     private func tapped(fingers: Int) -> Outcome {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        let touching: (Sample.Phase) -> [Sample] = { phase in
-            (1 ... fingers).map {
-                Sample(
-                    touch: Touch(value: $0), trackpad: TrackpadNumber(value: 1),
-                    position: Position(x: Double($0) * 20, y: 20), phase: phase,
-                    size: Size(millimetresWide: 156, high: 110)
-                )
-            }
-        }
-        _ = recogniser.read(touching(.down), at: 0)
-        // A clear pad settles its group at the lift; one with a finger down waits the interval out.
-        let settled = recogniser.read(touching(.lifted), at: 0.070)
-            + recogniser.read([], at: 0.2)
-        for outcome in settled {
-            if case .tap = outcome { return outcome }
-        }
-        preconditionFailure("the engine settled no tap from a clean one")
+        .tap(Settled.tap(fingers: fingers), at: 0)
     }
 
     private func travelled(_ millimetres: Double) -> Outcome {
-        .travelled(Millimetres(millimetres), at: 0)
+        .refused(Settled.refusal(travelling: millimetres), at: 0)
     }
 
     private func fired(_ gesture: Gesture) -> Outcome {
-        .gesture(gesture, at: 0)
+        .fired(gesture, at: 0)
     }
 
     private func isFired(_ reading: Statement.Reading, _ gesture: Gesture) -> Bool {

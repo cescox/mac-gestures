@@ -1,6 +1,6 @@
 import Foundation
 // Scoped: `SwiftUI` declares a `Gesture` of its own.
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import struct Recognition.Point
 import SwiftUI
 
@@ -117,11 +117,14 @@ struct Demo {
     /// One whole loop, with no end: a demonstration that froze would look broken to a late arrival.
     /// The landing leads, so a hand already up can drop the first beat.
     var performance: [Beat] {
-        [Beat(does: .land, then: Pad.fadeIn), Beat(does: .hold, then: Self.settling)]
-            + (0 ..< gesture.taps).map {
-                Beat(does: .tap, then: $0 == gesture.taps - 1 ? Self.holding : interval)
-            }
-            + [Beat(does: .leave, then: Pad.fadeOut), Beat(does: .hold, then: Self.resting)]
+        switch gesture {
+        case let .taps(_, count):
+            [Beat(does: .land, then: Pad.fadeIn), Beat(does: .hold, then: Self.settling)]
+                + (0 ..< count).map {
+                    Beat(does: .tap, then: $0 == count - 1 ? Self.holding : interval)
+                }
+                + [Beat(does: .leave, then: Pad.fadeOut), Beat(does: .hold, then: Self.resting)]
+        }
     }
 
     /// Where one tap's fingers sit. The pad answers in points from its centre; each axis is divided

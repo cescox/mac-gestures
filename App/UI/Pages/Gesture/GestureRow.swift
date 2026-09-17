@@ -1,5 +1,5 @@
 // Scoped, because `SwiftUI` declares a `Gesture` of its own.
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import SwiftUI
 
 /// One row of a box on a gesture page: the gesture's name, what it is bound to, and the one rule

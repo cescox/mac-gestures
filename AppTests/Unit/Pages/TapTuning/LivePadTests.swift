@@ -79,8 +79,8 @@ import Trackpads
     /// Named by the tap, a second tap's marks would leave the older set fading as a ghost.
     @Test func aNewerTapTakesOverTheMarksRatherThanLeavingThemBehind() {
         let now = Date()
-        let first = Reported.Rung(tap: settled(fingers: 3), at: now)
-        let second = Reported.Rung(tap: settled(fingers: 3), at: now.addingTimeInterval(0.3))
+        let first = Reported.Rung(tap: Settled.tap(fingers: 3), at: now)
+        let second = Reported.Rung(tap: Settled.tap(fingers: 3), at: now.addingTimeInterval(0.3))
 
         let before = dots([], [first], at: now)
         let after = dots([], [first, second], at: now.addingTimeInterval(0.3))
@@ -121,7 +121,7 @@ import Trackpads
     /// Every member is rung, including the first to lift: positions come from the tap itself, not
     /// from anything the pad remembered.
     @Test func aTapRingsAtEveryPositionItCarries() {
-        let rung = Reported.Rung(tap: settled(fingers: 3), at: Date())
+        let rung = Reported.Rung(tap: Settled.tap(fingers: 3), at: Date())
 
         let rings = LivePad.rings([rung], sizes: sizes)
 
@@ -133,7 +133,7 @@ import Trackpads
     }
 
     @Test func aTapOnAnUnknownTrackpadIsNotDrawn() {
-        let rung = Reported.Rung(tap: settled(fingers: 2, on: 9), at: Date())
+        let rung = Reported.Rung(tap: Settled.tap(fingers: 2, on: 9), at: Date())
 
         #expect(LivePad.rings([rung], sizes: sizes).isEmpty)
         #expect(dots([], [rung]).isEmpty)
@@ -142,8 +142,8 @@ import Trackpads
     /// Only the newest tap marks dots: two nearly coincident sets read far worse than one.
     @Test func onlyTheNewestTapMarksDots() {
         let now = Date()
-        let older = Reported.Rung(tap: settled(fingers: 2), at: now.addingTimeInterval(-0.3))
-        let newest = Reported.Rung(tap: settled(fingers: 3), at: now)
+        let older = Reported.Rung(tap: Settled.tap(fingers: 2), at: now.addingTimeInterval(-0.3))
+        let newest = Reported.Rung(tap: Settled.tap(fingers: 3), at: now)
 
         #expect(LivePad.rings([older, newest], sizes: sizes).count == 5)
         #expect(dots([], [older, newest], at: now).count == 3)
@@ -156,34 +156,13 @@ import Trackpads
         let second = TrackpadNumber(value: 2)
         let both: [TrackpadNumber: Size] = [trackpad: size, second: size]
         let rungs = [
-            Reported.Rung(tap: settled(fingers: 2), at: at),
-            Reported.Rung(tap: settled(fingers: 2, on: 2), at: at),
+            Reported.Rung(tap: Settled.tap(fingers: 2), at: at),
+            Reported.Rung(tap: Settled.tap(fingers: 2, on: 2), at: at),
         ]
 
         let ids = LivePad.rings(rungs, sizes: both).map(\.id)
 
         #expect(ids.count == 4)
         #expect(Set(ids).count == 4)
-    }
-
-    /// Built through the engine: nothing outside `Recognition` makes a `Tap`.
-    private func settled(fingers: Int, on trackpad: Int = 1) -> Tap {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        let touching: (Sample.Phase) -> [Sample] = { phase in
-            (1 ... fingers).map {
-                Sample(
-                    touch: Touch(value: $0), trackpad: TrackpadNumber(value: trackpad),
-                    position: Position(x: Double($0) * 30, y: 55), phase: phase, size: size
-                )
-            }
-        }
-        _ = recogniser.read(touching(.down), at: 0)
-        // A clear pad settles its group at the lift; one with a finger down waits the interval out.
-        let settled = recogniser.read(touching(.lifted), at: 0.070)
-            + recogniser.read([], at: 0.2)
-        for outcome in settled {
-            if case let .tap(tap, _) = outcome { return tap }
-        }
-        preconditionFailure("the engine settled no tap from a clean one")
     }
 }

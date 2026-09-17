@@ -50,10 +50,10 @@ struct Statement {
             }
             return Statement(said: now, heard: now, reading: .counting(pending))
 
-        case let .travelled(distance, _):
-            return Statement(said: now, heard: now, reading: .travelled(distance))
+        case let .refused(stroke, _):
+            return Statement(said: now, heard: now, reading: .travelled(stroke.travel))
 
-        case let .gesture(gesture, _):
+        case let .fired(gesture, _):
             if case let .counting(standing) = reading, standing == gesture {
                 return Statement(said: said, heard: now, reading: .fired(gesture))
             }
@@ -63,9 +63,9 @@ struct Statement {
 
     var words: String {
         switch reading {
-        case let .counting(gesture), let .fired(gesture):
+        case let .counting(.taps(fingers, count)), let .fired(.taps(fingers, count)):
             String(
-                localized: "\(Fingers.label(gesture.fingers)) · \(Taps.label(gesture.taps))",
+                localized: "\(Fingers.label(fingers)) · \(Taps.label(count))",
                 comment: """
                     Two counts joined on one line, as "3 Fingers · 2 Taps" on Tap Tuning's readout. \
                     Both values arrive already pluralised, so only the separator is yours. The key \

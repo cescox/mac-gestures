@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 import Observation
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 
 /// What the user has bound to each gesture. It stores and does not fire: `Performer` asks it.
 ///
@@ -32,11 +32,14 @@ final class BoundActions {
         }
     }
 
-    /// The name a person sees in `defaults read`.
+    /// The name a person sees in `defaults read`: `action.global.3F.tap.2` is three fingers
+    /// tapped twice.
     ///
     /// The scope segment stays though only one scope exists: the format is hard to change later.
     static func key(for gesture: Gesture) -> String {
-        "action.global.\(gesture.fingers)F\(gesture.taps)"
+        switch gesture {
+        case let .taps(fingers, count): "action.global.\(fingers)F.tap.\(count)"
+        }
     }
 
     /// Every gesture the product offers, read one key at a time. Absent is the only spelling of
@@ -44,8 +47,8 @@ final class BoundActions {
     static func load(from defaults: UserDefaults) -> [Gesture: Action] {
         var loaded: [Gesture: Action] = [:]
         for fingers in OfferedGestures.fingerCounts {
-            for taps in OfferedGestures.tapCounts {
-                let gesture = Gesture(fingers: fingers, taps: taps)
+            for count in OfferedGestures.tapCounts {
+                let gesture = Gesture.taps(fingers: fingers, count: count)
                 if let stored = defaults.dictionary(forKey: key(for: gesture)),
                    let action = action(from: stored) {
                     loaded[gesture] = action

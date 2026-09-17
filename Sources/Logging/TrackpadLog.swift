@@ -72,13 +72,13 @@ public final class TrackpadLog {
         case let .tap(tap, at):
             what = String(
                 format: "tap  %ldF  %.0f ms  travel %.1f mm",
-                tap.fingers, tap.duration * 1000, tap.travel.value
+                tap.fingers, (at - tap.landed) * 1000, tap.travel.value
             )
             time = at
-        case let .travelled(distance, at):
-            what = String(format: "travelled %.1f mm", distance.value)
+        case let .refused(stroke, at):
+            what = String(format: "travelled %.1f mm", stroke.travel.value)
             time = at
-        case let .gesture(gesture, at):
+        case let .fired(gesture, at):
             what = "gesture \(gesture)"
             time = at
         }

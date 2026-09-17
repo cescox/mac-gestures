@@ -1,4 +1,4 @@
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import SwiftUI
 
 /// What one gesture is bound to, as the row's trailing half: what the picked entry still needs,

@@ -88,7 +88,7 @@ private func tap(
         timer.fire()
         timer.fire()
 
-        #expect(outcomes().gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(outcomes().fired == [Gesture.taps(fingers: 3, count: 1)])
     }
 
     @Test func aDoubleTapReportsOneGestureOfTwoTaps() async {
@@ -99,7 +99,7 @@ private func tap(
         while timer.setFor != nil { timer.fire() }
 
         #expect(outcomes().taps.count == 2)
-        #expect(outcomes().gestures == [Gesture(fingers: 3, taps: 2)])
+        #expect(outcomes().fired == [Gesture.taps(fingers: 3, count: 2)])
     }
 
     @Test func theTimerIsWoundForTheDeadlineLessTheReadThatMovedIt() throws {
@@ -133,7 +133,7 @@ private func tap(
         monitor.read([], at: 5)
 
         #expect(outcomes().taps.map(\.fingers) == [2])
-        #expect(outcomes().gestures == [Gesture(fingers: 2, taps: 1)])
+        #expect(outcomes().fired == [Gesture.taps(fingers: 2, count: 1)])
         #expect(timer.setFor == nil)
     }
 
@@ -169,7 +169,7 @@ private func tap(
         monitor.read([down(1), down(2)], at: 0)
         // A report lists every touch down, so leaving touch 2 out would state a lift.
         monitor.read([up(1), down(2)], at: 0.05)
-        monitor.read([down(2)], at: Instant(0.05) + Recogniser.dropoutInterval)
+        monitor.read([down(2)], at: Instant(0.05) + Glass.dropoutInterval)
 
         #expect(monitor.glass.map(\.touch) == [Touch(value: 2)])
     }
@@ -180,7 +180,7 @@ private func tap(
         #expect(monitor.pending == nil)
 
         tap(3, at: 0, through: monitor)
-        #expect(monitor.pending?.gesture == Gesture(fingers: 3, taps: 1))
+        #expect(monitor.pending?.gesture == Gesture.taps(fingers: 3, count: 1))
 
         timer.fire()
         #expect(monitor.pending == nil)
@@ -241,11 +241,11 @@ private func tap(
 
 /// Written again rather than shared: two test targets cannot see each other.
 extension [Outcome] {
-    var taps: [Tap] {
+    var taps: [Stroke] {
         compactMap { if case let .tap(tap, _) = $0 { tap } else { nil } }
     }
 
-    var gestures: [Gesture] {
-        compactMap { if case let .gesture(gesture, _) = $0 { gesture } else { nil } }
+    var fired: [Gesture] {
+        compactMap { if case let .fired(gesture, _) = $0 { gesture } else { nil } }
     }
 }

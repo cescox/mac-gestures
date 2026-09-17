@@ -1,18 +1,16 @@
 import Foundation
 import Testing
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 
 /// The store: what is bound to each gesture, and what survives a relaunch. Each test uses a suite
 /// of its own, never `UserDefaults.standard`: it would rebind the installed app.
 @MainActor
 @Suite struct BoundActionsTests {
-    private static let gesture = Gesture(fingers: 3, taps: 2)
+    private static let gesture = Gesture.taps(fingers: 3, count: 2)
 
-    /// The key a person types at `defaults read`. The scope segment is there although the only
-    /// scope is global: the stored format is the painful half to change if per-app scope arrives.
-    @Test func theKeyNamesTheScopeAndTheGesture() {
-        #expect(BoundActions.key(for: Gesture(fingers: 3, taps: 2)) == "action.global.3F2")
-        #expect(BoundActions.key(for: Gesture(fingers: 5, taps: 1)) == "action.global.5F1")
+    @Test func theKeyNamesTheScopeTheFingersTheKindAndTheTaps() {
+        #expect(BoundActions.key(for: Gesture.taps(fingers: 3, count: 2)) == "action.global.3F.tap.2")
+        #expect(BoundActions.key(for: Gesture.taps(fingers: 5, count: 1)) == "action.global.5F.tap.1")
     }
 
     /// The writing and the reading name each field separately; only this catches them disagreeing.
@@ -61,7 +59,7 @@ import struct Recognition.Gesture
     @Test func anUnreadableMappingCostsItsOwnGestureAndNoOther() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        let neighbour = Gesture(fingers: 3, taps: 1)
+        let neighbour = Gesture.taps(fingers: 3, count: 1)
         BoundActions(defaults: suite.defaults)[neighbour] = .middleClick
         suite.defaults.set(["kind": "somethingFromALaterVersion"],
                            forKey: BoundActions.key(for: Self.gesture))
@@ -82,7 +80,7 @@ import struct Recognition.Gesture
     @Test func onlyOfferedGesturesAreLoaded() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        let unoffered = Gesture(fingers: 2, taps: 1)
+        let unoffered = Gesture.taps(fingers: 2, count: 1)
         suite.defaults.set(BoundActions.stored(.middleClick), forKey: BoundActions.key(for: unoffered))
 
         #expect(BoundActions(defaults: suite.defaults)[unoffered] == nil)

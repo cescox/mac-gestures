@@ -1,4 +1,4 @@
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import SwiftUI
 
 /// One row per tap count the product offers, in the shape System Settings gives a list, or the
@@ -39,7 +39,7 @@ struct TapActions: View {
             Section {
                 ForEach(OfferedGestures.tapCounts.prefix(placement.shown), id: \.self) { count in
                     GestureRow(
-                        gesture: Gesture(fingers: fingers, taps: count), label: Taps.label(count),
+                        gesture: .taps(fingers: fingers, count: count), label: Taps.label(count),
                         owner: Self.owner(owners[count], note: placement.note),
                         boundActions: boundActions, shortcuts: shortcuts,
                         highlighted: $highlighted, inset: inset)
@@ -64,7 +64,7 @@ struct TapActions: View {
     /// the moment System Settings writes the setting.
     private var owners: [Int: SystemGesture] {
         Dictionary(uniqueKeysWithValues: OfferedGestures.tapCounts.compactMap { taps in
-            systemGestures.owner(of: Gesture(fingers: fingers, taps: taps)).map { (taps, $0) }
+            systemGestures.owner(of: .taps(fingers: fingers, count: taps)).map { (taps, $0) }
         })
     }
 

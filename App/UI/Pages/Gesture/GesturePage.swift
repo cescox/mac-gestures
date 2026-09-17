@@ -1,5 +1,5 @@
 // Scoped, because `SwiftUI` declares a `Gesture` of its own.
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import SwiftUI
 
 /// A gesture page: the pad performing this page's gesture on a loop, and the tap counts offered, as
@@ -20,7 +20,7 @@ struct GesturePage: View {
     /// entitlement.
     @State private var shortcuts: [String]?
 
-    private var atRest: Gesture { Gesture(fingers: fingers, taps: 1) }
+    private var atRest: Gesture { .taps(fingers: fingers, count: 1) }
 
     /// The row the pointer last reached, unless macOS uses that gesture: such a row is inert, so
     /// the pad rests. The claim is kept for when the setting is turned off.
@@ -30,14 +30,17 @@ struct GesturePage: View {
     }
 
     private static func performance(_ gesture: Gesture) -> String {
-        String(
-            localized: "\(Page.gesture(fingers: gesture.fingers).title), \(Taps.label(gesture.taps))",
-            comment: """
-                What VoiceOver reads for the pad demonstrating a gesture, as "Three Fingers, 2 \
-                Taps". The page's title for the finger count, then the tap count being performed. \
-                Never drawn on screen: it is the drawing put into words.
-                """
-        )
+        switch gesture {
+        case let .taps(fingers, count):
+            String(
+                localized: "\(Page.gesture(fingers: fingers).title), \(Taps.label(count))",
+                comment: """
+                    What VoiceOver reads for the pad demonstrating a gesture, as "Three Fingers, \
+                    2 Taps". The page's title for the finger count, then the tap count being \
+                    performed. Never drawn on screen: it is the drawing put into words.
+                    """
+            )
+        }
     }
 
     var body: some View {

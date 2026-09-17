@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import struct Recognition.Thresholds
 
 /// The Demo pad's script, read off the beats it performs: not how it looks, but whether it teaches
@@ -13,7 +13,7 @@ import struct Recognition.Thresholds
     /// checked.
     @Test(arguments: 2...OfferedGestures.tapCounts.upperBound) func everyPerformedRhythmIsOneTheEngineAccepts(taps: Int) {
         let demo = Demo(
-            gesture: Gesture(fingers: 3, taps: taps), multiTapInterval: Thresholds().multiTapInterval)
+            gesture: Gesture.taps(fingers: 3, count: taps), multiTapInterval: Thresholds().multiTapInterval)
 
         let struck = demo.performance.filter { $0.does == .tap }
 
@@ -30,7 +30,7 @@ import struct Recognition.Thresholds
     /// monitor, so a caller hands it the user's own value.
     @Test func theRhythmScalesWithTheGivenInterval() {
         let doubled = Demo(
-            gesture: Gesture(fingers: 3, taps: 2), multiTapInterval: Thresholds().multiTapInterval * 2)
+            gesture: Gesture.taps(fingers: 3, count: 2), multiTapInterval: Thresholds().multiTapInterval * 2)
 
         let first = doubled.performance.first { $0.does == .tap }
 
@@ -41,7 +41,7 @@ import struct Recognition.Thresholds
     /// which is only the settling if the landing is what was dropped.
     @Test func theHandLandsFirstAndLeavesAfterEveryTap() {
         let demo = Demo(
-            gesture: Gesture(fingers: 5, taps: OfferedGestures.tapCounts.upperBound),
+            gesture: Gesture.taps(fingers: 5, count: OfferedGestures.tapCounts.upperBound),
             multiTapInterval: Thresholds().multiTapInterval)
 
         let moves = demo.performance.map(\.does)
@@ -55,7 +55,7 @@ import struct Recognition.Thresholds
     /// the pause is where what just happened registers.
     @Test func theStillnessAfterTheTapOutlastsTheOneBeforeIt() {
         let demo = Demo(
-            gesture: Gesture(fingers: 3, taps: 1), multiTapInterval: Thresholds().multiTapInterval)
+            gesture: Gesture.taps(fingers: 3, count: 1), multiTapInterval: Thresholds().multiTapInterval)
 
         let settling = demo.performance.first { $0.does == .hold }
         let holding = demo.performance.last { $0.does == .tap }

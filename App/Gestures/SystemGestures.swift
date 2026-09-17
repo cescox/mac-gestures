@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 
 /// Which of the app's gestures macOS is acting on right now: which option owns a gesture, or nil.
 /// Read from the setting System Settings writes and observed through the same `UserDefaults`, so

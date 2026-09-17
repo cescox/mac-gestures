@@ -110,7 +110,7 @@ import Testing
     @Test func aSwipeIsLoggedWithHowFarItWent() {
         let (log, lines) = collecting()
 
-        log.report(.travelled(Millimetres(18.4), at: 0))
+        log.report(.refused(refusal(travelling: 18.4), at: 0))
 
         #expect(lines.contains { $0.contains("travelled 18.4 mm") })
     }
@@ -118,7 +118,7 @@ import Testing
     @Test func aGestureIsLoggedInTheNotationItIsCountedIn() {
         let (log, lines) = collecting()
 
-        log.report(.gesture(Gesture(fingers: 3, taps: 2), at: 0))
+        log.report(.fired(Gesture.taps(fingers: 3, count: 2), at: 0))
 
         #expect(lines.contains { $0.contains("gesture 3F×2") })
     }
@@ -138,8 +138,8 @@ import Testing
         let (log, lines) = collecting()
 
         log.report(.tap(tap(fingers: 2), at: 12.5))
-        log.report(.travelled(Millimetres(9), at: 13.25))
-        log.report(.gesture(Gesture(fingers: 2, taps: 1), at: 14))
+        log.report(.refused(refusal(travelling: 9), at: 13.25))
+        log.report(.fired(Gesture.taps(fingers: 2, count: 1), at: 14))
 
         #expect(lines.filter { $0.contains("t=12.500") }.count == 1)
         #expect(lines.filter { $0.contains("t=13.250") }.count == 1)
@@ -151,7 +151,7 @@ import Testing
     @Test func aWithheldGestureNamesTheOptionThatHasIt() {
         let (log, lines) = collecting()
 
-        log.report(withheld: Gesture(fingers: 3, taps: 2), by: "Look up & data detectors", at: 14)
+        log.report(withheld: Gesture.taps(fingers: 3, count: 2), by: "Look up & data detectors", at: 14)
 
         #expect(lines.count == 1)
         #expect(lines[0].contains("3F×2"))
@@ -179,10 +179,10 @@ import Testing
         log.isOn = false
 
         log.report([down(1)], at: 0)
-        log.report(.gesture(Gesture(fingers: 1, taps: 1), at: 0.1))
+        log.report(.fired(Gesture.taps(fingers: 1, count: 1), at: 0.1))
         log.report(Notice.tapReenabled)
         log.report(registry: ["trackpad 1"])
-        log.report(withheld: Gesture(fingers: 3, taps: 1), by: "Look up & data detectors", at: 0)
+        log.report(withheld: Gesture.taps(fingers: 3, count: 1), by: "Look up & data detectors", at: 0)
 
         #expect(lines.isEmpty)
     }
@@ -233,8 +233,8 @@ import Testing
         )
     }
 
-    /// Built through the engine: nothing outside `Recognition` can make a `Tap`.
-    private func tap(fingers: Int) -> Tap {
+    /// Built through the engine: nothing outside `Recognition` can make a `Stroke`.
+    private func tap(fingers: Int) -> Stroke {
         var recogniser = Recogniser(thresholds: Thresholds())
         _ = recogniser.read((1 ... fingers).map { down($0) }, at: 0)
         // A clear pad settles its group at the lift; one with a finger down waits the interval out.
@@ -244,6 +244,22 @@ import Testing
             if case let .tap(tap, _) = outcome { return tap }
         }
         preconditionFailure("the engine settled no tap from a clean one")
+    }
+
+    private func refusal(travelling distance: Double) -> Stroke {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        let slid = Sample(
+            touch: Touch(value: 1), trackpad: TrackpadNumber(value: 1),
+            position: Position(x: 10 + distance, y: 10), phase: .down, size: size
+        )
+        _ = recogniser.read([down(1), down(2), down(3)], at: 0)
+        _ = recogniser.read([slid, down(2), down(3)], at: 0.030)
+        let settled = recogniser.read([up(1), up(2), up(3)], at: 0.070)
+            + recogniser.read([], at: 0.2)
+        for outcome in settled {
+            if case let .refused(stroke, _) = outcome { return stroke }
+        }
+        preconditionFailure("the engine refused nothing from a slide")
     }
 }
 

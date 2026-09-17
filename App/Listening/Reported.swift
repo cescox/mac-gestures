@@ -10,9 +10,9 @@ import Trackpads
 @MainActor
 @Observable
 final class Reported {
-    /// One tap, and when it was heard about. Holds the tap itself, not a copy of its positions.
+    /// One tap, and when it was heard about. Holds the stroke itself, not a copy of its positions.
     struct Rung {
-        let tap: Tap
+        let tap: Stroke
         let at: Date
     }
 

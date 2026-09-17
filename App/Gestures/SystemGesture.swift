@@ -1,4 +1,4 @@
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 
 /// One System Settings option that makes macOS act on a gesture itself while it is on. Which
 /// gestures it takes is a rule, never a list. Only `onValue` means on: anything else reads as off,

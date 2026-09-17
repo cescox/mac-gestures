@@ -1,4 +1,4 @@
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 
 extension SystemGesture {
     /// An entry for a test that reads none of the pane's words: heading and choice are left blank.

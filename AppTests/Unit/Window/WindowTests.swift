@@ -17,7 +17,7 @@ import Testing
             Issue.record("the opening page has no action rows to bind on")
             return
         }
-        parts.boundActions[Gesture(fingers: fingers, taps: 2)] = .modifier(.rightCommand)
+        parts.boundActions[Gesture.taps(fingers: fingers, count: 2)] = .modifier(.rightCommand)
         Self.settle()
         let popUps = Self.descendants(of: window).compactMap { $0 as? LabelOnlyPopUp }.filter(\.canBecomeKeyView)
         let (key, entry) = try (#require(popUps.first), #require(popUps.last))
@@ -43,7 +43,7 @@ import Testing
             Issue.record("the opening page has no action rows to bind on")
             return
         }
-        parts.boundActions[Gesture(fingers: fingers, taps: 2)] = .modifier(.rightCommand)
+        parts.boundActions[Gesture.taps(fingers: fingers, count: 2)] = .modifier(.rightCommand)
         Self.settle()
         let frame = try #require(window.contentView?.superview)
         let toolbarSwitch = try #require(Self.descendants(of: frame).first { $0 is NSSwitch })

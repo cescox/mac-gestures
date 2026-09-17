@@ -13,24 +13,24 @@ extension Recogniser {
 }
 
 extension [Outcome] {
-    var taps: [Tap] {
+    var taps: [Stroke] {
         compactMap { if case let .tap(tap, _) = $0 { tap } else { nil } }
     }
 
-    var gestures: [Gesture] {
-        compactMap { if case let .gesture(gesture, _) = $0 { gesture } else { nil } }
+    var fired: [Gesture] {
+        compactMap { if case let .fired(gesture, _) = $0 { gesture } else { nil } }
     }
 
-    var travels: [Millimetres] {
-        compactMap { if case let .travelled(distance, _) = $0 { distance } else { nil } }
+    var refused: [Stroke] {
+        compactMap { if case let .refused(stroke, _) = $0 { stroke } else { nil } }
     }
 
     var instants: [Instant] {
         map {
             switch $0 {
+            case let .fired(_, at): at
             case let .tap(_, at): at
-            case let .travelled(_, at): at
-            case let .gesture(_, at): at
+            case let .refused(_, at): at
             }
         }
     }

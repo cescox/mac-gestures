@@ -207,8 +207,8 @@ import Trackpads
 
         writer.take([reading(1, on: 1)], at: 1)
         writer.mark(.tap(Self.aSettledTap(), at: 2))
-        writer.mark(.travelled(Millimetres(18.4), at: 3))
-        writer.mark(.gesture(Gesture(fingers: 3, taps: 2), at: 4))
+        writer.mark(.refused(Self.aRefusal(travelling: 18.4), at: 3))
+        writer.mark(.fired(Gesture.taps(fingers: 3, count: 2), at: 4))
         writer.flush()
 
         let marks = scratch.marks
@@ -388,25 +388,45 @@ import Trackpads
         return (scratch, writer)
     }
 
-    /// Built through the engine: nothing outside `Recognition` makes a `Tap`.
-    private static func aSettledTap() -> Tap {
+    /// Built through the engine, so it is a shape the engine really produces.
+    private static func aSettledTap() -> Stroke {
         var recogniser = Recogniser(thresholds: Thresholds())
-        let touching: (Sample.Phase) -> [Sample] = { phase in
-            (1 ... 3).map {
-                Sample(
-                    touch: Touch(value: $0), trackpad: TrackpadNumber(value: 1),
-                    position: Position(x: Double($0) * 20, y: 20), phase: phase,
-                    size: Size(millimetresWide: 156, high: 110)
-                )
-            }
-        }
-        _ = recogniser.read(touching(.down), at: 0)
+        _ = recogniser.read(threeFingers(.down), at: 0)
         // A clear pad settles its group at the lift; one with a finger down waits the interval out.
-        let settled = recogniser.read(touching(.lifted), at: 0.070) + recogniser.read([], at: 0.2)
+        let settled = recogniser.read(threeFingers(.lifted), at: 0.070)
+            + recogniser.read([], at: 0.2)
         for outcome in settled {
             if case let .tap(tap, _) = outcome { return tap }
         }
         preconditionFailure("the engine settled no tap from a clean one")
+    }
+
+    private static func aRefusal(travelling distance: Double) -> Stroke {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var slid = threeFingers(.down)
+        slid[0] = Sample(
+            touch: slid[0].touch, trackpad: slid[0].trackpad,
+            position: Position(x: slid[0].position.x + distance, y: slid[0].position.y),
+            phase: .down, size: slid[0].size
+        )
+        _ = recogniser.read(threeFingers(.down), at: 0)
+        _ = recogniser.read(slid, at: 0.030)
+        let settled = recogniser.read(threeFingers(.lifted), at: 0.070)
+            + recogniser.read([], at: 0.2)
+        for outcome in settled {
+            if case let .refused(stroke, _) = outcome { return stroke }
+        }
+        preconditionFailure("the engine refused nothing from a slide")
+    }
+
+    private static func threeFingers(_ phase: Sample.Phase) -> [Sample] {
+        (1 ... 3).map {
+            Sample(
+                touch: Touch(value: $0), trackpad: TrackpadNumber(value: 1),
+                position: Position(x: Double($0) * 20, y: 20), phase: phase,
+                size: Size(millimetresWide: 156, high: 110)
+            )
+        }
     }
 
     /// One finger landing, staying, lifting and landing again: the shape that separates a contact

@@ -18,13 +18,13 @@ import Testing
 
         suite.defaults.set(Self.tapWithThreeFingers, forKey: Self.key)
 
-        #expect(await settles { gestures.owner(of: Gesture(fingers: 3, taps: 1)) != nil })
+        #expect(await settles { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) != nil })
         for taps in OfferedGestures.tapCounts {
-            let owner = gestures.owner(of: Gesture(fingers: 3, taps: taps))
+            let owner = gestures.owner(of: Gesture.taps(fingers: 3, count: taps))
             #expect(owner?.name == SystemGesture.lookUp.name)
         }
-        #expect(gestures.owner(of: Gesture(fingers: 4, taps: 1)) == nil)
-        #expect(gestures.owner(of: Gesture(fingers: 5, taps: 2)) == nil)
+        #expect(gestures.owner(of: Gesture.taps(fingers: 4, count: 1)) == nil)
+        #expect(gestures.owner(of: Gesture.taps(fingers: 5, count: 2)) == nil)
     }
 
     @Test func aSettingAlreadyOnIsReadAtOnce() {
@@ -34,7 +34,7 @@ import Testing
 
         let gestures = SystemGestures(domain: suite.name)
 
-        #expect(gestures.owner(of: Gesture(fingers: 3, taps: 1)) != nil)
+        #expect(gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) != nil)
     }
 
     /// Fail open: only the on-value means on. Anything else reads as the app's to act on, so the
@@ -48,7 +48,7 @@ import Testing
 
         suite.defaults.set(stored, forKey: Self.key)
 
-        #expect(await settles { gestures.owner(of: Gesture(fingers: 3, taps: 1)) == nil })
+        #expect(await settles { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) == nil })
     }
 
     /// A bool is not the number one, though both are stored as numbers. Each read is at
@@ -58,7 +58,7 @@ import Testing
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         let onAtOne = SystemGesture.taking({ _ in true }, key: "switch", onValue: 1, name: "Switch")
-        let gesture = Gesture(fingers: 3, taps: 1)
+        let gesture = Gesture.taps(fingers: 3, count: 1)
 
         suite.defaults.set(true, forKey: "switch")
         #expect(SystemGestures(entries: [onAtOne], domain: suite.name).owner(of: gesture) == nil)
@@ -76,7 +76,7 @@ import Testing
 
         suite.defaults.removeObject(forKey: Self.key)
 
-        #expect(await settles { gestures.owner(of: Gesture(fingers: 3, taps: 1)) == nil })
+        #expect(await settles { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) == nil })
     }
 
     // MARK: -

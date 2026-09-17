@@ -6,8 +6,9 @@ public struct PendingGesture: Equatable, Sendable {
     public let trackpad: TrackpadNumber
     public let fires: Instant
 
-    /// The whole of the multi-tap rule: same finger count, same trackpad, before the deadline.
-    func joins(_ tap: Tap) -> Bool {
-        gesture.fingers == tap.fingers && trackpad == tap.trackpad && tap.lifted <= fires
+    /// The whole of the multi-tap rule: same finger count, same trackpad, lifted before the
+    /// deadline.
+    func joins(_ tap: Stroke, lifted: Instant) -> Bool {
+        gesture.fingers == tap.fingers && trackpad == tap.trackpad && lifted <= fires
     }
 }

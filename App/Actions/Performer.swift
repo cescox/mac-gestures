@@ -40,7 +40,7 @@ final class Performer {
     /// for a gesture that had something to run, so a line per silent tap does not bury the one that
     /// explains.
     func heard(_ outcome: Outcome) {
-        guard case let .gesture(gesture, at) = outcome, let action = bound(gesture) else { return }
+        guard case let .fired(gesture, at) = outcome, let action = bound(gesture) else { return }
         if let owner = owner(gesture) {
             withheld(gesture, owner, at)
             return

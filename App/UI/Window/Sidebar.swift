@@ -1,5 +1,5 @@
 import AppKit
-import struct Recognition.Gesture
+import enum Recognition.Gesture
 import SwiftUI
 
 /// The pages, hosted inside the window's sidebar item: gestures first, then utilities.
@@ -74,7 +74,7 @@ private struct Row: View {
 
     private var bound: [Gesture] {
         guard case let .gesture(fingers) = page else { return [] }
-        return OfferedGestures.tapCounts.map { Gesture(fingers: fingers, taps: $0) }
+        return OfferedGestures.tapCounts.map { Gesture.taps(fingers: fingers, count: $0) }
             .filter { boundActions[$0] != nil }
     }
 
