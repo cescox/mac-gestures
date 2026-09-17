@@ -8,11 +8,7 @@ struct Sidebar: View {
     let boundActions: BoundActions
     /// Whether what is bound is running, or macOS has it.
     let systemGestures: SystemGestures
-    let show: (Page) -> Void
-
-    /// Optional because clicking below the last row selects nothing; the page showing does not
-    /// change then.
-    @State private var selection: Page? = .opening
+    let selection: Selection
 
     /// What VoiceOver calls the sidebar. Put on the pane by `Window`, not on this view:
     /// `NSSplitViewItem` wraps the hosting view, and that wrapper is the element VoiceOver reaches.
@@ -26,14 +22,20 @@ struct Sidebar: View {
     )
 
     var body: some View {
-        List(selection: $selection) {
+        List(selection: selected) {
             Section { rows(Page.gestures) }
             Section { rows(Page.utilities) }
         }
         .listStyle(.sidebar)
-        .onChange(of: selection) { _, page in
-            if let page { show(page) }
-        }
+    }
+
+    /// Optional because clicking below the last row selects nothing; the page showing does not
+    /// change then, and the row stays selected, as System Settings' does.
+    private var selected: Binding<Page?> {
+        Binding(
+            get: { selection.page },
+            set: { if let page = $0 { selection.page = page } }
+        )
     }
 
     private func rows(_ pages: [Page]) -> some View {

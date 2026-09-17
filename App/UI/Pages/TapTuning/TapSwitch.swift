@@ -1,19 +1,22 @@
 import Foundation
 import struct Recognition.Thresholds
 
-/// The one setting Tap Tuning presents as a switch rather than a slider: the palm guard. An enum,
-/// so a further switch is a further case and the count against `Thresholds`' fields still adds up.
+/// The two settings Tap Tuning presents as switches rather than sliders: multiple taps and the palm
+/// guard. An enum, so a further switch is a further case and the count against `Thresholds`' fields
+/// still adds up.
 enum TapSwitch: CaseIterable {
-    case palmGuard
+    case multiTap, palmGuard
 
     func isOn(in thresholds: Thresholds) -> Bool {
         switch self {
+        case .multiTap: thresholds.isMultiTapOn
         case .palmGuard: thresholds.isPalmGuardOn
         }
     }
 
     func set(_ isOn: Bool, in thresholds: inout Thresholds) {
         switch self {
+        case .multiTap: thresholds.isMultiTapOn = isOn
         case .palmGuard: thresholds.isPalmGuardOn = isOn
         }
     }
@@ -30,6 +33,15 @@ enum TapSwitch: CaseIterable {
 
     var title: String {
         switch self {
+        case .multiTap:
+            String(
+                localized: "Multiple taps",
+                comment: """
+                    Tap Tuning's switch label, above the Tap speed slider it governs. A noun \
+                    phrase naming the feature, as macOS titles its own switches, never a verb. \
+                    Off, every tap acts the moment the fingers lift.
+                    """
+            )
         case .palmGuard:
             String(
                 localized: "Ignore palm brushes",
@@ -44,13 +56,23 @@ enum TapSwitch: CaseIterable {
 
     var caption: String {
         switch self {
+        case .multiTap:
+            String(
+                localized: "Tap twice or more for a different action.",
+                comment: """
+                    Tap Tuning caption under the Multiple taps switch. Says what more taps are \
+                    for; the wait they cost is said by the Tap speed row under it, which is shown \
+                    only while the switch is on.
+                    """
+            )
         case .palmGuard:
             String(
-                localized: "A palm that grazes the bottom or side edge as your fingers land is not counted as a finger.",
+                localized: "A palm grazing the edge is not counted as a finger.",
                 comment: """
-                    Tap Tuning caption under the Ignore palm brushes switch, on the page itself. \
-                    Names the edges the pad hatches a border along; the top edge is never one of \
-                    them.
+                    Tap Tuning caption under the Ignore palm brushes switch. The edge is the \
+                    border the pad hatches along the bottom and sides; the top edge is never \
+                    part of it, and "grazing" is a palm that lands only there as the fingers \
+                    land.
                     """
             )
         }

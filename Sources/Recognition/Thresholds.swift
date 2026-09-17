@@ -21,9 +21,15 @@ public struct Thresholds: Sendable, Equatable {
     /// finger is still there to try again; set long it runs an action nobody asked for.
     public var travelCap: Millimetres = 3
 
-    /// How long a gesture waits for a further tap before it fires. Low runs the single-tap action
-    /// twice on a double tap, the wrong action; high costs latency on every action, since the
-    /// interval is the latency.
+    /// Whether a tap may be followed by another to make a different gesture, as *Multiple taps*.
+    /// On, every accepted tap waits the multi-tap interval before it fires; off, it fires the
+    /// moment the fingers lift and a second tap is another single. It decides what follows a tap,
+    /// never what one is.
+    public var isMultiTapOn = true
+
+    /// How long a gesture waits for a further tap before it fires, as *Tap speed*. Read only while
+    /// `isMultiTapOn`. Low runs the single-tap action twice on a double tap, the wrong action; high
+    /// costs latency on every action, since the interval is the latency.
     public var multiTapInterval: TimeInterval = 0.350
 
     /// Whether a contact that lands along the bottom, left or right edge is kept out of every tap,

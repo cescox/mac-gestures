@@ -808,6 +808,106 @@ import Recognition
         return thresholds
     }
 
+    // MARK: - Multiple taps off
+
+    /// The whole of the switch: with it off an accepted tap is a gesture of one tap at its own
+    /// lift, answered in the very read that accepted it, with nothing left counting.
+    @Test func withMultipleTapsOffATapIsASingleTapGestureAtItsLift() {
+        var recogniser = Recogniser(thresholds: Self.singles)
+        var tapping = Tapping()
+
+        let answered = tapping.tap(3, landing: 0, lifting: 0.070, through: &recogniser)
+
+        #expect(answered.taps.map(\.fingers) == [3])
+        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(answered.instants == [0.070, 0.070])
+        #expect(recogniser.pending == nil)
+        #expect(recogniser.nextRead == nil)
+    }
+
+    /// The switch says the person makes no double taps, so two quick taps run the single-tap action
+    /// twice.
+    @Test func withMultipleTapsOffASecondTapInsideTheIntervalIsAnotherSingle() {
+        var recogniser = Recogniser(thresholds: Self.singles)
+        var tapping = Tapping()
+
+        var answered = tapping.tap(3, landing: 0, lifting: 0.070, through: &recogniser)
+        answered += tapping.tap(3, landing: 0.200, lifting: 0.270, through: &recogniser)
+        answered += recogniser.everythingStillOwed()
+
+        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.instants == [0.070, 0.070, 0.270, 0.270])
+    }
+
+    @Test func withMultipleTapsOffATapOnTheOtherTrackpadIsItsOwnSingle() {
+        var recogniser = Recogniser(thresholds: Self.singles)
+        var tapping = Tapping()
+
+        var answered = tapping.tap(3, landing: 0, lifting: 0.070, on: 1, through: &recogniser)
+        answered += tapping.tap(3, landing: 0.200, lifting: 0.270, on: 2, through: &recogniser)
+
+        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.taps.map(\.trackpad) == [TrackpadNumber(value: 1), TrackpadNumber(value: 2)])
+    }
+
+    /// Turning the switch off moves nothing in flight: a count under way fires on its own deadline.
+    @Test func aCountUnderWayWhenMultipleTapsGoOffFiresOnItsDeadline() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var tapping = Tapping()
+
+        _ = tapping.tap(3, landing: 0, lifting: 0.070, through: &recogniser)
+        recogniser.set(thresholds: Self.singles)
+
+        let fires = Instant(0.070) + Thresholds().multiTapInterval
+        #expect(recogniser.nextRead == fires)
+        let fired = recogniser.read([], at: fires)
+        #expect(fired.gestures == [Gesture(fingers: 3, taps: 1)])
+        #expect(fired.instants == [fires])
+    }
+
+    /// It displaces the count rather than joining it: the count fires at the tap's lift.
+    @Test func aTapWithMultipleTapsOffDisplacesTheCountStillUnderWay() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var tapping = Tapping()
+
+        _ = tapping.tap(3, landing: 0, lifting: 0.070, through: &recogniser)
+        recogniser.set(thresholds: Self.singles)
+        let answered = tapping.tap(3, landing: 0.200, lifting: 0.270, through: &recogniser)
+
+        #expect(answered.gestures == [Gesture(fingers: 3, taps: 1), Gesture(fingers: 3, taps: 1)])
+        #expect(answered.instants == [0.270, 0.270, 0.270])
+        #expect(recogniser.pending == nil)
+    }
+
+    /// The switch decides only what happens after a tap is accepted, never what a tap is.
+    @Test func withMultipleTapsOffEveryRefusalAndTheGuardReadTheSame() {
+        var singles = Self.guarded
+        singles.isMultiTapOn = false
+        var recogniser = Recogniser(thresholds: singles)
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, at: Position(x: 40, y: 50)), at: 0)
+        let swiped = recogniser.read(stream.lifts(1, 2, at: Position(x: 60, y: 50)), at: 0.070)
+        #expect(swiped.travels == [Millimetres(20)])
+        #expect(swiped.gestures.isEmpty)
+
+        _ = recogniser.read(stream.lands(3, 4), at: 1)
+        _ = recogniser.read(stream.lifts(3, 4), at: 1.300)
+        #expect(recogniser.everythingStillOwed().isEmpty)
+
+        _ = recogniser.read(stream.lands(5, 6, 7, 8) + stream.lands(9, at: Self.brush), at: 2)
+        let brushed = recogniser.read(stream.lifts(5, 6, 7, 8, 9), at: 2.060)
+        #expect(brushed.taps.map(\.fingers) == [4])
+        #expect(brushed.gestures == [Gesture(fingers: 4, taps: 1)])
+    }
+
+    /// Multiple taps switched off; they ship on, so every test of the switch says so.
+    private static var singles: Thresholds {
+        var thresholds = Thresholds()
+        thresholds.isMultiTapOn = false
+        return thresholds
+    }
+
     // MARK: - Time, and thresholds
 
     /// A machine that sleeps in the timer's window fires it late with an instant already behind

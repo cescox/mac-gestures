@@ -1,44 +1,63 @@
 import struct Recognition.Gesture
 import SwiftUI
 
-/// One row per tap count the product offers, in the shape System Settings gives a list. A grouped
-/// form draws it; this adds the row lit under the pointer, naming the count the pad is performing.
-/// Where macOS is using the taps: one note above dimmed, inert rows, or the note in place of a
-/// single row's controls. Stored bindings stay stored; a row macOS has is tinted either way.
+/// One row per tap count the product offers, in the shape System Settings gives a list, or the
+/// single tap alone while Multiple taps is off, with a footer saying so. `GestureRow` lights the
+/// row under the pointer; this box measures how far the fill grows. Dimmed means macOS controls the
+/// row; a row that merely does not apply leaves, never dims.
 struct TapActions: View {
     let fingers: Int
     let boundActions: BoundActions
     /// The person's Shortcuts by name, or nil until read; handed to every row.
     let shortcuts: [String]?
     let systemGestures: SystemGestures
-    @Binding var highlighted: Int?
+    let isMultiTapOn: Bool
+    /// The gesture the pad is following, the page's, so the pointer and the demonstration cannot
+    /// disagree.
+    @Binding var highlighted: Gesture?
+    /// The window's, for the footer's link: it opens Tap Tuning as a click on the sidebar row
+    /// would.
+    @Environment(Selection.self) private var selection
 
-    /// The form's row inset, taken from the gap between two rows: nothing public reports it. Zero
-    /// until the first layout, which is harmless as no row is lit before the pointer reaches one.
-    @State private var inset: CGFloat = 0
-
-    private static let space = "rows"
+    /// Where the form laid out the rows and their box, from which `GestureRow` sizes the fill.
+    @State private var slots: [CGRect] = []
+    @State private var box: CGRect = .zero
 
     var body: some View {
         let owners = owners
-        let placement = SystemGestureNote.placement(owners: OfferedGestures.tapCounts.map { owners[$0] })
+        let placement = Self.placement(
+            owners: OfferedGestures.tapCounts.map { owners[$0] }, isMultiTapOn: isMultiTapOn)
+        let inset = GestureRow.inset(rows: slots, in: box)
         Form {
             // A section of the same form, so the form draws and spaces it as it does any section.
-            if case let .group(option) = placement {
+            if case let .group(option) = placement.note {
                 Section {
                     SystemGestureNote(option: option, line: Self.line(option: option)).asRow
-                        .background { tinted }
+                        .background { GestureRow.tinted(inset: inset) }
                 }
             }
             Section {
-                ForEach(OfferedGestures.tapCounts, id: \.self) { count in
-                    row(count, owner: owners[count], placement: placement)
+                ForEach(OfferedGestures.tapCounts.prefix(placement.shown), id: \.self) { count in
+                    GestureRow(
+                        gesture: Gesture(fingers: fingers, taps: count), label: Taps.label(count),
+                        owner: Self.owner(owners[count], note: placement.note),
+                        boundActions: boundActions, shortcuts: shortcuts,
+                        highlighted: $highlighted, inset: inset)
+                }
+            } footer: {
+                if placement.hasFooter {
+                    multiTapOff
                 }
             }
         }
         .boxed()
-        .coordinateSpace(.named(Self.space))
-        .onPreferenceChange(Slots.self) { inset = Self.inset(between: $0) }
+        // Read inside the named space, before it is named, so the frame is the box's, origin
+        // included.
+        .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(GestureRow.space)) }) {
+            box = $0
+        }
+        .coordinateSpace(.named(GestureRow.space))
+        .onPreferenceChange(GestureRow.Slots.self) { slots = $0 }
     }
 
     /// Asked on every draw, a lookup on values already held, so the note leaves and the rows return
@@ -49,42 +68,44 @@ struct TapActions: View {
         })
     }
 
-    private func row(_ count: Int, owner: SystemGesture?, placement: SystemGestureNote.Placement) -> some View {
-        // Dimmed only under a note above the rows; a row carrying its own note is live.
-        let isDimmed = owner != nil && placement != .rows
-        return LabeledContent {
-            if placement == .rows, let owner {
-                SystemGestureNote(option: owner)
-            } else {
-                ActionRow(gesture: Gesture(fingers: fingers, taps: count), boundActions: boundActions,
-                          shortcuts: shortcuts)
-            }
-        } label: {
-            Text(Taps.label(count))
-                // Disabling dims the controls and leaves a label alone, so the row is dimmed whole.
-                .foregroundStyle(isDimmed ? Color(nsColor: .disabledControlTextColor) : Color.primary)
+    /// Which rows the list shows and what it says beside them. One answer from two facts, so their
+    /// precedence is decided here and nowhere else.
+    struct Placement: Equatable {
+        let shown: Int
+        enum Note: Equatable {
+            /// Every row is this one option's: one note above the rows, which are dimmed together.
+            case group(SystemGesture)
+            /// Some rows are macOS's, or not all one option's: each taken row shows the note in
+            /// place of its controls.
+            case rows
+            case none
         }
-        // Stored bindings are left as they are: the row goes quiet, not empty.
-        .disabled(isDimmed)
-        // Claimed, never released, as a System Settings row is: it stays lit until another row
-        // takes it. A row macOS has claims nothing and is not lit, however the claim reached it.
-        .onHover { if $0, owner == nil { highlighted = count } }
-        // Grown back out to the row: the fill must cover the hairlines either side of it, and the
-        // form insets a row's content well inside them.
-        .background {
-            if highlighted == count, owner == nil { Rectangle().fill(.quinary).padding(-inset) }
-            if placement == .rows, owner != nil { tinted }
-        }
-        .background {
-            GeometryReader { slot in
-                Color.clear.preference(key: Slots.self, value: [slot.frame(in: .named(Self.space))])
-            }
-        }
+
+        /// Above the rows only when macOS has every tap of this finger count, shown or not;
+        /// otherwise on the taken rows that show.
+        let note: Note
+        /// Never under a note above the rows: that note says macOS has every tap, which outranks a
+        /// switch.
+        let hasFooter: Bool
     }
 
-    /// Grown out to the row as the highlight is.
-    private var tinted: some View {
-        Rectangle().fill(Color.yellow.opacity(WarningSymbol.tint)).padding(-inset)
+    /// Not `private`: it is the whole of the behaviour and a test cannot reach it through a window.
+    static func placement(owners: [SystemGesture?], isMultiTapOn: Bool) -> Placement {
+        let shown = isMultiTapOn ? owners : Array(owners.prefix(1))
+        let taken = owners.compactMap { $0 }
+        // Judged over every count, hidden ones included: the footer would offer rows that would not
+        // fire.
+        if let first = taken.first, taken.count == owners.count, taken.allSatisfy({ $0 == first }) {
+            return Placement(shown: shown.count, note: .group(first), hasFooter: false)
+        }
+        let note: Placement.Note = shown.contains { $0 != nil } ? .rows : .none
+        return Placement(shown: shown.count, note: note, hasFooter: !isMultiTapOn)
+    }
+
+    /// Dimmed only under a note above the rows; a row carrying its own note is live to read.
+    private static func owner(_ owner: SystemGesture?, note: Placement.Note) -> GestureRow.Owner {
+        guard let owner else { return .app }
+        return note == .rows ? .macOS(owner) : .macOSSaidAbove
     }
 
     private static func line(option: SystemGesture) -> String {
@@ -97,15 +118,21 @@ struct TapActions: View {
                 """)
     }
 
-    /// Half the narrowest gap between two rows: any more lights a row into its neighbour, which the
-    /// form does not clip. Not `private`, so a test can give it rows of differing heights.
-    static func inset(between slots: [CGRect]) -> CGFloat {
-        let inOrder = slots.sorted { $0.minY < $1.minY }
-        return (zip(inOrder, inOrder.dropFirst()).map { $1.minY - $0.maxY }.min() ?? 0) / 2
-    }
-
-    private struct Slots: PreferenceKey {
-        static var defaultValue: [CGRect] { [] }
-        static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+    /// One `Text` with the link inside, so it wraps and reads as one sentence.
+    private var multiTapOff: some View {
+        Text(
+            "Multiple taps are off. Turn them on in [Tap Tuning](tap-tuning).",
+            comment: """
+                Under the box of tap counts on a gesture page while the Multiple taps switch on Tap \
+                Tuning is off, when only the Single tap row is shown. The words in square brackets \
+                are the link that opens the Tap Tuning page and must match its sidebar title; the \
+                part in round brackets is not shown and must stay as it is.
+                """
+        )
+        // The footer has one link, so whatever it carries means Tap Tuning; nothing parses it.
+        .environment(\.openURL, OpenURLAction { _ in
+            selection.page = .utility(.tapTuning)
+            return .handled
+        })
     }
 }

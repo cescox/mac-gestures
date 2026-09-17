@@ -34,24 +34,28 @@ import struct Recognition.Thresholds
     /// The groups are one type, so only the group passed in keeps a restore inside its view.
     @Test func restoringTheSheetLeavesThePageAlone() {
         var moved = Thresholds()
+        moved.isMultiTapOn = false
         moved.multiTapInterval = 0.475
         moved.isPalmGuardOn = true
         moved.travelCap = 5
 
         ThresholdGroup.advanced.restoreDefaults(in: &moved)
 
+        #expect(!moved.isMultiTapOn)
         #expect(moved.multiTapInterval == 0.475)
         #expect(moved.isPalmGuardOn)
         #expect(moved.travelCap == Thresholds().travelCap)
     }
 
-    @Test func restoringThePagePutsTapSpeedAndTheSwitchBack() {
+    @Test func restoringThePagePutsTapSpeedAndBothSwitchesBack() {
         var moved = Thresholds()
+        moved.isMultiTapOn = false
         moved.multiTapInterval = 0.475
         moved.isPalmGuardOn = true
 
         ThresholdGroup.onThePage.restoreDefaults(in: &moved)
 
+        #expect(moved.isMultiTapOn)
         #expect(moved.multiTapInterval == Thresholds().multiTapInterval)
         #expect(!moved.isPalmGuardOn)
     }
@@ -88,6 +92,14 @@ import struct Recognition.Thresholds
     @Test func aSwitchedOnGuardIsEnoughToNotBeShipped() {
         var moved = Thresholds()
         moved.isPalmGuardOn = true
+
+        #expect(!ThresholdGroup.onThePage.allAreShipped(in: moved))
+        #expect(ThresholdGroup.advanced.allAreShipped(in: moved))
+    }
+
+    @Test func switchedOffMultipleTapsAreEnoughToNotBeShipped() {
+        var moved = Thresholds()
+        moved.isMultiTapOn = false
 
         #expect(!ThresholdGroup.onThePage.allAreShipped(in: moved))
         #expect(ThresholdGroup.advanced.allAreShipped(in: moved))

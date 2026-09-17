@@ -40,12 +40,13 @@ enum TapThreshold: CaseIterable {
         set(displayed(in: Thresholds()), in: &thresholds)
     }
 
-    /// Whether the slider can be moved: the width is kept but ignored while its switch is off, so
-    /// its row is greyed.
-    func isEnabled(in thresholds: Thresholds) -> Bool {
+    /// Whether the engine is reading this slider's value now. One under a switch is kept but
+    /// ignored while the switch is off; how a surface shows that is the surface's own decision.
+    func isInForce(in thresholds: Thresholds) -> Bool {
         switch self {
+        case .multiTapInterval: thresholds.isMultiTapOn
         case .palmGuardWidth: thresholds.isPalmGuardOn
-        case .durationCap, .travelCap, .togetherInterval, .multiTapInterval: true
+        case .durationCap, .travelCap, .togetherInterval: true
         }
     }
 
@@ -103,45 +104,39 @@ enum TapThreshold: CaseIterable {
         switch self {
         case .durationCap:
             String(
-                localized: "How long your fingers may stay down before it's a hold. Raise it if a tap you meant goes dark under your fingers before you lift.",
-                comment: """
-                    Tap Tuning caption under Tap length. "Goes dark" describes the pad's own dots \
-                    losing their light, which is this threshold's only feedback.
-                    """
+                localized: "How long fingers may stay down.",
+                comment: "Tap Tuning caption under Tap length, behind Advanced."
             )
         case .travelCap:
             String(
-                localized: "How far your fingers may slide during a tap. Loosen it if taps are refused for going too far.",
-                comment: """
-                    Tap Tuning caption under Finger drift. "Going too far" echoes the readout's \
-                    own wording for the one refusal the app explains, and the two should be \
-                    translated to match.
-                    """
+                localized: "How far fingers may slide.",
+                comment: "Tap Tuning caption under Finger drift, behind Advanced."
             )
         case .togetherInterval:
             String(
-                localized: "How far apart your fingers may land and lift and still be one tap. Loosen it if \(Bundle.main.name) counts fewer fingers than you used.",
+                localized: "How far apart fingers may land and lift.",
                 comment: """
-                    Tap Tuning caption under Finger timing. It is the only one of the three that \
-                    is not a property of a tap but a relation between fingers, so the caption \
-                    says what it measures before it says what to do about it. %@ is the app's name.
+                    Tap Tuning caption under Finger timing, behind Advanced. The only one of the \
+                    three that is a relation between fingers rather than a property of a tap.
                     """
             )
         case .multiTapInterval:
             String(
-                localized: "How long \(Bundle.main.name) waits for a further tap before it acts.",
+                localized: "How long \(Bundle.main.name) waits for another tap before acting.",
                 comment: """
-                    Tap Tuning caption under Tap speed, drawn under the row on the page itself — \
-                    the same place the four behind Advanced draw theirs. %@ is the app's name.
+                    Tap Tuning caption under Tap speed, on the page under the Multiple taps \
+                    switch. The switch's own caption says what more taps are for; this one says \
+                    the slider sets that wait, and that the action is held until it is over — \
+                    the one thing a person feels and could not otherwise explain. %@ is the app's name.
                     """
             )
         case .palmGuardWidth:
             String(
-                localized: "How wide the border along the bottom and side edges is where a touch is ignored as your palm. Widen it if your palm still counts as a finger; narrow it if a tap loses a finger.",
+                localized: "How wide the ignored edge is.",
                 comment: """
-                    Tap Tuning caption under Ignored border, behind Advanced. Sets how wide \
-                    the border along the bottom and side edges is, inside which the Ignore palm \
-                    brushes switch on the page ignores a touch.
+                    Tap Tuning caption under Ignored border, behind Advanced: how wide the border \
+                    along the bottom and side edges is, inside which the Ignore palm brushes \
+                    switch on the page ignores a touch.
                     """
             )
         }

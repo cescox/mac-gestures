@@ -8,7 +8,7 @@ import Trackpads
 /// The banner sits outside the page's identity, so opening another page does not restart it.
 /// No `default:` case: a new `Page` must stop this compiling until its view exists.
 struct DetailPane: View {
-    let page: Page
+    let selection: Selection
     let trackpadMonitor: TrackpadMonitor
     let reported: Reported
     let listening: Listening
@@ -31,7 +31,7 @@ struct DetailPane: View {
             }
             opened
                 // A page is a destination: an identity apiece makes opening one start it afresh.
-                .id(page)
+                .id(selection.page)
         }
         .onAppearOrActivate {
             Task { await permission.askAgain() }
@@ -39,11 +39,12 @@ struct DetailPane: View {
     }
 
     @ViewBuilder private var opened: some View {
-        switch page {
+        switch selection.page {
         case let .gesture(fingers):
             GesturePage(
                 fingers: fingers,
                 multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
+                isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn,
                 boundActions: boundActions, systemGestures: systemGestures)
         case .utility(.tapTuning):
             TapTuningPage(

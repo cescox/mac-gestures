@@ -2,7 +2,6 @@ import Foundation
 import Testing
 import struct Recognition.Thresholds
 
-/// What Tap Tuning's five sliders read and write, and the scales they are drawn on.
 @Suite struct TapThresholdTests {
     @Test func eachReadsItsOwnFieldInWhatTheSliderShows() {
         let shipped = Thresholds()
@@ -38,21 +37,33 @@ import struct Recognition.Thresholds
         #expect(thresholds.travelCap == Thresholds().travelCap)
         #expect(thresholds.palmGuardWidth == Thresholds().palmGuardWidth)
         #expect(thresholds.isPalmGuardOn == Thresholds().isPalmGuardOn)
+        #expect(thresholds.isMultiTapOn == Thresholds().isMultiTapOn)
     }
 
-    // MARK: - Which can be moved
+    // MARK: - Which are in force
 
-    /// The width is kept but ignored while the switch is off, so its row greys out.
-    @Test func theWidthIsEnabledOnlyWhileTheGuardIsOn() {
+    @Test func theWidthIsInForceOnlyWhileTheGuardIsOn() {
         var thresholds = Thresholds()
-        #expect(!TapThreshold.palmGuardWidth.isEnabled(in: thresholds))
+        #expect(!TapThreshold.palmGuardWidth.isInForce(in: thresholds))
 
         thresholds.isPalmGuardOn = true
-        #expect(TapThreshold.palmGuardWidth.isEnabled(in: thresholds))
+        #expect(TapThreshold.palmGuardWidth.isInForce(in: thresholds))
 
         thresholds.isPalmGuardOn = false
         for threshold in TapThreshold.allCases where threshold != .palmGuardWidth {
-            #expect(threshold.isEnabled(in: thresholds), "\(threshold)")
+            #expect(threshold.isInForce(in: thresholds), "\(threshold)")
+        }
+    }
+
+    @Test func tapSpeedIsInForceOnlyWhileMultipleTapsAreOn() {
+        var thresholds = Thresholds()
+        thresholds.isPalmGuardOn = true
+        #expect(TapThreshold.multiTapInterval.isInForce(in: thresholds))
+
+        thresholds.isMultiTapOn = false
+        #expect(!TapThreshold.multiTapInterval.isInForce(in: thresholds))
+        for threshold in TapThreshold.allCases where threshold != .multiTapInterval {
+            #expect(threshold.isInForce(in: thresholds), "\(threshold)")
         }
     }
 

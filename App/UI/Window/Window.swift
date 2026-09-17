@@ -32,6 +32,7 @@ final class Window: NSWindowController {
     /// The on/off switch, held so it can follow `isOn`: the status menu may have written it.
     private let onOff = SwitchItem()
     private let split: NSSplitViewController
+    private let selection = Selection()
     private let whenClosed: @MainActor () -> Void
 
     init(
@@ -54,8 +55,6 @@ final class Window: NSWindowController {
         self.whenPermissionSheetShown = whenPermissionSheetShown
         self.whenClosed = whenClosed
 
-        // Built before its content so a selection can retitle it. Held weakly below, or the window
-        // would own a closure that owns it.
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
             // Lets the sidebar run up behind the traffic lights; otherwise it is an inset floating
@@ -65,22 +64,19 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        // Said once: the sidebar rebuilds the detail pane on every selection, and two spellings of
-        // the same collaborators would drift.
-        let detail = { (page: Page) in
-            DetailPane(
-                page: page, trackpadMonitor: trackpadMonitor, reported: reported,
+        // Also in the environment, for the one page whose footer links to another.
+        let content = NSHostingController(
+            rootView: DetailPane(
+                selection: selection, trackpadMonitor: trackpadMonitor, reported: reported,
                 listening: listening, permission: permission,
                 settingsStore: settingsStore, boundActions: boundActions,
-                systemGestures: systemGestures, recording: recording)
-        }
-        let content = NSHostingController(rootView: detail(.opening))
+                systemGestures: systemGestures, recording: recording
+            )
+            .environment(selection)
+        )
         let sidebar = NSHostingController(
-            rootView: Sidebar(boundActions: boundActions, systemGestures: systemGestures, show: { [weak window] page in
-                content.rootView = detail(page)
-                content.view.setAccessibilityLabel(page.title)
-                window?.title = page.title
-            })
+            rootView: Sidebar(
+                boundActions: boundActions, systemGestures: systemGestures, selection: selection)
         )
         // Both, or a hosting controller's own preferred size outranks the window width and the
         // sidebar thickness set below.
@@ -88,7 +84,6 @@ final class Window: NSWindowController {
         sidebar.sizingOptions = []
         // On the panes, not the SwiftUI inside them: VoiceOver lands on the split item's wrapper.
         sidebar.view.setAccessibilityLabel(Sidebar.name)
-        content.view.setAccessibilityLabel(Page.opening.title)
 
         // The sidebar factory, never a plain item: that drops the sidebar below the titlebar and
         // its material goes flat grey.
@@ -108,7 +103,6 @@ final class Window: NSWindowController {
         // Keeps Tab's order current as a page's controls come and go; SwiftUI does that only for a
         // window it is the content of.
         window.autorecalculatesKeyViewLoop = true
-        window.title = Page.opening.title
         // Released on close, the window would be freed under a controller still holding it.
         window.isReleasedWhenClosed = false
         window.toolbarStyle = .unified
@@ -133,6 +127,11 @@ final class Window: NSWindowController {
         // exists.
         onEveryChange(self) { window in
             window.onOff.isOn = window.listening.isOn
+        }
+        onEveryChange(self) { [content] window in
+            let title = window.selection.page.title
+            window.window?.title = title
+            content.view.setAccessibilityLabel(title)
         }
 
         // After the toolbar: sized before it, the window opens taller by the toolbar's height.

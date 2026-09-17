@@ -1,31 +1,62 @@
 import CoreGraphics
 import Testing
 
-/// How far a lit row is grown back out over the form's own insets. Every row today is one height,
-/// so any gap would do, but the wrong choice would light a row past its edges into its neighbour,
-/// which a grouped `Form` does not clip.
+/// The list's rule: which rows it shows and what it says beside them, pinned as a rule rather than
+/// as the drawing.
 @MainActor
 @Suite struct TapActionsTests {
-    /// The narrowest gap decides, not the widest or the average.
-    @Test func theInsetIsHalfTheNarrowestGap() {
-        #expect(TapActions.inset(between: unevenRows) == 2)
+    // MARK: - Where the rows say macOS is using a gesture
+
+    private let lookUp = SystemGesture.taking { $0.fingers == 3 }
+    private let pages = SystemGesture.taking({ _ in true }, key: "swipe", name: "Swipe between pages")
+
+    /// Every row the same option's: one note above the group, since a line on each row would say
+    /// one thing five times.
+    @Test func oneOptionOnEveryRowIsSaidOnceAtTheHead() {
+        let placement = TapActions.placement(owners: [lookUp, lookUp, lookUp], isMultiTapOn: true)
+        #expect(placement.note == .group(lookUp))
     }
 
-    /// A `PreferenceKey` collects what its children report in no promised order; unsorted, the gaps
-    /// come out negative.
-    @Test func theOrderSlotsArriveInDoesNotMatter() {
-        #expect(TapActions.inset(between: unevenRows.reversed()) == 2)
+    @Test func anOptionOnSomeRowsIsSaidOnThoseRows() {
+        let placement = TapActions.placement(owners: [lookUp, nil, lookUp], isMultiTapOn: true)
+        #expect(placement.note == .rows)
     }
 
-    /// With no gap to measure the answer is 0, not a trap on an empty collection: the pad draws
-    /// before the pointer can have reached a row.
-    @Test(arguments: [0, 1]) func tooFewRowsToHaveAGapInsetByNothing(rows: Int) {
-        #expect(TapActions.inset(between: Array(unevenRows.prefix(rows))) == 0)
+    /// Two options across the rows stay on the rows: a note above the group can name only one.
+    @Test func twoOptionsAcrossTheRowsAreSaidOnTheRows() {
+        let placement = TapActions.placement(owners: [lookUp, pages], isMultiTapOn: true)
+        #expect(placement.note == .rows)
     }
 
-    // MARK: -
+    @Test func noRowTakenSaysNothing() {
+        let placement = TapActions.placement(owners: [nil, nil, nil], isMultiTapOn: true)
+        #expect(placement == TapActions.Placement(shown: 3, note: .none, hasFooter: false))
+    }
 
-    private let unevenRows = [0.0, 30.0, 54.0].map {
-        CGRect(x: 0, y: $0, width: 100, height: 20)
+    // MARK: - Which rows the switch leaves
+
+    @Test func theSingleTapAloneIsShownWhileMultipleTapsAreOff() {
+        let placement = TapActions.placement(owners: [nil, nil, nil], isMultiTapOn: false)
+        #expect(placement == TapActions.Placement(shown: 1, note: .none, hasFooter: true))
+    }
+
+    /// The note above the rows already explains the state, so there is no footer.
+    @Test func theNoteAboveTheRowsWinsOverTheSwitch() {
+        let placement = TapActions.placement(owners: [lookUp, lookUp, lookUp], isMultiTapOn: false)
+        #expect(placement == TapActions.Placement(shown: 1, note: .group(lookUp), hasFooter: false))
+    }
+
+    /// Hidden rows place nothing: macOS having only those leaves the single tap unmarked, and the
+    /// footer says why the others are missing.
+    @Test func aRowThatIsNotShownPlacesNoNote() {
+        let placement = TapActions.placement(owners: [nil, lookUp, lookUp], isMultiTapOn: false)
+        #expect(placement == TapActions.Placement(shown: 1, note: .none, hasFooter: true))
+    }
+
+    /// The hidden rows are the app's, so the footer stays: turning the switch on would bring them
+    /// back live. Only every tap of the finger count taken puts the note above the rows.
+    @Test func theSingleTapAloneTakenKeepsTheFooter() {
+        let placement = TapActions.placement(owners: [lookUp, nil, nil], isMultiTapOn: false)
+        #expect(placement == TapActions.Placement(shown: 1, note: .rows, hasFooter: true))
     }
 }

@@ -54,24 +54,6 @@ struct SystemGestureNote: View {
     /// The same square as `RowButton`'s glyphs, so this lines up with the ±.
     private static let glyph: CGFloat = 14
 
-    enum Placement: Equatable {
-        /// Every row is this one option's: one note above the group, and the rows dimmed together.
-        case group(SystemGesture)
-        /// Some rows are macOS's, or not all one option's: each taken row shows the note in place
-        /// of its controls.
-        case rows
-        case none
-    }
-
-    /// Not `private`: it is the whole of the behaviour, and a test cannot reach it through a
-    /// window.
-    static func placement(owners: [SystemGesture?]) -> Placement {
-        let taken = owners.compactMap { $0 }
-        guard let first = taken.first else { return .none }
-        let allOne = taken.count == owners.count && taken.allSatisfy { $0 == first }
-        return allOne ? .group(first) : .rows
-    }
-
     private static func rowLine(option: SystemGesture) -> String {
         String(
             localized: "Used by macOS for “\(option.name)”",

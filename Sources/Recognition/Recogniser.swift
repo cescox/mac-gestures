@@ -23,6 +23,8 @@ public struct Recogniser {
     /// re-arm.
     private var latest: Instant?
 
+    /// The gesture being counted, and the instant it fires. Never started while multiple taps are
+    /// off.
     public private(set) var pending: PendingGesture?
 
     public init(thresholds: Thresholds) {
@@ -279,7 +281,8 @@ public struct Recogniser {
 
     /// What a settled group turns out to be. Whether it could ever tap is asked first; one that
     /// could not publishes nothing, since anything drawing a contact has already shown that. Travel
-    /// is then the one refusal published, and only where it is the whole reason it failed.
+    /// is then the one refusal published, and only where it is the whole reason it failed. The
+    /// multiple-taps switch is read in `count` alone.
     private mutating func judge(_ members: [Contact]) -> [Outcome] {
         let tap = Tap(contacts: members)
         guard !members.contains(where: landedInTheGuard), tap.duration <= thresholds.durationCap
@@ -287,29 +290,33 @@ public struct Recogniser {
         guard tap.travel <= thresholds.travelCap else {
             return [.travelled(tap.travel, at: tap.lifted)]
         }
-        let displaced = count(tap)
-        return displaced + [.tap(tap, at: tap.lifted)]
+        return count(tap)
     }
 
-    /// Joins the tap to the gesture being counted, or starts a count and fires the one it
-    /// displaced, answered first because it ended first. Counted from the tap's own lift, so the
-    /// time a group spends settling comes out of the wait.
+    /// Answers an accepted tap: the count it displaced first, because it ended first, then the tap.
+    /// With multiple taps on it joins the count or starts one, counted from its own lift; taps join
+    /// only if finger count and trackpad match. With them off it is a gesture of one tap at once,
+    /// and a count under way is displaced even by a tap that would have joined it.
     private mutating func count(_ tap: Tap) -> [Outcome] {
-        let fires = tap.lifted + thresholds.multiTapInterval
+        let accepted = Outcome.tap(tap, at: tap.lifted)
+        let single = Gesture(fingers: tap.fingers, taps: 1)
 
+        guard thresholds.isMultiTapOn else {
+            return fire(at: tap.lifted) + [accepted, .gesture(single, at: tap.lifted)]
+        }
+
+        let fires = tap.lifted + thresholds.multiTapInterval
         if let counted = pending, counted.joins(tap) {
             pending = PendingGesture(
                 gesture: Gesture(fingers: tap.fingers, taps: counted.gesture.taps + 1),
                 trackpad: tap.trackpad, fires: fires
             )
-            return []
+            return [accepted]
         }
 
         let displaced = fire(at: tap.lifted)
-        pending = PendingGesture(
-            gesture: Gesture(fingers: tap.fingers, taps: 1), trackpad: tap.trackpad, fires: fires
-        )
-        return displaced
+        pending = PendingGesture(gesture: single, trackpad: tap.trackpad, fires: fires)
+        return displaced + [accepted]
     }
 
     /// A group still settling whose last lift is at or before the deadline could still be the

@@ -16,6 +16,7 @@ final class SettingsStore {
         static let togetherInterval = "togetherInterval"
         static let durationCap = "durationCap"
         static let travelCap = "travelCap"
+        static let isMultiTapOn = "isMultiTapOn"
         static let multiTapInterval = "multiTapInterval"
         static let isPalmGuardOn = "isPalmGuardOn"
         static let palmGuardWidth = "palmGuardWidth"
@@ -80,6 +81,9 @@ final class SettingsStore {
         }
         if let value = number(Key.durationCap, in: defaults) { settings.thresholds.durationCap = value }
         if let value = number(Key.travelCap, in: defaults) { settings.thresholds.travelCap = .init(value) }
+        if let value = defaults.object(forKey: Key.isMultiTapOn) as? Bool {
+            settings.thresholds.isMultiTapOn = value
+        }
         if let value = number(Key.multiTapInterval, in: defaults) {
             settings.thresholds.multiTapInterval = value
         }
@@ -114,6 +118,8 @@ final class SettingsStore {
         writeIfChanged(
             settings.thresholds.travelCap.value, old.thresholds.travelCap.value,
             forKey: Key.travelCap)
+        writeIfChanged(
+            settings.thresholds.isMultiTapOn, old.thresholds.isMultiTapOn, forKey: Key.isMultiTapOn)
         writeIfChanged(
             settings.thresholds.multiTapInterval, old.thresholds.multiTapInterval,
             forKey: Key.multiTapInterval)

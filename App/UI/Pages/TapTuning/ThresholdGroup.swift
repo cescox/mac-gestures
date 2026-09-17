@@ -8,11 +8,13 @@ struct ThresholdGroup {
     let switches: [TapSwitch]
 
     /// Set on the page itself: each is a preference you can state before anything goes wrong.
-    static let onThePage = ThresholdGroup(sliders: [.multiTapInterval], switches: [.palmGuard])
+    static let onThePage = ThresholdGroup(
+        sliders: [.multiTapInterval], switches: [.multiTap, .palmGuard]
+    )
 
     /// Behind *Advanced*: each answers a tap that did not come out as meant.
     static let advanced = ThresholdGroup(
-        sliders: [.durationCap, .travelCap, .togetherInterval, .palmGuardWidth], switches: []
+        sliders: AdvancedThresholds.aboutTheTap + AdvancedThresholds.aboutThePalm, switches: []
     )
 
     func restoreDefaults(in thresholds: inout Thresholds) {

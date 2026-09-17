@@ -54,6 +54,18 @@ import struct Recognition.Thresholds
         #expect(loaded.thresholds.palmGuardWidth == 7)
     }
 
+    /// A build without the switch left no key behind, so its taps keep reading the same.
+    @Test func anUnsetMultipleTapsSwitchLoadsAsOn() {
+        let suite = DefaultsSuite.fresh()
+        defer { suite.remove() }
+        suite.defaults.set(0.5, forKey: "multiTapInterval")
+
+        let loaded = SettingsStore.load(from: suite.defaults)
+
+        #expect(loaded.thresholds.isMultiTapOn)
+        #expect(loaded.thresholds.multiTapInterval == 0.5)
+    }
+
     // MARK: - Saving
 
     /// Reading and writing name each key separately; only this catches them disagreeing.
@@ -68,6 +80,7 @@ import struct Recognition.Thresholds
         changed.thresholds.togetherInterval = 0.1
         changed.thresholds.durationCap = 0.3
         changed.thresholds.travelCap = 12
+        changed.thresholds.isMultiTapOn = false
         changed.thresholds.multiTapInterval = 0.5
         changed.thresholds.isPalmGuardOn = true
         changed.thresholds.palmGuardWidth = 4
@@ -169,6 +182,27 @@ import struct Recognition.Thresholds
         store.settings = changed
 
         #expect(pushed?.multiTapInterval == 0.5)
+    }
+
+    @Test func switchingMultipleTapsOffPushesTheWholeThresholds() {
+        let suite = DefaultsSuite.fresh()
+        defer { suite.remove() }
+        var pushed: Thresholds?
+        let store = SettingsStore(
+            defaults: suite.defaults,
+            loaded: Settings(),
+            pushThresholds: { pushed = $0 },
+            pushOn: { _ in },
+            pushLogging: { _ in },
+            pushRecording: { _ in }
+        )
+
+        var changed = Settings()
+        changed.thresholds.isMultiTapOn = false
+        store.settings = changed
+
+        #expect(pushed == changed.thresholds)
+        #expect(suite.stored.keys.sorted() == ["isMultiTapOn"])
     }
 
     @Test func switchingTheAppOffTellsOnlyListening() {

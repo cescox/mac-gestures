@@ -81,6 +81,25 @@ import Testing
         #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 1)))
     }
 
+    /// With multiple taps off there is no wait to describe, so the line never says it is counting.
+    @Test func aTapWithNothingPendingIsNamedAsTheSingleItFiresAndNeverAsCounting() {
+        let opened = Date()
+        var statement = Statement.invitation
+
+        statement = statement.after(tapped(fingers: 3), pending: nil, at: opened)
+        #expect(statement.reading.isStanding)
+
+        statement = statement.after(fired(Gesture(fingers: 3, taps: 1)), pending: nil, at: opened)
+        #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 1)))
+        let first = statement.said
+
+        statement = statement.after(tapped(fingers: 3), pending: nil, at: opened + 0.2)
+        statement = statement.after(
+            fired(Gesture(fingers: 3, taps: 1)), pending: nil, at: opened + 0.2)
+        #expect(isFired(statement.reading, Gesture(fingers: 3, taps: 1)))
+        #expect(statement.said != first)
+    }
+
     @Test func aSwipeArrivingDuringACountIsStillShown() {
         let opened = Date()
         let counting = Statement.invitation.after(

@@ -18,8 +18,8 @@ struct RestoreDefaultsButton: View {
         localized: "Restore Defaults",
         comment: """
             Puts the settings of the view it is in back to their shipped values. Appears on Tap \
-            Tuning under Tap speed and Ignore palm brushes, and again in the Advanced sheet for \
-            the four thresholds there — and on each alert confirming one.
+            Tuning under Multiple taps, Tap speed and Ignore palm brushes, and again in the \
+            Advanced sheet for the four thresholds there — and on each alert confirming one.
             """
     )
 

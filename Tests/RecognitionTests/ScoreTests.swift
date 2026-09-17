@@ -65,6 +65,21 @@ import Recognition
         #expect(guarded.instants == unguarded.instants)
     }
 
+    @Test(arguments: corpus)
+    func withMultipleTapsOffEveryTapIsItsOwnSingleTapGesture(_ recording: String) throws {
+        let counted = try score(recording)
+        let atOnce = try score(recording, by: Self.singles)
+
+        #expect(atOnce.taps.map(\.fingers) == counted.taps.map(\.fingers))
+        #expect(atOnce.travels == counted.travels)
+        #expect(atOnce.gestures == atOnce.taps.map { Gesture(fingers: $0.fingers, taps: 1) })
+
+        let lifts = atOnce.compactMap { if case let .tap(_, at) = $0 { at } else { nil } }
+        let fired = atOnce.compactMap { if case let .gesture(_, at) = $0 { at } else { nil } }
+        #expect(lifts == counted.compactMap { if case let .tap(_, at) = $0 { at } else { nil } })
+        #expect(fired == lifts)
+    }
+
     /// One finger's lift is stated by omission: a reader of the phase alone would leave the stroke
     /// open, and a dot on the glass, for the life of the process.
     @Test func aSwipeWhoseFingerLeavesByOmissionIsStillRefused() throws {
@@ -113,6 +128,13 @@ import Recognition
     private static var guarded: Thresholds {
         var thresholds = Thresholds()
         thresholds.isPalmGuardOn = true
+        return thresholds
+    }
+
+    /// `guarded` with multiple taps off; they ship on, so every test of the switch says so.
+    private static var singles: Thresholds {
+        var thresholds = guarded
+        thresholds.isMultiTapOn = false
         return thresholds
     }
 
