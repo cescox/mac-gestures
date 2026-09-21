@@ -15,7 +15,7 @@ import Testing
         let listening = listening(canStart: true, isOn: true)
 
         #expect(StatusMenuHeader.words(listening: listening, permission: allowed())
-            == "Watching for taps")
+            == "Watching your trackpad")
     }
 
     /// Answered before the tap: a denied launch creates no tap, so asking about it first would
@@ -24,7 +24,7 @@ import Testing
         let listening = listening(canStart: false, isOn: true)
 
         #expect(StatusMenuHeader.words(listening: listening, permission: denied())
-            == "Not seeing your taps")
+            == "Not seeing your trackpad")
     }
 
     @Test func allowedButUnstartedSaysTheTapDidNotStart() {

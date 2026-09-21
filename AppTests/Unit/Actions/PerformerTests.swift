@@ -1,108 +1,78 @@
-import Foundation
 import Recognition
 import Testing
 
-/// The closures stand in for the rest of the Mac, so every test is about what `Performer` decides.
+/// Which action a fired gesture runs, decided without anything reaching the machine. The store is
+/// real, on a `Domains` of its own; `perform` stands in for the door out of the app.
 @MainActor
 @Suite struct PerformerTests {
+    private static let gesture = Gesture.taps(fingers: 3, count: 1)
+
     /// A refusal is not a gesture, and neither is a tap: firing on one would fire twice per double
     /// tap.
     @Test func anOutcomeThatIsNotAGestureFiresNothing() {
-        let watched = Watched(bound: { _ in .middleClick })
+        let watched = Watched()
+        defer { watched.remove() }
+        watched.store[Self.gesture] = .middleClick
 
-        watched.performer.heard(.tap(Settled.tap(fingers: 3), at: 0))
+        watched.performer.heard(.accepted(Settled.tap(fingers: 3), at: 0))
         watched.performer.heard(.refused(Settled.refusal(travelling: 9), at: 0))
 
-        #expect(watched.isSilent)
+        #expect(watched.performed.isEmpty)
     }
 
     /// Ordinary pointing reaches a one-finger tap constantly.
     @Test func aGestureWithNothingBoundDoesNothing() {
-        let watched = Watched(bound: { _ in nil })
+        let watched = Watched()
+        defer { watched.remove() }
 
         watched.performer.heard(.fired(Gesture.taps(fingers: 1, count: 1), at: 0))
 
-        #expect(watched.isSilent)
+        #expect(watched.performed.isEmpty)
     }
 
     @Test func theActionBoundToTheGestureThatFiredIsTheOneRun() {
-        let watched = Watched(bound: { $0 == Gesture.taps(fingers: 4, count: 2) ? .middleClick : nil })
+        let watched = Watched()
+        defer { watched.remove() }
+        watched.store[.taps(fingers: 4, count: 2)] = .middleClick
 
         watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 2), at: 0))
-        #expect(watched.middleClicks == 0)
+        #expect(watched.performed.isEmpty)
 
         watched.performer.heard(.fired(Gesture.taps(fingers: 4, count: 2), at: 0))
-        #expect(watched.middleClicks == 1)
-    }
-
-    /// A key combination leaves as one call: posting it a key at a time would let two gestures
-    /// interleave modifiers.
-    @Test func aKeyCombinationIsPostedAsItsWholeSequence() {
-        let watched = Watched(bound: { _ in nil })
-        let copy = KeyCombination(key: 8, modifiers: .command)
-
-        watched.performer.perform(.keyCombination(copy))
-
-        #expect(watched.posted == [copy.keystrokes])
-    }
-
-    @Test func aLoneModifierIsPostedAsKeystrokes() {
-        let watched = Watched(bound: { _ in nil })
-
-        watched.performer.perform(.modifier(.rightOption))
-
-        #expect(watched.posted == [Action.ModifierKey.rightOption.keystrokes])
-        #expect(watched.posted.first?.map(\.key) == [61, 61])
-    }
-
-    /// A media key is not a keystroke: macOS carries it as a system-defined event with no keycode.
-    @Test func everyOtherKindLeavesByItsOwnRoute() {
-        let watched = Watched(bound: { _ in nil })
-        let app = URL(fileURLWithPath: "/Applications/Calculator.app")
-        let site = URL(string: "https://example.com")!
-
-        watched.performer.perform(.mediaKey(.mute))
-        watched.performer.perform(.middleClick)
-        watched.performer.perform(.runShortcut(name: "Start Recording"))
-        watched.performer.perform(.openApp(app))
-        watched.performer.perform(.openURL(site))
-
-        #expect(watched.posted.isEmpty)
-        #expect(watched.mediaKeys == [.mute])
-        #expect(watched.middleClicks == 1)
-        #expect(watched.shortcuts == ["Start Recording"])
-        #expect(watched.opened == [app, site])
+        #expect(watched.performed == [.middleClick])
     }
 
     // MARK: - A gesture macOS has
 
     @Test func aBoundGestureMacOSHasIsWithheldAndReported() {
-        let lookUp = SystemGesture.taking { $0.fingers == 3 }
-        let watched = Watched(bound: { _ in .middleClick }, owner: { _ in lookUp })
+        let watched = Watched(macOSHas: .lookUp)
+        defer { watched.remove() }
+        watched.store[Self.gesture] = .middleClick
 
-        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
+        watched.performer.heard(.fired(Self.gesture, at: 0))
 
-        #expect(watched.isSilent)
-        #expect(
-            watched.withheld == [Withheld(gesture: Gesture.taps(fingers: 3, count: 1), by: "Look up")])
+        #expect(watched.performed.isEmpty)
+        #expect(watched.withheld == [Withheld(gesture: Self.gesture, by: SystemGesture.lookUp.name)])
     }
 
-    @Test func aBoundGestureNobodyOwnsIsPerformed() {
-        let watched = Watched(bound: { _ in .middleClick }, owner: { _ in nil })
+    @Test func aBoundGestureMacOSDoesNotHaveIsPerformed() {
+        let watched = Watched()
+        defer { watched.remove() }
+        watched.store[Self.gesture] = .middleClick
 
-        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
+        watched.performer.heard(.fired(Self.gesture, at: 0))
 
-        #expect(watched.middleClicks == 1)
+        #expect(watched.performed == [.middleClick])
         #expect(watched.withheld.isEmpty)
     }
 
-    @Test func anOwnedGestureWithNothingBoundReportsNothing() {
-        let lookUp = SystemGesture.taking { _ in true }
-        let watched = Watched(bound: { _ in nil }, owner: { _ in lookUp })
+    @Test func aGestureMacOSHasWithNothingBoundReportsNothing() {
+        let watched = Watched(macOSHas: .lookUp)
+        defer { watched.remove() }
 
-        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
+        watched.performer.heard(.fired(Self.gesture, at: 0))
 
-        #expect(watched.isSilent)
+        #expect(watched.performed.isEmpty)
         #expect(watched.withheld.isEmpty)
     }
 
@@ -113,39 +83,29 @@ import Testing
         let by: String
     }
 
-    /// Records what the performer was asked to do. A class: a `Performer`'s closures outlive the
-    /// call.
+    /// Records what the performer performs. A class: a `Performer`'s closures outlive the call.
     @MainActor
     private final class Watched {
-        var posted: [[Keystroke]] = []
-        var mediaKeys: [Action.MediaKey] = []
-        var middleClicks = 0
-        var opened: [URL] = []
-        var shortcuts: [String] = []
+        var performed: [Action] = []
         var withheld: [Withheld] = []
 
+        let store: BoundActions
         private(set) var performer: Performer!
+        private let domains = Domains()
 
-        init(
-            bound: @escaping (Gesture) -> Action?,
-            owner: @escaping (Gesture) -> SystemGesture? = { _ in nil }
-        ) {
+        /// `macOSHas` is turned on in the pane before the store is built, as a setting already on
+        /// at launch is.
+        init(macOSHas option: SystemGesture? = nil) {
+            if let option { domains.turnOn(option) }
+            store = domains.store()
             performer = Performer(
-                bound: bound,
-                owner: owner,
-                post: { [weak self] in self?.posted.append($0) },
-                postMediaKey: { [weak self] in self?.mediaKeys.append($0) },
-                clickMiddle: { [weak self] in self?.middleClicks += 1 },
-                open: { [weak self] in self?.opened.append($0) },
-                runShortcut: { [weak self] in self?.shortcuts.append($0) },
+                boundActions: store,
+                perform: { [weak self] in self?.performed.append($0) },
                 withheld: { [weak self] gesture, owner, _ in
                     self?.withheld.append(Withheld(gesture: gesture, by: owner.name))
                 })
         }
 
-        var isSilent: Bool {
-            posted.isEmpty && mediaKeys.isEmpty && middleClicks == 0 && opened.isEmpty
-                && shortcuts.isEmpty
-        }
+        func remove() { domains.remove() }
     }
 }

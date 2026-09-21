@@ -70,7 +70,7 @@ extension TrackpadCard {
         guard let first = parts.first else { return nil }
         guard let second = parts.dropFirst().first else { return first }
 
-        // Shares Tap Tuning's catalog entry for joining two values rather than spelling a second
+        // Shares Tuning's catalog entry for joining two values rather than spelling a second
         // separator.
         return String(localized: "\(first) · \(second)")
     }
@@ -88,8 +88,8 @@ extension TrackpadCard {
     }
 }
 
-/// `EmptyPad` at this trackpad's proportions. It claims no model: only the proportions tell two of
-/// these apart.
+/// `EmptyPad` at this trackpad's proportions. It claims no model: only the proportions tell
+/// two of these apart.
 private struct TrackpadGlyph: View {
     let millimetres: (wide: Millimetres, high: Millimetres)?
 

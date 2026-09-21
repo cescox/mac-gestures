@@ -14,9 +14,6 @@ struct ActionDetail: View {
     /// leaves no focus behind, except the field, which takes it to be typed in either way.
     let pickedWith: ActionPicker.Input?
 
-    /// The person's Shortcuts by name, or nil until the page has read them.
-    let shortcuts: [String]?
-
     let chosen: @MainActor (Action) -> Void
 
     /// SwiftUI's own control takes SwiftUI's focus.
@@ -54,7 +51,7 @@ struct ActionDetail: View {
 
     /// One unheaded group of plain entries. Nothing is selected until somebody selects it: the
     /// caller binds an id no entry carries, which leaves the control on its prompt.
-    static func list(_ entries: [(id: String, name: String)]) -> [ActionPicker.Group] {
+    fileprivate static func list(_ entries: [(id: String, name: String)]) -> [ActionPicker.Group] {
         [ActionPicker.Group(header: nil, entries: entries.map {
             ActionPicker.Entry(id: $0.id, name: $0.name, combination: nil)
         })]
@@ -99,7 +96,7 @@ struct ActionDetail: View {
     }
 
     private var runShortcut: some View {
-        ShortcutsPicker(names: shortcuts, chosen: chosenShortcut, pickedWith: pickedWith) {
+        ShortcutsPicker(chosen: chosenShortcut, pickedWith: pickedWith) {
             chosen(.runShortcut(name: $0))
         }
     }
@@ -146,7 +143,7 @@ struct ActionDetail: View {
 
     /// How wide any of these may get. The window is a fixed width and the row already carries a
     /// count and a picker, so the completing control is what gives.
-    static let maximum: CGFloat = 180
+    fileprivate static let maximum: CGFloat = 180
 
     /// Where a long application name stops: the ceiling, less the icon and the button's bezel.
     private static let nameWidth = maximum - 50
@@ -155,7 +152,7 @@ struct ActionDetail: View {
     private static let addressWidth = maximum
 
     /// One word for every control that has appeared with nothing in it yet.
-    static let choosing = String(
+    fileprivate static let choosing = String(
         localized: "Choose…",
         comment: """
             Shown on a control that has appeared with nothing chosen in it yet: the button that \
@@ -168,7 +165,7 @@ struct ActionDetail: View {
 /// before the read answers is empty. With none to list it is a caption, not a control: a pop-up
 /// over nothing to choose is a dead end.
 private struct ShortcutsPicker: View {
-    let names: [String]?
+    @Environment(\.shortcuts) private var names
     let chosen: String?
     let pickedWith: ActionPicker.Input?
     let picked: @MainActor (String) -> Void

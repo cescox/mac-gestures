@@ -1,4 +1,3 @@
-
 /// A distance on the glass. Its own type so a duration beside it in `Thresholds` cannot fill it.
 public struct Millimetres: Comparable, Sendable, ExpressibleByFloatLiteral,
     ExpressibleByIntegerLiteral

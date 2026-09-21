@@ -3,7 +3,6 @@ import Recognition
 import Testing
 @testable import Trackpads
 @testable import Logging
-@testable import Recognition
 
 /// What the log decides to say, read off a collector rather than out of `os_log`.
 @Suite @MainActor struct TrackpadLogTests {
@@ -107,7 +106,7 @@ import Testing
 
     // MARK: - What an outcome says
 
-    @Test func aSwipeIsLoggedWithHowFarItWent() {
+    @Test func aRefusalIsLoggedWithHowFarItWent() {
         let (log, lines) = collecting()
 
         log.report(.refused(refusal(travelling: 18.4), at: 0))
@@ -123,10 +122,19 @@ import Testing
         #expect(lines.contains { $0.contains("gesture 3F×2") })
     }
 
+    @Test func aSwipeIsLoggedWithItsFingersAndDirection() {
+        let (log, lines) = collecting()
+
+        log.report(.fired(Gesture.swipe(fingers: 3, .left), at: 1.5))
+
+        #expect(lines.filter { $0.contains("gesture 3F←") }.count == 1)
+        #expect(lines.contains { $0.contains("t=1.500  gesture 3F←") })
+    }
+
     @Test func aTapCarriesWhatItWasJudgedOn() throws {
         let (log, lines) = collecting()
 
-        log.report(.tap(tap(fingers: 3), at: 0))
+        log.report(.accepted(tap(fingers: 3), at: 0))
 
         let line = try #require(lines.filter { $0.contains("tap ") }.first)
         #expect(line.contains("3F"))
@@ -137,7 +145,7 @@ import Testing
     @Test func everyOutcomeIsLoggedAtTheInstantItSettled() {
         let (log, lines) = collecting()
 
-        log.report(.tap(tap(fingers: 2), at: 12.5))
+        log.report(.accepted(tap(fingers: 2), at: 12.5))
         log.report(.refused(refusal(travelling: 9), at: 13.25))
         log.report(.fired(Gesture.taps(fingers: 2, count: 1), at: 14))
 
@@ -233,33 +241,28 @@ import Testing
         )
     }
 
-    /// Built through the engine: nothing outside `Recognition` can make a `Stroke`.
+    /// Written as a literal: the log reads only the count, the first landing and the travel.
     private func tap(fingers: Int) -> Stroke {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        _ = recogniser.read((1 ... fingers).map { down($0) }, at: 0)
-        // A clear pad settles its group at the lift; one with a finger down waits the interval out.
-        let settled = recogniser.read((1 ... fingers).map { up($0) }, at: 0.070)
-            + recogniser.read([], at: 0.2)
-        for outcome in settled {
-            if case let .tap(tap, _) = outcome { return tap }
-        }
-        preconditionFailure("the engine settled no tap from a clean one")
+        Stroke(contacts: (1 ... fingers).map { contact($0, slid: 0) }, tapWindowCloses: landed + Thresholds().tapWindow)
     }
 
+    /// Three fingers that strayed, so the hand went nowhere together and nothing reads as a swipe.
     private func refusal(travelling distance: Double) -> Stroke {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        let slid = Sample(
-            touch: Touch(value: 1), trackpad: TrackpadNumber(value: 1),
-            position: Position(x: 10 + distance, y: 10), phase: .down, size: size
+        Stroke(
+            contacts: zip(1 ... 3, [distance, -distance, 0]).map { contact($0, slid: $1) },
+            tapWindowCloses: landed + Thresholds().tapWindow
         )
-        _ = recogniser.read([down(1), down(2), down(3)], at: 0)
-        _ = recogniser.read([slid, down(2), down(3)], at: 0.030)
-        let settled = recogniser.read([up(1), up(2), up(3)], at: 0.070)
-            + recogniser.read([], at: 0.2)
-        for outcome in settled {
-            if case let .refused(stroke, _) = outcome { return stroke }
-        }
-        preconditionFailure("the engine refused nothing from a slide")
+    }
+
+    private let landed: Instant = 0
+    private let lifted: Instant = 0.070
+
+    private func contact(_ finger: Int, slid distance: Double) -> Contact {
+        Contact(
+            touch: Touch(value: finger), trackpad: TrackpadNumber(value: 1), size: size,
+            origin: Position(x: 10, y: 10), position: Position(x: 10 + distance, y: 10),
+            landed: landed, lifted: lifted, travel: Millimetres(abs(distance))
+        )
     }
 }
 

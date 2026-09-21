@@ -28,7 +28,7 @@ final class Reported {
 
     func heard(_ outcome: Outcome) {
         let now = Date()
-        if case let .tap(tap, _) = outcome {
+        if case let .accepted(tap, _) = outcome {
             taps.removeAll { now.timeIntervalSince($0.at) >= Self.retention }
             taps.append(Rung(tap: tap, at: now))
         }

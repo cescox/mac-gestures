@@ -1,36 +1,33 @@
 import Recognition
 
-/// One stroke settled through the engine: nothing outside `Recognition` makes a stroke, and one
-/// invented by hand could be a shape the engine never produces.
+/// One settled stroke written as a literal: fingers landed together, clear of the edges, lifted
+/// inside the tap window, so a suite asserts on readings and never on the engine's judging.
 enum Settled {
     static func tap(fingers: Int, on trackpad: Int = 1) -> Stroke {
-        for outcome in settle(fingers: fingers, sliding: 0, on: trackpad) {
-            if case let .tap(tap, _) = outcome { return tap }
-        }
-        preconditionFailure("the engine settled no tap from a clean one")
+        Stroke(
+            contacts: (1 ... fingers).map { contact($0, on: trackpad, slid: 0) },
+            tapWindowCloses: landed + Thresholds().tapWindow
+        )
     }
 
+    /// Three fingers that strayed, so the hand went nowhere together and nothing reads as a swipe.
     static func refusal(travelling distance: Double) -> Stroke {
-        for outcome in settle(fingers: 3, sliding: distance, on: 1) {
-            if case let .refused(stroke, _) = outcome { return stroke }
-        }
-        preconditionFailure("the engine refused nothing from a slide")
+        Stroke(
+            contacts: zip(1 ... 3, [distance, -distance, 0]).map { contact($0, on: 1, slid: $1) },
+            tapWindowCloses: landed + Thresholds().tapWindow
+        )
     }
 
-    private static func settle(fingers: Int, sliding distance: Double, on trackpad: Int) -> [Outcome] {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        let touching: (Sample.Phase, Double) -> [Sample] = { phase, slid in
-            (1 ... fingers).map {
-                Sample(
-                    touch: Touch(value: $0), trackpad: TrackpadNumber(value: trackpad),
-                    position: Position(x: Double($0) * 20 + ($0 == 1 ? slid : 0), y: 20),
-                    phase: phase, size: Size(millimetresWide: 156, high: 110)
-                )
-            }
-        }
-        _ = recogniser.read(touching(.down, 0), at: 0)
-        _ = recogniser.read(touching(.down, distance), at: 0.030)
-        // Both reads: the second collects whatever the lift left owed.
-        return recogniser.read(touching(.lifted, distance), at: 0.070) + recogniser.read([], at: 0.2)
+    private static let landed: Instant = 0
+    private static let lifted: Instant = 0.070
+    private static let size = Size(millimetresWide: 156, high: 110)
+
+    private static func contact(_ finger: Int, on trackpad: Int, slid distance: Double) -> Contact {
+        let origin = Position(x: Double(finger) * 20, y: 20)
+        return Contact(
+            touch: Touch(value: finger), trackpad: TrackpadNumber(value: trackpad), size: size,
+            origin: origin, position: Position(x: origin.x + distance, y: origin.y),
+            landed: landed, lifted: lifted, travel: Millimetres(abs(distance))
+        )
     }
 }

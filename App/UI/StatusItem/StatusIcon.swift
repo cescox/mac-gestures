@@ -138,14 +138,7 @@ enum StatusIcon {
             case .denied: AccessibilityPermission.trouble
             }
         guard let trouble else { return name }
-        return String(
-            localized: "\(name), \(trouble)",
-            comment: """
-                The menu bar icon's spoken description while something is wrong: the app's name, \
-                then what is wrong. Never drawn — it is what the mark on the icon says to somebody \
-                who cannot see it.
-                """
-        )
+        return Announcement.joined(name, trouble)
     }
 
     /// Clears a channel through what is already drawn, then draws the mark into it. Mandatory: laid

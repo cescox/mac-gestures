@@ -46,6 +46,22 @@ import Testing
         #expect(OfferedActions.offer(for: .keyCombination(combination))?.id == "copy")
     }
 
+    /// An action is named as its row shows it: the entry's name, or what was chosen under the
+    /// entry. The sheet behind a row macOS is using reads its line from this.
+    @Test func everyKindOfActionIsNamedAsItsRowShowsIt() throws {
+        let copy = try #require(KeyCombination("c", .command))
+        let unusual = KeyCombination(key: 40, modifiers: [.control, .option, .command])
+
+        #expect(OfferedActions.name(of: .middleClick) == "Middle Click")
+        #expect(OfferedActions.name(of: .mediaKey(.playPause)) == OfferedActions.offer(for: .mediaKey(.playPause))?.name)
+        #expect(OfferedActions.name(of: .keyCombination(copy)) == "Copy")
+        #expect(OfferedActions.name(of: .keyCombination(unusual)) == unusual.spelled)
+        #expect(OfferedActions.name(of: .modifier(.rightOption)) == "Right Option")
+        #expect(OfferedActions.name(of: .runShortcut(name: "Lights Off")) == "Lights Off")
+        #expect(OfferedActions.name(of: .openApp(URL(fileURLWithPath: "/System/Applications/Calculator.app"))) == "Calculator")
+        #expect(OfferedActions.name(of: .openURL(URL(string: "https://example.com")!)) == "https://example.com")
+    }
+
     @Test func aCombinationNoPresetCarriesIsTheCustomEntry() throws {
         let unusual = KeyCombination(key: 40, modifiers: [.control, .option, .command])
         let offer = try #require(OfferedActions.offer(for: .keyCombination(unusual)))

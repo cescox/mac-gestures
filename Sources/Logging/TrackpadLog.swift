@@ -8,9 +8,8 @@ import Trackpads
 /// inherited.
 @MainActor
 public final class TrackpadLog {
-    /// Whether anything is written. Checked before a line is built, so a switched-off log costs no
-    /// formatting. Switching off forgets the trackpads seen, so a log switched back on introduces
-    /// each again.
+    /// Whether anything is written. Switching off forgets which trackpads have been seen, so a log
+    /// turned on mid-session does not start on a trackpad it never introduced.
     public var isOn = true {
         didSet {
             if oldValue, !isOn { lastLogged.removeAll() }
@@ -69,7 +68,7 @@ public final class TrackpadLog {
         let what: String
         let time: Instant
         switch outcome {
-        case let .tap(tap, at):
+        case let .accepted(tap, at):
             what = String(
                 format: "tap  %ldF  %.0f ms  travel %.1f mm",
                 tap.fingers, (at - tap.landed) * 1000, tap.travel.value

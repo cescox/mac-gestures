@@ -98,22 +98,26 @@ enum Line {
         let touches: [Touch]
     }
 
-    /// One bookmark. `reason`, `fingers` and `taps` are each written only by the mark that has one.
+    /// One bookmark. `after`, `reason`, `fingers`, `taps` and `direction` are each written only by
+    /// the mark that has one, so a line says exactly what its kind carries.
     struct Mark: Codable, Written {
         var instant: TimeInterval { at }
 
         func running(from origin: Instant) -> Self {
             Self(
-                at: Line.instant(at, from: origin), mark: mark, reason: reason,
-                fingers: fingers, taps: taps
+                at: Line.instant(at, from: origin), mark: mark, after: after, reason: reason,
+                fingers: fingers, taps: taps, direction: direction
             )
         }
 
         let at: TimeInterval
         let mark: String
+        /// Seconds from the report `at` names to the mark, on the app's clock, to the millisecond.
+        let after: TimeInterval?
         let reason: String?
         let fingers: Int?
         let taps: Int?
+        let direction: String?
     }
 
     // MARK: - What the wire keeps, and to what precision

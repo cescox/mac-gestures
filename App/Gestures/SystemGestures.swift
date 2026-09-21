@@ -11,33 +11,62 @@ import enum Recognition.Gesture
 final class SystemGestures {
     /// The preference domain System Settings writes the built-in trackpad's options to.
     static let builtInTrackpadDomain = "com.apple.AppleMultitouchTrackpad"
+    static let dockDomain = "com.apple.dock"
 
     private let entries: [SystemGesture]
     /// Absent for a key that is unset or holds anything else, so only an entry's own on-value
     /// matches.
     private var values: [String: Int] = [:]
+    /// What each watched Dock switch holds, where a bool; absent reads as the Mac's default.
+    private var switches: [String: Bool] = [:]
 
-    @ObservationIgnored private let defaults: UserDefaults
-    @ObservationIgnored private var watch: Watch?
+    @ObservationIgnored private let trackpad: UserDefaults
+    @ObservationIgnored private let dock: UserDefaults
+    @ObservationIgnored private var watches: [Watch] = []
 
-    init(entries: [SystemGesture] = SystemGesture.all, domain: String) {
+    init(entries: [SystemGesture] = SystemGesture.allCases, trackpad: String, dock: String) {
         self.entries = entries
-        defaults = UserDefaults(suiteName: domain)!
+        self.trackpad = UserDefaults(suiteName: trackpad)!
+        self.dock = UserDefaults(suiteName: dock)!
         let keys = Array(Set(entries.map(\.key)))
+        let switchKeys = Array(Set(entries.compactMap(\.dockSwitch?.key)))
         // Watches before reading: a write landing between the two would be in neither.
-        watch = Watch(defaults, keys: keys) { [weak self] in self?.read(keys) }
-        read(keys)
+        watches = [
+            Watch(self.trackpad, keys: keys) { [weak self] in self?.readValues(keys) },
+            Watch(self.dock, keys: switchKeys) { [weak self] in self?.readSwitches(switchKeys) },
+        ]
+        readValues(keys)
+        readSwitches(switchKeys)
     }
 
     func owner(of gesture: Gesture) -> SystemGesture? {
-        entries.first { values[$0.key] == $0.onValue && $0.takes(gesture) }
+        entries.first { isOn($0) && $0.takes(gesture) }
+    }
+
+    func isOn(_ option: SystemGesture) -> Bool {
+        guard values[option.key] == option.onValue else { return false }
+        guard let dockSwitch = option.dockSwitch else { return true }
+        return switches[dockSwitch.key] ?? dockSwitch.isOnWhenUnwritten
+    }
+
+    /// The other option on the same key and on-value that is on too, or nil.
+    func partner(of option: SystemGesture) -> SystemGesture? {
+        entries.first {
+            $0 != option && $0.key == option.key && $0.onValue == option.onValue && isOn($0)
+        }
     }
 
     /// A suite answers an unheld key from the global domain too; an entry's key must never collide
     /// with a global one.
-    private func read(_ keys: [String]) {
+    private func readValues(_ keys: [String]) {
         values = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
-            Self.number(defaults.object(forKey: key)).map { (key, $0) }
+            Self.number(trackpad.object(forKey: key)).map { (key, $0) }
+        })
+    }
+
+    private func readSwitches(_ keys: [String]) {
+        switches = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
+            Self.flag(dock.object(forKey: key)).map { (key, $0) }
         })
     }
 
@@ -49,8 +78,15 @@ final class SystemGestures {
         return number.intValue
     }
 
-    /// An `NSObject`, the only shape key-value observation registers on. Told on any thread, so the
-    /// answer is hopped to the main actor, which keeps `values` there.
+    /// A bool, and only a bool: anything else reads as unwritten, and so as the default.
+    private static func flag(_ stored: Any?) -> Bool? {
+        guard let number = stored as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
+            return nil
+        }
+        return number.boolValue
+    }
+
+    /// Told on whatever thread the write happened, so hopped to the main actor.
     private final class Watch: NSObject {
         private let defaults: UserDefaults
         private let keys: [String]

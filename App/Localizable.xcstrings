@@ -2,7 +2,7 @@
   "sourceLanguage": "en",
   "strings": {
     "%1$@ · %2$@": {
-      "comment": "Two counts joined on one line, as \"3 Fingers · 2 Taps\" on Tap Tuning's readout. Both values arrive already pluralised, so only the separator is yours. The key is the format itself, so anything else joining two values this way shares it.",
+      "comment": "Two halves of a gesture joined on one line, as \"3 Fingers · 2 Taps\" or \"3 Fingers · Swipe Left\" on Tuning's readout. Both values arrive already worded, so only the separator is yours. The key is the format itself, so anything else joining two values this way shares it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14,13 +14,25 @@
       }
     },
     "%1$@, %2$@": {
-      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, 3 actions set\" for a sidebar row. Both values arrive already built, so only the comma is yours. The key is the format itself, so anything else joining two values this way shares it. Never drawn on screen.",
+      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, 3 actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%1$@, %2$lld used by macOS": {
+      "comment": "Read out as part of a gesture's sidebar row while macOS is using some of what is set — \"3 actions set, 1 used by macOS\". The first value is the count already in words, the second how many of those macOS is using right now. Never drawn on screen: the row draws a mark for the ones that run.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$lld used by macOS"
           }
         }
       }
@@ -37,20 +49,20 @@
         }
       }
     },
-    "%@ can't see your taps": {
+    "%@ can't see your trackpad": {
       "comment": "Shown while macOS is not allowing the app to watch the trackpad — in the status-bar menu, spoken as the menu bar icon's description, and as the banner across the settings window. True whether the app has never been allowed or was allowed and then turned off, so it says nothing about what the app can still do. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ can't see your taps"
+            "value": "%@ can't see your trackpad"
           }
         }
       }
     },
     "%@ isn't listening right now": {
-      "comment": "Tap Tuning's readout while the app is switched off, or on but not yet reading the trackpad — the same line either way, since this page cannot tell the two apart. %@ is the app's name.",
+      "comment": "Tuning's readout while the app is switched off, or on but not yet reading the trackpad — the same line either way, since this page cannot tell the two apart. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -62,7 +74,7 @@
       }
     },
     "%@ mm": {
-      "comment": "The travel cap's live value on Tap Tuning, in millimetres — for example \"2.5 mm\". Formatted before it is interpolated, so the decimal separator is the reader's own.",
+      "comment": "The drift's live value on Tuning, in millimetres — for example \"2.5 mm\". Formatted before it is interpolated, so the decimal separator is the reader's own.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -97,20 +109,8 @@
         }
       }
     },
-    "%@, used by macOS": {
-      "comment": "What VoiceOver reads for a gesture's sidebar row while a macOS setting is using taps that have an action, as \"Three Fingers, 2 actions set, used by macOS\". The value is the row's usual announcement; the page itself says which setting.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@, used by macOS"
-          }
-        }
-      }
-    },
     "%lld Fingers": {
-      "comment": "How many fingers a gesture is made of, on Tap Tuning's readout — as \"3 Fingers\" in \"3 Fingers · 2 Taps\". Every count the trackpad reports reaches this, one included.",
+      "comment": "How many fingers a gesture is made of, on Tuning's readout — as \"3 Fingers\" in \"3 Fingers · 2 Taps\". Every count the trackpad reports reaches this, one included.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -134,7 +134,7 @@
       }
     },
     "%lld Taps": {
-      "comment": "How many taps a gesture is made of. Beside the action it fires in the sidebar, and alone as a row on a gesture page.",
+      "comment": "How many taps a gesture is made of — a row on a gesture page, and the second half of \"3 Fingers · 2 Taps\" on Tuning's readout.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -158,7 +158,7 @@
       }
     },
     "%lld actions set": {
-      "comment": "How many of a gesture's tap counts have an action, read out as part of its sidebar row — \"3 actions set\". Never drawn on screen: the row draws a mark instead.",
+      "comment": "How many of a page's gestures have an action, read out as part of its sidebar row — \"3 actions set\". Never drawn on screen: the row draws a mark instead.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -182,11 +182,11 @@
       }
     },
     "%lld mm": {
-      "comment": "The Ignored border's live value on Tap Tuning, in whole millimetres — for example \"7 mm\".",
+      "comment": "The Ignored border's live value on Tuning, in whole millimetres — for example \"7 mm\".",
       "extractionState": "manual"
     },
     "%lld ms": {
-      "comment": "A duration threshold's live value on Tap Tuning, in milliseconds — for example \"80 ms\".",
+      "comment": "A duration threshold's live value on Tuning, in milliseconds — for example \"80 ms\".",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -197,8 +197,20 @@
         }
       }
     },
+    "%lld.": {
+      "comment": "The number before each step on the sheet, as \"1.\" — the value is the step's place in the list.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld."
+          }
+        }
+      }
+    },
     "A palm grazing the edge is not counted as a finger.": {
-      "comment": "Tap Tuning caption under the Ignore palm brushes switch. The edge is the border the pad hatches along the bottom and sides; the top edge is never part of it, and \"grazing\" is a palm that lands only there as the fingers land.",
+      "comment": "Tuning caption under the Ignore palm brushes switch. The edge is the border the pad hatches along the bottom and sides; the top edge is never part of it, and \"grazing\" is a palm that lands only there as the fingers land.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -234,7 +246,7 @@
       }
     },
     "Advanced": {
-      "comment": "Heading of Tap Tuning's sheet of thresholds a tap is judged by.",
+      "comment": "Heading of Tuning's sheet of thresholds a tap is judged by.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -246,7 +258,7 @@
       }
     },
     "Advanced is not affected.": {
-      "comment": "Body of the alert confirming the reset of Tap Tuning's own three settings. Says only what is not affected: the four thresholds behind the Advanced button have a reset of their own.",
+      "comment": "Body of the alert confirming the reset of Tuning's own three settings. Says only what is not affected: the four thresholds behind the Advanced button have a reset of their own.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -258,7 +270,7 @@
       }
     },
     "Advanced…": {
-      "comment": "Tap Tuning's button opening the sheet of thresholds a tap is judged by. The trailing ellipsis is macOS's convention for a button that opens a dialog, and belongs in every translation.",
+      "comment": "Tuning's button opening the sheet of thresholds a tap is judged by. The trailing ellipsis is macOS's convention for a button that opens a dialog, and belongs in every translation.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -270,7 +282,7 @@
       }
     },
     "Allow Accessibility…": {
-      "comment": "The button beside the denial line in the status-bar menu and the banner, and the default button on the sheet that asks for the permission. Named as System Settings names the permission, so it can be found there. The ellipsis is honest: pressing it raises the system's own dialog and opens System Settings.",
+      "comment": "The button beside that line in the status-bar menu and the banner, and the default button on the sheet that asks for the permission. Named as System Settings names the permission, so it can be found there. The ellipsis is honest: pressing it raises the system's own dialog and opens System Settings.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -281,8 +293,20 @@
         }
       }
     },
+    "App Exposé": {
+      "comment": "The macOS trackpad option that hands three- or four-finger swipes down to App Exposé, named in the sheet behind a gesture page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_APPEXPOSE.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Exposé"
+          }
+        }
+      }
+    },
     "Brief": {
-      "comment": "The short end of Tap Tuning's Tap length slider.",
+      "comment": "The short end of Tuning's Tap length slider.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -378,7 +402,7 @@
       }
     },
     "Done": {
-      "comment": "Closes Tap Tuning's Advanced sheet.",
+      "comment": "Closes Tuning's Advanced sheet.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -413,6 +437,18 @@
         }
       }
     },
+    "Far": {
+      "comment": "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Far"
+          }
+        }
+      }
+    },
     "Fill": {
       "comment": "Action: sends fn⌃F, which fills the screen with the front window.",
       "extractionState": "manual",
@@ -426,11 +462,11 @@
       }
     },
     "Finger drift": {
-      "comment": "Tap Tuning row label: how far fingers may slide during a tap.",
+      "comment": "Tuning row label: how far fingers may slide and still be a tap; further is a swipe.",
       "extractionState": "manual"
     },
     "Finger timing": {
-      "comment": "Tap Tuning row label: how far apart fingers may land and lift and still be one tap.",
+      "comment": "Tuning row label: how far apart fingers may land and lift and still be one tap.",
       "extractionState": "manual"
     },
     "Five Fingers": {
@@ -457,8 +493,20 @@
         }
       }
     },
+    "Force Click with One Finger": {
+      "comment": "The choice of Look up & data detectors that frees three-finger taps, offered in the second step of the sheet behind a tap row's note. Must match the pop-up in System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP_FORCECLICK.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Force Click with One Finger"
+          }
+        }
+      }
+    },
     "Forgiving": {
-      "comment": "The tolerant end of a Tap Tuning slider.",
+      "comment": "The tolerant end of Tuning's Finger timing slider.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -494,7 +542,7 @@
       }
     },
     "How far apart fingers may land and lift.": {
-      "comment": "Tap Tuning caption under Finger timing, behind Advanced. The only one of the three that is a relation between fingers rather than a property of a tap.",
+      "comment": "Tuning caption under Finger timing, behind Advanced. The only one of the three that is a relation between fingers rather than a property of a tap.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -505,20 +553,20 @@
         }
       }
     },
-    "How far fingers may slide.": {
-      "comment": "Tap Tuning caption under Finger drift, behind Advanced.",
+    "How far in from the edges a touch counts as a palm.": {
+      "comment": "Tuning caption under Ignored border, behind Advanced: how deep the border along the bottom and side edges is, inside which the Ignore palm brushes switch on the page ignores a touch.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How far fingers may slide."
+            "value": "How far in from the edges a touch counts as a palm."
           }
         }
       }
     },
     "How long %@ waits for another tap before acting.": {
-      "comment": "Tap Tuning caption under Tap speed, on the page under the Multiple taps switch. The switch's own caption says what more taps are for; this one says the slider sets that wait, and that the action is held until it is over — the one thing a person feels and could not otherwise explain. %@ is the app's name.",
+      "comment": "Tuning caption under Tap speed, on the page under the Multiple taps switch. The switch's own caption says what more taps are for; this one says the slider sets that wait, and that the action is held until it is over — the one thing a person feels and could not otherwise explain. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -530,7 +578,7 @@
       }
     },
     "How long fingers may stay down.": {
-      "comment": "Tap Tuning caption under Tap length, behind Advanced.",
+      "comment": "Tuning caption under Tap length, behind Advanced.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -541,25 +589,37 @@
         }
       }
     },
-    "How wide the ignored edge is.": {
-      "comment": "Tap Tuning caption under Ignored border, behind Advanced: how wide the border along the bottom and side edges is, inside which the Ignore palm brushes switch on the page ignores a touch.",
+    "Ignore palm brushes": {
+      "comment": "Tuning's switch label. \"Brushes\", not touches: a palm that rests on the trackpad is ignored already; this ignores one that only grazes the bottom or side edge in the instant the fingers land.",
+      "extractionState": "manual"
+    },
+    "Ignored border": {
+      "comment": "Tuning row label, behind Advanced: the border along the trackpad's bottom and side edges inside which a touch is taken for the palm — its width is what the slider sets, and the Ignore palm brushes switch on the page is what ignores it.",
+      "extractionState": "manual"
+    },
+    "It is set to Tap with Three Fingers, and macOS acts on the first tap however many follow.": {
+      "comment": "The explanation on the sheet while Look up & data detectors has every three-finger tap: why a double or triple tap is taken along with the single one. \"Tap with Three Fingers\" must match the pop-up in System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP_T3FAP.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How wide the ignored edge is."
+            "value": "It is set to Tap with Three Fingers, and macOS acts on the first tap however many follow."
           }
         }
       }
     },
-    "Ignore palm brushes": {
-      "comment": "Tap Tuning's switch label. \"Brushes\", not touches: a palm that rests on the trackpad is ignored already; this ignores one that only grazes the bottom or side edge in the instant the fingers land.",
-      "extractionState": "manual"
-    },
-    "Ignored border": {
-      "comment": "Tap Tuning row label, behind Advanced: the border along the trackpad's bottom and side edges inside which a touch is taken for the palm — its width is what the slider sets, and the Ignore palm brushes switch on the page is what ignores it.",
-      "extractionState": "manual"
+    "It is set to swipe with three fingers.": {
+      "comment": "The explanation on the sheet while Swipe between pages has a three-finger swipe. Says the count rather than the choice, because its two three-finger choices cannot be told apart.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is set to swipe with three fingers."
+          }
+        }
+      }
     },
     "Key Combination…": {
       "comment": "Action: any key combination the person presses. The ellipsis says a recorder follows.",
@@ -681,6 +741,18 @@
         }
       }
     },
+    "Less than this is a tap, more is a swipe.": {
+      "comment": "Tuning caption under Finger drift, behind Advanced: the one distance that ends a tap's allowance and starts a swipe.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Less than this is a tap, more is a swipe."
+          }
+        }
+      }
+    },
     "Lock Screen": {
       "comment": "Action: sends ⌃⌘Q, which locks the screen.",
       "extractionState": "manual",
@@ -694,7 +766,7 @@
       }
     },
     "Long": {
-      "comment": "The long end of Tap Tuning's Tap length slider.",
+      "comment": "The long end of Tuning's Tap length slider.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -706,7 +778,7 @@
       }
     },
     "Look up & data detectors": {
-      "comment": "The macOS trackpad option that hands three-finger taps to Look up, named on the Three Fingers page's note and in the log line for a tap left to it. Must match System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP.",
+      "comment": "The macOS trackpad option that hands three-finger taps to Look up, named in the sheet behind the Three Fingers page's note and in the log line for a tap withheld for it. Must match System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -753,6 +825,18 @@
         }
       }
     },
+    "Mission Control": {
+      "comment": "The macOS trackpad option that hands three- or four-finger swipes up to Mission Control, named in the sheet behind a gesture page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_MISSIONCONTROL.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mission Control"
+          }
+        }
+      }
+    },
     "Modifier Key…": {
       "comment": "Action: a modifier key on its own, such as Right Option. The ellipsis says a choice follows.",
       "extractionState": "manual",
@@ -765,12 +849,36 @@
         }
       }
     },
+    "More Gestures": {
+      "comment": "The heading of the Trackpad pane that the swipe options sit under, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string More Gestures.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Gestures"
+          }
+        }
+      }
+    },
+    "More Info…": {
+      "comment": "Help tag and VoiceOver label of the round ⓘ ending the line that says macOS is using a gesture. Opens the sheet saying which setting has it and what to set it to; the ellipsis says another window follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More Info…"
+          }
+        }
+      }
+    },
     "Multiple taps": {
-      "comment": "Tap Tuning's switch label, above the Tap speed slider it governs. A noun phrase naming the feature, as macOS titles its own switches, never a verb. Off, every tap acts the moment the fingers lift.",
+      "comment": "Tuning's switch label, above the Tap speed slider it governs. A noun phrase naming the feature, as macOS titles its own switches, never a verb. Off, every tap acts the moment the fingers lift.",
       "extractionState": "manual"
     },
-    "Multiple taps are off. Turn them on in [Tap Tuning](tap-tuning).": {
-      "comment": "Under the box of tap counts on a gesture page while the Multiple taps switch on Tap Tuning is off, when only the Single tap row is shown. The words in square brackets are the link that opens the Tap Tuning page and must match its sidebar title; the part in round brackets is not shown and must stay as it is.",
+    "Multiple taps are off. Turn them on in [Tuning](tuning).": {
+      "comment": "Under the box of tap rows on a gesture page while the Multiple taps switch on Tuning is off, when only the Single tap row is shown. The words in square brackets are the link that opens the Tuning page and must match its sidebar title; the part in round brackets is not shown and must stay as it is.",
       "extractionState": "manual"
     },
     "Mute": {
@@ -786,8 +894,20 @@
       }
     },
     "Narrow": {
-      "comment": "The end of Tap Tuning's Ignored border slider where the border along the trackpad's edges is thinnest.",
+      "comment": "The end of Tuning's Ignored border slider where the border along the trackpad's edges is thinnest.",
       "extractionState": "manual"
+    },
+    "Near": {
+      "comment": "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Near"
+          }
+        }
+      }
     },
     "New Tab": {
       "comment": "Action: sends ⌘T.",
@@ -826,7 +946,7 @@
       }
     },
     "No actions set": {
-      "comment": "Read out for a gesture's sidebar row when no action is bound to it yet. Never drawn on screen: a row with nothing bound simply carries no mark.",
+      "comment": "Read out for a gesture's sidebar row when no action is bound to it yet.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -850,7 +970,7 @@
       }
     },
     "Not Now": {
-      "comment": "Button that puts away the sheet asking for the permission, without allowing anything. Named as macOS names it in its own prompts. The bar across the window goes on saying what is missing.",
+      "comment": "Button that puts away a sheet offering the way to System Settings — the permission ask, and the one saying which macOS setting has a gesture — without changing anything. Named as macOS names it in its own prompts.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -861,14 +981,14 @@
         }
       }
     },
-    "Not seeing your taps": {
-      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, while macOS is not allowing the app to see taps. The lines directly below say what that means and offer the remedy, so this one only names the situation.",
+    "Not seeing your trackpad": {
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, while macOS is not allowing the app to watch the trackpad. The lines directly below say what that means and offer the remedy, so this one only names the situation.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not seeing your taps"
+            "value": "Not seeing your trackpad"
           }
         }
       }
@@ -897,6 +1017,18 @@
         }
       }
     },
+    "On four fingers, macOS would take four- and five-finger swipes instead.": {
+      "comment": "The explanation on the sheet for a three-finger swipe while the setting that has it — Swipe between full-screen applications, Mission Control, or App Exposé — is on three fingers: what its four-finger choice would do to the other pages.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On four fingers, macOS would take four- and five-finger swipes instead."
+          }
+        }
+      }
+    },
     "Open App…": {
       "comment": "Action: launches an application. Named as the Shortcuts app names its own action. The ellipsis says a choice follows.",
       "extractionState": "manual",
@@ -909,8 +1041,20 @@
         }
       }
     },
+    "Open System Settings › Trackpad › **%@**.": {
+      "comment": "The first step on the sheet: where the setting is. The value is the heading of the Trackpad pane — \"Point & Click\" or \"More Gestures\" — as System Settings spells it; the separators are yours. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings › Trackpad › **%@**."
+          }
+        }
+      }
+    },
     "Open Trackpad Settings…": {
-      "comment": "Help tag and VoiceOver label of the round button ending the line that says macOS is using a gesture. Opens System Settings at the Trackpad pane; the ellipsis says another window follows.",
+      "comment": "The sheet's button that opens System Settings at the Trackpad pane; the ellipsis says another window follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -946,7 +1090,7 @@
       }
     },
     "Palm": {
-      "comment": "Header of the second box in Tap Tuning's Advanced sheet: Ignored border.",
+      "comment": "Header of the third box in Tuning's Advanced sheet: Ignored border.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -994,7 +1138,7 @@
       }
     },
     "Point & Click": {
-      "comment": "The heading of the Trackpad pane that Look up & data detectors sits under, named in the help tag of the button that opens the pane. Must match System Settings › Trackpad in this language: the Trackpad extension's string Point & Click.",
+      "comment": "The heading of the Trackpad pane that Look up & data detectors sits under, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string Point & Click.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1037,18 +1181,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Previous Track"
-          }
-        }
-      }
-    },
-    "Quick": {
-      "comment": "The hurried end of Tap Tuning's Tap speed slider.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quick"
           }
         }
       }
@@ -1125,8 +1257,20 @@
         }
       }
     },
+    "Resting": {
+      "comment": "What VoiceOver reads for the pad on a gesture page while the fingers rest on the glass and nothing is performed, as the second half of \"Three Fingers, Resting\". Never drawn on screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Resting"
+          }
+        }
+      }
+    },
     "Restore Defaults": {
-      "comment": "Puts the settings of the view it is in back to their shipped values. Appears on Tap Tuning under Multiple taps, Tap speed and Ignore palm brushes, and again in the Advanced sheet for the four thresholds there — and on each alert confirming one.",
+      "comment": "Puts the settings of the view it is in back to their shipped values. Appears on Tuning under Multiple taps, Tap speed and Ignore palm brushes, and again in the Advanced sheet for the four thresholds there — and on each alert confirming one.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1138,7 +1282,7 @@
       }
     },
     "Restore the default values?": {
-      "comment": "Title of the alert confirming Tap Tuning's Advanced reset.",
+      "comment": "Title of the alert confirming Tuning's Advanced reset.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1150,7 +1294,7 @@
       }
     },
     "Restore this page to its defaults?": {
-      "comment": "Title of the alert confirming the reset of Tap Tuning's own three settings: the Multiple taps switch, the Tap speed slider and the Ignore palm brushes switch.",
+      "comment": "Title of the alert confirming the reset of Tuning's own three settings: the Multiple taps switch, the Tap speed slider and the Ignore palm brushes switch.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1257,6 +1401,18 @@
         }
       }
     },
+    "Scroll Left or Right with Two Fingers": {
+      "comment": "The choice of Swipe between pages that frees three-finger swipes left and right, offered in the second step of the sheet behind a swipe row's note. Must match the pop-up in System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_NAVIGATION_EDGE.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scroll Left or Right with Two Fingers"
+          }
+        }
+      }
+    },
     "Settings…": {
       "comment": "Status-bar menu item that opens the settings window.",
       "extractionState": "manual",
@@ -1281,26 +1437,146 @@
         }
       }
     },
-    "Slow": {
-      "comment": "The unhurried end of Tap Tuning's Tap speed slider.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Slow"
-          }
-        }
-      }
-    },
     "Strict": {
-      "comment": "The unforgiving end of a Tap Tuning slider.",
+      "comment": "The unforgiving end of Tuning's Finger timing slider.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Strict"
+          }
+        }
+      }
+    },
+    "Swipe": {
+      "comment": "Header of the second box in Tuning's Advanced sheet: Finger drift, the distance past which a tap becomes a swipe.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe"
+          }
+        }
+      }
+    },
+    "Swipe Down": {
+      "comment": "A swipe's direction, as \"3 Fingers · Swipe Down\" on Tuning's readout when fingers went down the trackpad, towards the person.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Down"
+          }
+        }
+      }
+    },
+    "Swipe Down with Four Fingers": {
+      "comment": "The choice of App Exposé that frees three-finger swipes down, offered in the second step of the sheet behind a swipe row's note. Must match the pop-up in System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_APPEXPOSE_V4FINGER.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Down with Four Fingers"
+          }
+        }
+      }
+    },
+    "Swipe Left": {
+      "comment": "A swipe's direction, as \"3 Fingers · Swipe Left\" on Tuning's readout.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Left"
+          }
+        }
+      }
+    },
+    "Swipe Left or Right with Four Fingers": {
+      "comment": "The choice of Swipe between full-screen applications that frees three-finger swipes left and right, offered in the second step of the sheet behind a swipe row's note. Must match the pop-up in System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_DASHBOARD_H4FINGER.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Left or Right with Four Fingers"
+          }
+        }
+      }
+    },
+    "Swipe Right": {
+      "comment": "A swipe's direction, as \"3 Fingers · Swipe Right\" on Tuning's readout.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Right"
+          }
+        }
+      }
+    },
+    "Swipe Up": {
+      "comment": "A swipe's direction, as \"3 Fingers · Swipe Up\" on Tuning's readout when fingers went up the trackpad, away from the person.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Up"
+          }
+        }
+      }
+    },
+    "Swipe Up with Four Fingers": {
+      "comment": "The choice of Mission Control that frees three-finger swipes up, offered in the second step of the sheet behind a swipe row's note. Must match the pop-up in System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_MISSIONCONTROL_V4FINGER.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe Up with Four Fingers"
+          }
+        }
+      }
+    },
+    "Swipe between full-screen applications": {
+      "comment": "The macOS trackpad option that hands three- or four-finger swipes left and right to switching spaces, named in the sheet behind a gesture page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_DASHBOARD.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe between full-screen applications"
+          }
+        }
+      }
+    },
+    "Swipe between pages": {
+      "comment": "The macOS trackpad option that hands three-finger swipes left and right to going back and forward, named in the sheet behind the Three Fingers page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_NAVIGATION.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipe between pages"
+          }
+        }
+      }
+    },
+    "Swipes": {
+      "comment": "Heading of the box of swipe rows on a gesture page, above the four directions a swipe of that many fingers is bound on.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swipes"
           }
         }
       }
@@ -1318,7 +1594,7 @@
       }
     },
     "Tap": {
-      "comment": "Header of the first box in Tap Tuning's Advanced sheet: Tap length, Finger drift and Finger timing.",
+      "comment": "Header of the first box in Tuning's Advanced sheet: Tap length and Finger timing.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1329,20 +1605,8 @@
         }
       }
     },
-    "Tap Tuning": {
-      "comment": "Sidebar title for the tap-tuning utility page.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap Tuning"
-          }
-        }
-      }
-    },
     "Tap length": {
-      "comment": "Tap Tuning row label: how long fingers may stay down before it is a hold.",
+      "comment": "Tuning row label: how long fingers may stay down before it is a hold.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1353,8 +1617,20 @@
         }
       }
     },
+    "Tap or swipe to try it out": {
+      "comment": "Tuning's readout before anything has been tried on the trackpad, inviting the first try. Names both kinds of gesture, since either is read here.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap or swipe to try it out"
+          }
+        }
+      }
+    },
     "Tap speed": {
-      "comment": "Tap Tuning's row label for how long the app waits for a further tap.",
+      "comment": "Tuning's row label for how long the app waits for a further tap.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1366,7 +1642,7 @@
       }
     },
     "Tap twice or more for a different action.": {
-      "comment": "Tap Tuning caption under the Multiple taps switch. Says what more taps are for; the wait they cost is said by the Tap speed row under it, which is shown only while the switch is on.",
+      "comment": "Tuning caption under the Multiple taps switch. Says what more taps are for; the wait they cost is said by the Tap speed row under it, which is shown only while the switch is on.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1377,50 +1653,50 @@
         }
       }
     },
-    "Tap with Three Fingers": {
-      "comment": "The choice of Look up & data detectors under which macOS takes three-finger taps, named in the help tag of the line saying so. Must match the pop-up in System Settings › Trackpad › Point & Click in this language: the Trackpad extension's string GNAME_LOOKUP_T3FAP.",
+    "Taps": {
+      "comment": "Heading of the box of tap rows on a gesture page, above the rows a tap of that many fingers is bound on.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tap with Three Fingers"
-          }
-        }
-      }
-    },
-    "Tap your trackpad to try it out": {
-      "comment": "Tap Tuning's readout before anything has been tapped, inviting the first try.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap your trackpad to try it out"
-          }
-        }
-      }
-    },
-    "Taps are used by macOS for “%@”": {
-      "comment": "Heads the list of tap counts on a gesture page while one macOS setting has every tap of that many fingers; the rows under it are dimmed. The value is the setting's name as System Settings spells it; the quotes around it are yours.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taps are used by macOS for “%@”"
+            "value": "Taps"
           }
         }
       }
     },
     "The page behind is not affected.": {
-      "comment": "Body of the alert confirming Tap Tuning's Advanced reset. Says only what is not affected: the two switches and Tap speed on the page behind this sheet have a reset of their own.",
+      "comment": "Body of the alert confirming Tuning's Advanced reset. Says only what is not affected: the two switches and Tap speed on the page behind this sheet have a reset of their own.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "The page behind is not affected."
+          }
+        }
+      }
+    },
+    "They share one choice of fingers, and on three or on four they take this swipe.": {
+      "comment": "The explanation on the sheet for a four- or five-finger swipe up or down while both Mission Control and App Exposé are on: that they move together, and why neither finger count would free it — each takes its own count and every count above.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They share one choice of fingers, and on three or on four they take this swipe."
+          }
+        }
+      }
+    },
+    "They share one choice of fingers, so one moves the other. On four, macOS would take four- and five-finger swipes instead.": {
+      "comment": "The explanation on the sheet for a three-finger swipe up or down while both Mission Control and App Exposé are on: that moving one moves the other, and what four fingers would do to the other pages.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They share one choice of fingers, so one moves the other. On four, macOS would take four- and five-finger swipes instead."
           }
         }
       }
@@ -1437,6 +1713,30 @@
         }
       }
     },
+    "To use it in %@:": {
+      "comment": "Opens the steps on the sheet headed \"macOS is using this swipe\"; \"it\" is that swipe. Ends in a colon; the numbered steps follow. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use it in %@:"
+          }
+        }
+      }
+    },
+    "To use them in %@:": {
+      "comment": "Opens the steps on the sheet headed \"macOS is using three-finger taps\"; \"them\" is those taps. Ends in a colon; the numbered steps follow. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use them in %@:"
+          }
+        }
+      }
+    },
     "Trackpad": {
       "comment": "Names a trackpad in General's list when nothing identifies which model it is. The plain noun on purpose — it is all that is actually known.",
       "extractionState": "manual",
@@ -1445,18 +1745,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Trackpad"
-          }
-        }
-      }
-    },
-    "Trackpad settings › %1$@ › “%2$@” is set to %3$@.": {
-      "comment": "Help tag on the line saying macOS is using a gesture: the path to the setting in System Settings, then what it is set to. The values are the heading, the setting and its chosen option, all as System Settings spells them; the separators and the quotes are yours.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Trackpad settings › %1$@ › “%2$@” is set to %3$@."
           }
         }
       }
@@ -1473,6 +1761,66 @@
         }
       }
     },
+    "Tuning": {
+      "comment": "Sidebar title for the Tuning utility page.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tuning"
+          }
+        }
+      }
+    },
+    "Turn off both “**%1$@**” and “**%2$@**”, or set one of them to four fingers.": {
+      "comment": "The second step on the sheet for a three-finger swipe up or down while both Mission Control and App Exposé are on: they share one choice of fingers, so moving one moves the other. The values are the two settings' names. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off both “**%1$@**” and “**%2$@**”, or set one of them to four fingers."
+          }
+        }
+      }
+    },
+    "Turn off both “**%1$@**” and “**%2$@**”.": {
+      "comment": "The second step on the sheet for a four- or five-finger swipe up or down while both Mission Control and App Exposé are on: they share one choice of fingers, and Off for both is the one choice that frees it, since either finger count takes it. The values are the two settings' names. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off both “**%1$@**” and “**%2$@**”."
+          }
+        }
+      }
+    },
+    "Turn off “**%1$@**”, or set it to **%2$@**.": {
+      "comment": "The second step on the sheet while one setting has the gesture and another of its choices frees it. The first value is the setting's name and the second that choice, both as System Settings spells them. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “**%1$@**”, or set it to **%2$@**."
+          }
+        }
+      }
+    },
+    "Turn off “**%@**”.": {
+      "comment": "The second step on the sheet for a four- or five-finger swipe: Off is the one choice of the setting that frees it, since either finger count takes it. The value is that setting's name — Swipe between full-screen applications, Mission Control, or App Exposé. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “**%@**”."
+          }
+        }
+      }
+    },
     "Undo": {
       "comment": "Action: sends ⌘Z.",
       "extractionState": "manual",
@@ -1485,26 +1833,26 @@
         }
       }
     },
-    "Used by macOS for “%@”": {
-      "comment": "In place of a gesture row's controls while a macOS setting has that one gesture. The value is the setting's name as System Settings spells it; the quotes around it are yours.",
+    "Used by macOS": {
+      "comment": "In place of a gesture row's controls while a macOS setting has that gesture; the row's own label names the gesture. Kept short on purpose, so the row stays one line — which setting, and what to do, is behind the ⓘ beside it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Used by macOS for “%@”"
+            "value": "Used by macOS"
           }
         }
       }
     },
-    "Watching for taps": {
+    "Watching your trackpad": {
       "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the app is on and working. Says what the app is doing rather than that it is \"on\", which the switch beside it already shows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Watching for taps"
+            "value": "Watching your trackpad"
           }
         }
       }
@@ -1521,8 +1869,20 @@
         }
       }
     },
+    "Whether set to three fingers or four, it takes this swipe.": {
+      "comment": "The explanation on the sheet for a four- or five-finger swipe: why neither finger count of the setting that has it — Swipe between full-screen applications, Mission Control, or App Exposé — would free it, since each takes its own count and every count above.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whether set to three fingers or four, it takes this swipe."
+          }
+        }
+      }
+    },
     "Wide": {
-      "comment": "The end of Tap Tuning's Ignored border slider where the border along the trackpad's edges is widest.",
+      "comment": "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.",
       "extractionState": "manual"
     },
     "Window": {
@@ -1538,8 +1898,44 @@
       }
     },
     "Your fingers moved %lld mm — too far for a tap": {
-      "comment": "Tap Tuning's readout when a tap was refused for moving too far, with how far the fingers actually went in millimetres — for example \"Your fingers moved 18 mm — too far for a tap\". Finger drift's caption echoes this wording.",
+      "comment": "Tuning's readout when a tap was refused for moving too far, with how far the fingers actually went in millimetres — for example \"Your fingers moved 18 mm — too far for a tap\". Finger drift's caption echoes this wording.",
       "extractionState": "manual"
+    },
+    "macOS is using this swipe": {
+      "comment": "Heading of the sheet behind the ⓘ on a swipe row a macOS setting has; the row itself names the direction and the page the finger count.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using this swipe"
+          }
+        }
+      }
+    },
+    "macOS is using three-finger taps": {
+      "comment": "Heading of the sheet behind the ⓘ on any tap row of the Three Fingers page while Look up & data detectors is on Tap with Three Fingers: every count of tap is macOS's, whichever row opened the sheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using three-finger taps"
+          }
+        }
+      }
+    },
+    "“%@” stays bound to it and runs again once macOS lets it go.": {
+      "comment": "The last line of the sheet while an action is bound to the gesture macOS is using: that the action is kept and fires again once the setting is off. The value is the action's name as its row shows it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” stays bound to it and runs again once macOS lets it go."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

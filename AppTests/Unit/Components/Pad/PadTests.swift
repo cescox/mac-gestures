@@ -12,18 +12,26 @@ import Testing
         let starts = Pad.dimStarts(before: closes)
 
         // Loosely, because a `Date` carries a shade less precision than the interval put into it.
-        #expect(abs(closes.timeIntervalSince(starts) - Pad.membershipFades / 2) < 1e-6)
+        #expect(abs(closes.timeIntervalSince(starts) - Pad.dim / 2) < 1e-6)
     }
 
     /// A dot still arriving as it begins to die makes a refused tap unreadable. Tap length is a
     /// slider and the fade is not, so this checks against the shortest window the slider allows.
     @Test func aDotFinishesArrivingInsideTheShortestTapWindow() {
-        let shortest = TapThreshold.durationCap.scale.range.lowerBound / 1000
+        let shortest = ThresholdSlider.tapWindow.scale.range.lowerBound / 1000
 
-        #expect(Pad.fadeIn <= shortest)
+        #expect(Pad.arrival <= shortest)
     }
 
-    @Test func aTapIsDrawnForAsLongAsItIsAcknowledgedAndThenTheFade() {
-        #expect(Pad.drawsTapFor == Pad.acknowledgesTapFor + Pad.fadeOut)
+    /// A `Point` is a share of an axis and the pad is wider than tall, so the stage hands a script
+    /// two reaches that come to the same distance on the glass.
+    @Test func aTravelReachesAsFarUpThePadAsAcross() {
+        let glass = Pad.Glass.full
+        let reach = glass.stage(fingers: 3, spacing: 1, thumbDrop: 0, reach: 0.25).reach
+
+        let across = reach.across * glass.size.width
+        let up = reach.up * glass.size.height
+
+        #expect(abs(across - up) < 1e-9)
     }
 }

@@ -1,9 +1,11 @@
 import Foundation
 import Testing
+import enum Recognition.Direction
 import enum Recognition.Gesture
 
-/// The store: what is bound to each gesture, and what survives a relaunch. Each test uses a suite
-/// of its own, never `UserDefaults.standard`: it would rebind the installed app.
+/// The store: what is bound to each gesture, what the app will act on, and what survives a
+/// relaunch. Each test uses a `Domains` of its own, never `UserDefaults.standard`: it would rebind
+/// the installed app.
 @MainActor
 @Suite struct BoundActionsTests {
     private static let gesture = Gesture.taps(fingers: 3, count: 2)
@@ -11,6 +13,87 @@ import enum Recognition.Gesture
     @Test func theKeyNamesTheScopeTheFingersTheKindAndTheTaps() {
         #expect(BoundActions.key(for: Gesture.taps(fingers: 3, count: 2)) == "action.global.3F.tap.2")
         #expect(BoundActions.key(for: Gesture.taps(fingers: 5, count: 1)) == "action.global.5F.tap.1")
+        #expect(BoundActions.key(for: Gesture.swipe(fingers: 3, .left)) == "action.global.3F.swipe.left")
+        #expect(BoundActions.key(for: Gesture.swipe(fingers: 4, .up)) == "action.global.4F.swipe.up")
+    }
+
+    @Test(arguments: Direction.allCases)
+    func aSwipeBindingIsStoredAndReadBackUnchanged(direction: Direction) {
+        let domains = Domains()
+        defer { domains.remove() }
+        let swipe = Gesture.swipe(fingers: 4, direction)
+
+        domains.store()[swipe] = .middleClick
+
+        #expect(domains.store()[swipe] == .middleClick)
+        #expect(domains.app.stored.keys.contains("action.global.4F.swipe.\(direction.rawValue)"))
+    }
+
+    // MARK: - What the app will act on
+
+    @Test func aBoundGestureMacOSDoesNotHaveRuns() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.store()
+        store[Self.gesture] = .middleClick
+
+        #expect(store.status(of: Self.gesture) == .running(.middleClick))
+        #expect(store.status(of: .taps(fingers: 3, count: 1)) == nil)
+    }
+
+    @Test func aBoundGestureMacOSHasIsWithheldByItsOption() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.turnOn(.lookUp)
+        let store = domains.store()
+        store[Self.gesture] = .middleClick
+
+        #expect(store.status(of: Self.gesture) == .withheld(by: .lookUp))
+        #expect(store[Self.gesture] == .middleClick)
+    }
+
+    // MARK: - What is claimed
+
+    @Test func aSwipeMacOSHasClaimsNothing() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.turnOn(.pagesWithThreeFingers)
+        domains.turnOn(.missionControlWithFourFingers)
+        let store = domains.store()
+        store[.swipe(fingers: 3, .left)] = .middleClick
+        store[.swipe(fingers: 3, .up)] = .middleClick
+        store[.swipe(fingers: 4, .up)] = .middleClick
+
+        #expect(store.claimed == [3])
+
+        domains.turnOn(.missionControlWithThreeFingers)
+        #expect(domains.store().claimed.isEmpty)
+    }
+
+    @Test func bindingASwipeClaimsItsCountAndATapClaimsNothing() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.store()
+
+        store[Self.gesture] = .middleClick
+        #expect(store.claimed.isEmpty)
+
+        store[.swipe(fingers: 3, .left)] = .middleClick
+        #expect(store.claimed == [3])
+    }
+
+    @Test func unbindingTheLastSwipeOnACountReleasesIt() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.store()
+        store[.swipe(fingers: 3, .left)] = .middleClick
+        store[.swipe(fingers: 3, .right)] = .middleClick
+
+        store[.swipe(fingers: 3, .left)] = nil
+        #expect(store.claimed == [3])
+
+        store[.swipe(fingers: 3, .right)] = nil
+        #expect(store.claimed.isEmpty)
     }
 
     /// The writing and the reading name each field separately; only this catches them disagreeing.
@@ -25,46 +108,46 @@ import enum Recognition.Gesture
         .openURL(URL(string: "https://example.com")!),
     ])
     func everyActionIsStoredAndReadBackUnchanged(action: Action) {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
+        let domains = Domains()
+        defer { domains.remove() }
 
-        let store = BoundActions(defaults: suite.defaults)
+        let store = domains.store()
         store[Self.gesture] = action
 
-        #expect(BoundActions(defaults: suite.defaults)[Self.gesture] == action)
+        #expect(domains.store()[Self.gesture] == action)
     }
 
     @Test func aGestureNobodyHasSetStoresNothing() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
+        let domains = Domains()
+        defer { domains.remove() }
 
-        _ = BoundActions(defaults: suite.defaults)
+        _ = domains.store()
 
-        #expect(suite.stored.isEmpty)
+        #expect(domains.app.stored.isEmpty)
     }
 
     @Test func bindingNothingTakesTheKeyAwayAgain() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        let store = BoundActions(defaults: suite.defaults)
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.store()
 
         store[Self.gesture] = .middleClick
         store[Self.gesture] = nil
 
         #expect(store[Self.gesture] == nil)
-        #expect(suite.stored.isEmpty)
+        #expect(domains.app.stored.isEmpty)
     }
 
     /// A key apiece: one unreadable mapping costs only its own gesture.
     @Test func anUnreadableMappingCostsItsOwnGestureAndNoOther() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
+        let domains = Domains()
+        defer { domains.remove() }
         let neighbour = Gesture.taps(fingers: 3, count: 1)
-        BoundActions(defaults: suite.defaults)[neighbour] = .middleClick
-        suite.defaults.set(["kind": "somethingFromALaterVersion"],
-                           forKey: BoundActions.key(for: Self.gesture))
+        domains.store()[neighbour] = .middleClick
+        domains.app.defaults.set(
+            ["kind": "somethingFromALaterVersion"], forKey: BoundActions.key(for: Self.gesture))
 
-        let store = BoundActions(defaults: suite.defaults)
+        let store = domains.store()
 
         #expect(store[Self.gesture] == nil)
         #expect(store[neighbour] == .middleClick)
@@ -78,11 +161,11 @@ import enum Recognition.Gesture
     }
 
     @Test func onlyOfferedGesturesAreLoaded() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
+        let domains = Domains()
+        defer { domains.remove() }
         let unoffered = Gesture.taps(fingers: 2, count: 1)
-        suite.defaults.set(BoundActions.stored(.middleClick), forKey: BoundActions.key(for: unoffered))
+        domains.app.defaults.set(BoundActions.stored(.middleClick), forKey: BoundActions.key(for: unoffered))
 
-        #expect(BoundActions(defaults: suite.defaults)[unoffered] == nil)
+        #expect(domains.store()[unoffered] == nil)
     }
 }

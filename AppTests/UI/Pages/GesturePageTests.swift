@@ -7,7 +7,9 @@ final class GesturePageTests: UITestCase {
     func testTheRowUnderThePointerPicksWhatThePadPerforms() {
         let window = XCUIApplication.launched().openSettings()
 
-        // The pad performs a single tap until a row is reached.
+        expect(window.pad, toRead: "Three Fingers, Resting")
+
+        window.hoverTheRow(reading: "1 Tap")
         expect(window.pad, toRead: "Three Fingers, 1 Tap")
 
         window.hoverTheRow(reading: "2 Taps")
@@ -17,24 +19,25 @@ final class GesturePageTests: UITestCase {
         expect(window.pad, toRead: "Three Fingers, 3 Taps")
     }
 
+    func testTheSwipesBoxIsUnderTheTapsAndASwipeRowIsPerformed() {
+        let window = XCUIApplication.launched().openSettings()
+
+        XCTAssertTrue(window.staticTexts["Swipes"].isThere(), "no Swipes heading on the page")
+        for direction in ["Swipe Left", "Swipe Right", "Swipe Up", "Swipe Down"] {
+            XCTAssertTrue(window.staticTexts[direction].isThere(), "no row reads \(direction)")
+        }
+
+        window.hoverTheRow(reading: "2 Taps")
+        expect(window.pad, toRead: "Three Fingers, 2 Taps")
+
+        window.hoverTheRow(reading: "Swipe Left")
+        expect(window.pad, toRead: "Three Fingers, Swipe Left")
+    }
+
     /// Waited for: the pointer arriving and the pad following it are two run-loop turns.
     private func expect(_ pad: XCUIElement, toRead announcement: String) {
         let reads = expectation(
             for: NSPredicate(format: "label == %@", announcement), evaluatedWith: pad)
         wait(for: [reads], timeout: 5)
-    }
-}
-
-private extension XCUIElement {
-    var pad: XCUIElement { descendants(matching: .any)[PadControl.demo] }
-
-    /// A frame can be read from a disabled element, where a hover cannot be sent to one.
-    func hoverTheRow(reading text: String) {
-        let row = staticTexts[text]
-        XCTAssertTrue(row.isThere(), "no row reads \(text)")
-        let middle = CGPoint(x: row.frame.midX, y: row.frame.midY)
-        coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: middle.x - frame.minX, dy: middle.y - frame.minY))
-            .hover()
     }
 }

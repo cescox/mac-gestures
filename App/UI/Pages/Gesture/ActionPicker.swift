@@ -208,11 +208,17 @@ struct ActionPicker: View {
             .alignmentGuide(.firstTextBaseline) { _ in Self.baseline }
     }
 
-    private static let baseline: CGFloat = {
+    private static let baseline: CGFloat = plain.firstBaselineOffsetFromTop
+
+    /// How tall the control is: AppKit's frame is taller than the bezel, and `GestureRow` holds
+    /// every row to it rather than to a number.
+    static let height: CGFloat = plain.intrinsicContentSize.height
+
+    private static let plain: LabelOnlyPopUp = {
         let button = LabelOnlyPopUp()
         button.prompt = "Aa"
         button.show("")
-        return button.firstBaselineOffsetFromTop
+        return button
     }()
 
     private struct Control: NSViewRepresentable {

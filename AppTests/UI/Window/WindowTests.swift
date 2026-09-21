@@ -10,7 +10,7 @@ final class WindowTests: UITestCase {
         let frame = window.frame
 
         XCTAssertEqual(frame.width, 723)
-        XCTAssertEqual(frame.height, 614)
+        XCTAssertEqual(frame.height, 708)
         XCTAssertEqual(window.toolbars.firstMatch.frame.height, 52)
     }
 
@@ -21,7 +21,7 @@ final class WindowTests: UITestCase {
         XCTAssertEqual(widened.width, 723)
         // The height is what witnesses the drag: a gesture that never took hold of the corner would
         // leave the width alone too, and read as a refusal to widen.
-        XCTAssertGreaterThan(widened.height, 614)
+        XCTAssertGreaterThan(widened.height, 708)
 
         let narrowed = window.resized(by: CGVector(dx: -200, dy: -80))
         XCTAssertEqual(narrowed.width, 723)
@@ -96,16 +96,15 @@ final class WindowTests: UITestCase {
         let window = XCUIApplication.launched().openSettings()
         let onOff = window.switches.firstMatch
 
-        // The readout is Tap Tuning's, and a window opens on the first gesture.
-        window.row(forPage: RowID.tapTuning).click()
+        window.row(forPage: RowID.tuning).click()
 
-        XCTAssertTrue(window.staticTexts["Tap your trackpad to try it out"].isThere())
+        XCTAssertTrue(window.staticTexts["Tap or swipe to try it out"].isThere())
 
         onOff.click()
         XCTAssertTrue(window.staticTexts["\(Self.appName) isn't listening right now"].isThere())
 
         onOff.click()
-        XCTAssertTrue(window.staticTexts["Tap your trackpad to try it out"].isThere())
+        XCTAssertTrue(window.staticTexts["Tap or swipe to try it out"].isThere())
     }
 
     // MARK: - What closing it ends

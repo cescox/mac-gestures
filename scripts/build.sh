@@ -1,9 +1,9 @@
 #!/bin/bash
 #
-# Builds the app and checks the two things Xcode will not tell you: that the sandbox
-# entitlement actually reached the bundle, and that the signature binds to a certificate
-# rather than to a hash. A hash-bound signature costs a fresh Accessibility grant on
-# every rebuild.
+# Builds the app and checks the things Xcode will not tell you: that the sandbox
+# entitlement and the Dock-preference exception actually reached the bundle, and that the
+# signature binds to a certificate rather than to a hash. A hash-bound signature costs a
+# fresh Accessibility grant on every rebuild.
 #
 #   ./scripts/build.sh          build and check
 #   ./scripts/build.sh --run    the same, then launch it and stream what it reports
@@ -53,6 +53,18 @@ if codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
     echo "✅ sandbox on"
 else
     echo "❌ sandbox NOT on — the entitlement the whole App Store case rests on"
+    exit 1
+fi
+
+# The Dock's domain is read through a sandbox exception that lives in a file Xcode merges with
+# the build-setting entitlements. A merge that quietly dropped it would leave every swipe down
+# reading as App Exposé's, so it is checked as the sandbox is.
+if codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
+    | grep -A2 '"com.apple.security.temporary-exception.shared-preference.read-only"' \
+    | grep '"com.apple.dock"' > /dev/null; then
+    echo "✅ dock preferences readable — the Mission Control and App Exposé switches"
+else
+    echo "❌ dock preferences NOT readable — App/App.entitlements did not reach the bundle"
     exit 1
 fi
 

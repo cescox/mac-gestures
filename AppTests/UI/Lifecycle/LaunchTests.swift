@@ -23,7 +23,7 @@ final class LaunchTests: UITestCase {
 
         // The menu bar says it too; which line it is belongs to `StatusIconTests`.
         XCTAssertEqual(
-            app.statusItems.firstMatch.label, "\(Self.appName), \(Self.appName) can't see your taps",
+            app.statusItems.firstMatch.label, "\(Self.appName), \(Self.appName) can't see your trackpad",
             "the menu bar says nothing about an app that cannot work"
         )
 
@@ -34,7 +34,7 @@ final class LaunchTests: UITestCase {
 
         sheet.buttons["Not Now"].click()
 
-        XCTAssertTrue(window.staticTexts["\(Self.appName) can't see your taps"].isThere())
+        XCTAssertTrue(window.staticTexts["\(Self.appName) can't see your trackpad"].isThere())
         XCTAssertTrue(window.buttons["Allow Accessibility…"].exists, "the banner offers no remedy")
     }
 }

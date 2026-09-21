@@ -176,8 +176,10 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
             }
         }
         if marking {
+            // The key in the title is the global one `Assembly` installs, not a key equivalent of
+            // this item, which would work only while the menu is open.
             let mark = NSMenuItem(
-                title: "Mark This in the Recording", action: #selector(self.mark), keyEquivalent: "")
+                title: "Mark This in the Recording  (or tap ⌃⇧)", action: #selector(self.mark), keyEquivalent: "")
             mark.target = self
             items.append(mark)
         }

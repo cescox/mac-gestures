@@ -133,6 +133,22 @@ enum OfferedActions {
         all.first { $0.id == id }
     }
 
+    /// The action as its row shows it: the entry's name for a list entry, else what was chosen
+    /// under the entry it was picked from.
+    @MainActor
+    static func name(of action: Action) -> String {
+        if let offer = offer(for: action), offer.action == action { return offer.name }
+        return switch action {
+        case let .keyCombination(combination): combination.spelled
+        case let .modifier(modifier): modifier.name
+        case let .runShortcut(name): name
+        case let .openApp(url): FileManager.default.displayName(atPath: url.path)
+        case let .openURL(url): url.absoluteString
+        // These are list entries outright, which `OfferedActionsTests` pins.
+        case .mediaKey, .middleClick: offer(for: action)!.name
+        }
+    }
+
     // MARK: - Writing the list
 
     /// Dropped where the character has no key on this keyboard.

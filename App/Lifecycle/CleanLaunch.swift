@@ -3,9 +3,12 @@ import Foundation
 #if DEBUG
 
 /// Hides everything a debug build has stored, so a UI test reads nothing a person left behind.
-/// Hides rather than deletes: an argument-domain override outranks the persistent domain in every
-/// read, so nothing on disk changes. The empty string hides a key, since every read then falls back
-/// as on a fresh install. Values the launch already passed in are folded back in.
+///
+/// Hides rather than deletes, since the persistent domain may be the developer's own: an
+/// argument-domain override outranks the stored domain in every read, including AppKit's window
+/// frame, and touches nothing on disk. The empty string is what hides a key, because every read the
+/// app makes fails on it and falls back as a fresh install does. Values the launch already put in
+/// the argument domain are folded back in after, so a test can still switch something off.
 enum CleanLaunch {
     /// What the UI suite sets and a debug build looks for. An environment variable, not a
     /// preference, since Foundation parses launch arguments into the argument domain.

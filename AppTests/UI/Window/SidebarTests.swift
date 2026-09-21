@@ -9,7 +9,7 @@ final class SidebarTests: UITestCase {
 
         XCTAssertEqual(
             window.rowIDs,
-            [RowID.gesture(3), RowID.gesture(4), RowID.gesture(5), RowID.tapTuning, RowID.general]
+            [RowID.gesture(3), RowID.gesture(4), RowID.gesture(5), RowID.tuning, RowID.general]
         )
         XCTAssertEqual(
             window.rowAnnouncements,
@@ -17,7 +17,7 @@ final class SidebarTests: UITestCase {
                 "Three Fingers, No actions set",
                 "Four Fingers, No actions set",
                 "Five Fingers, No actions set",
-                "Tap Tuning",
+                "Tuning",
                 "General",
             ]
         )
@@ -31,6 +31,11 @@ final class SidebarTests: UITestCase {
 
         XCTAssertEqual(window.title, "Four Fingers")
         XCTAssertEqual(window.selectedRowID, RowID.gesture(4))
+
+        window.row(forPage: RowID.tuning).click()
+
+        XCTAssertEqual(window.title, "Tuning")
+        XCTAssertEqual(window.selectedRowID, RowID.tuning)
 
         window.row(forPage: RowID.general).click()
 

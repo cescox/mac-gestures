@@ -159,7 +159,7 @@ private func tap(
 
         monitor.read([down(1), down(2)], at: 0)
 
-        #expect(monitor.glass.map(\.touch) == [Touch(value: 1), Touch(value: 2)])
+        #expect(monitor.glass.flatMap(\.contacts).map(\.touch) == [Touch(value: 1), Touch(value: 2)])
     }
 
     /// Read once the dropout interval has closed: until then the engine would reopen the contact.
@@ -169,9 +169,9 @@ private func tap(
         monitor.read([down(1), down(2)], at: 0)
         // A report lists every touch down, so leaving touch 2 out would state a lift.
         monitor.read([up(1), down(2)], at: 0.05)
-        monitor.read([down(2)], at: Instant(0.05) + Glass.dropoutInterval)
+        monitor.read([down(2)], at: Instant(0.05) + Recogniser.dropoutInterval)
 
-        #expect(monitor.glass.map(\.touch) == [Touch(value: 2)])
+        #expect(monitor.glass.flatMap(\.contacts).map(\.touch) == [Touch(value: 2)])
     }
 
     @Test func thePendingGestureFollowsTheTaps() {
@@ -196,6 +196,34 @@ private func tap(
         #expect(monitor.date(of: fires).timeIntervalSinceNow < interval + 1)
     }
 
+    @Test func theSameInstantCrossesToTheSameDateAcrossReads() {
+        let (monitor, _, _) = watching()
+        let started = Date()
+
+        monitor.read([down(1)], at: 500)
+        let first = monitor.date(of: 501)
+        monitor.read([down(1)], at: Instant(500) + Date().timeIntervalSince(started))
+
+        #expect(monitor.date(of: 501) == first)
+    }
+
+    /// The line is `drift`. Parted by moving the stream's clock, since a test cannot move the
+    /// reader's.
+    @Test func thePairIsKeptUpToTheDriftAndReReadPastIt() {
+        let (monitor, _, _) = watching()
+        let drift = TrackpadMonitor.drift
+
+        monitor.read([down(1)], at: 500)
+        let first = monitor.date(of: 501)
+
+        monitor.read([down(1)], at: Instant(500) + drift / 2)
+        #expect(monitor.date(of: 501) == first)
+
+        monitor.read([down(1)], at: Instant(500) + drift * 2)
+        #expect(monitor.date(of: 501).timeIntervalSince(first) < -drift)
+        #expect(abs(monitor.date(of: 501).timeIntervalSinceNow - (1 - drift * 2)) < 0.01)
+    }
+
     @Test func anInstantBeforeAnyReadCrossesToNow() {
         let (monitor, _, _) = watching()
 
@@ -218,7 +246,7 @@ private func tap(
     @Test func replacingTheThresholdsReachesTheRunningEngine() async {
         let (monitor, timer, outcomes) = watching()
         var strict = Thresholds()
-        strict.durationCap = 0.020
+        strict.tapWindow = 0.020
 
         monitor.set(thresholds: strict)
         tap(3, at: 0, through: monitor)
@@ -242,7 +270,7 @@ private func tap(
 /// Written again rather than shared: two test targets cannot see each other.
 extension [Outcome] {
     var taps: [Stroke] {
-        compactMap { if case let .tap(tap, _) = $0 { tap } else { nil } }
+        compactMap { if case let .accepted(tap, _) = $0 { tap } else { nil } }
     }
 
     var fired: [Gesture] {

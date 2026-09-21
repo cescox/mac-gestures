@@ -27,7 +27,7 @@ enum RowID {
     /// Finds every row without naming them, so an unexpected row fails a test.
     static let prefix = "row."
     static func gesture(_ fingers: Int) -> String { "\(prefix)gesture.\(fingers)" }
-    static let tapTuning = "\(prefix)utility.tapTuning"
+    static let tuning = "\(prefix)utility.tuning"
     static let general = "\(prefix)utility.general"
 }
 
@@ -41,13 +41,39 @@ enum HeaderControl {
     static let onOff = "onOff"
 }
 
+/// The keys System Settings writes for the trackpad's gesture options. Passed on every launch,
+/// at zero unless asked: the argument domain overrides every `UserDefaults` domain, so the
+/// machine's own settings never leak into a test.
+enum TrackpadKey: String, CaseIterable {
+    /// *Look up & data detectors*; 2 is *Tap with Three Fingers*.
+    case threeFingerTap = "TrackpadThreeFingerTapGesture"
+    /// *Swipe between pages* at 1, *Swipe between full-screen applications* on three fingers at 2.
+    case threeFingerHorizontal = "TrackpadThreeFingerHorizSwipeGesture"
+    /// *Swipe between full-screen applications* on four fingers; 2 is on.
+    case fourFingerHorizontal = "TrackpadFourFingerHorizSwipeGesture"
+    /// *Mission Control* and *App Exposé* on three fingers; 2 is on.
+    case threeFingerVertical = "TrackpadThreeFingerVertSwipeGesture"
+    /// *Mission Control* and *App Exposé* on four fingers; 2 is on.
+    case fourFingerVertical = "TrackpadFourFingerVertSwipeGesture"
+
+    static let on = 2
+}
+
+/// The Dock's switch for each vertical option, passed off unless asked, like `TrackpadKey`.
+enum DockKey: String, CaseIterable {
+    case missionControl = "showMissionControlGestureEnabled"
+    case appExpose = "showAppExposeGestureEnabled"
+}
+
 extension XCUIApplication {
     /// The app, launched clean, and by default as neither launch that opens a window by itself:
     /// not a first launch, not one that cannot work. `LaunchTests` asks for each on purpose.
     static func launched(
         hasLaunchedBefore: Bool = true,
         switchedOn: Bool = true,
-        refusingAccessibility: Bool = false
+        refusingAccessibility: Bool = false,
+        trackpad: [TrackpadKey: Int] = [:],
+        dock: [DockKey: Bool] = [:]
     ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchEnvironment[cleanLaunch] = "1"
@@ -55,6 +81,12 @@ extension XCUIApplication {
         app.launchArguments = [
             hasLaunched, plist(hasLaunchedBefore), isOn, plist(switchedOn),
         ]
+        for key in TrackpadKey.allCases {
+            app.launchArguments += ["-\(key.rawValue)", plist(trackpad[key] ?? 0)]
+        }
+        for key in DockKey.allCases {
+            app.launchArguments += ["-\(key.rawValue)", plist(dock[key] ?? false)]
+        }
         app.launch()
         // Waited for a frame, not just existence: a status item exists before macOS places it.
         XCTAssertTrue(
@@ -140,6 +172,9 @@ extension XCUIApplication {
     /// A bool the argument domain hands back as a bool, not a string.
     private static func plist(_ yes: Bool) -> String { yes ? "<true/>" : "<false/>" }
 
+    /// A number the argument domain hands back as a number; a bare `-Key 2` arrives as a string.
+    private static func plist(_ number: Int) -> String { "<integer>\(number)</integer>" }
+
     /// The marker `FirstLaunch` reads, spelled here since a UI test links against nothing in the
     /// app.
     private static var hasLaunched: String { "-hasLaunched" }
@@ -218,5 +253,53 @@ extension XCUIElement {
         let row = outlines.firstMatch.descendants(matching: .any)[id]
         XCTAssertTrue(row.isReady(), "the row for \(id) never became clickable")
         return row
+    }
+}
+
+/// A gesture page's rows, which scroll under the pinned pad.
+extension XCUIElement {
+    /// Scrolls the row carrying `text` wholly into the form's frame, trying both directions since
+    /// natural scrolling decides which way a step goes. Checked by frame, not `isHittable`: the
+    /// accessibility tree does not clip, so a row under the pad is still hittable.
+    /// The pad a gesture page demonstrates on.
+    var pad: XCUIElement { descendants(matching: .any)[PadControl.demo] }
+
+    /// Puts the pointer in the middle of the row carrying `text`, scrolled on screen first. Its
+    /// frame is read off the element, since a hover cannot be sent to a disabled one.
+    func hoverTheRow(reading text: String) {
+        let row = gestureRow(reading: text)
+        let middle = CGPoint(x: row.frame.midX, y: row.frame.midY)
+        coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: middle.x - frame.minX, dy: middle.y - frame.minY))
+            .hover()
+    }
+
+    func gestureRow(reading text: String) -> XCUIElement {
+        let row = staticTexts[text]
+        XCTAssertTrue(row.isThere(), "no row reads \(text)")
+        let form = scrollingForm(holding: row)
+        let middle = form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        for step in [-40, 40] as [CGFloat] {
+            for _ in 0..<12 where !form.frame.contains(row.frame) {
+                middle.scroll(byDeltaX: 0, deltaY: step)
+            }
+        }
+        XCTAssertTrue(form.frame.contains(row.frame), "the row reading \(text) could not be scrolled onto the screen")
+        // Off the rows: a help tag left showing is a window an audit reports.
+        descendants(matching: .any)[PadControl.demo].hover()
+        return row
+    }
+
+    /// Whether `element` is partly out of its scrolling form's frame. False outside one.
+    func isScrolledOff(_ element: XCUIElement) -> Bool {
+        let form = scrollingForm(holding: element)
+        return form.exists && !form.frame.contains(element.frame)
+    }
+
+    /// The scrolling form `element` is in, found by its label, or by its value where a static
+    /// text leaves the label empty.
+    private func scrollingForm(holding element: XCUIElement) -> XCUIElement {
+        let reads = (element.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? element.label
+        return scrollViews.containing(.any, identifier: reads).firstMatch
     }
 }

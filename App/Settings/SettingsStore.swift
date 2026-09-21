@@ -14,8 +14,8 @@ final class SettingsStore {
     /// nobody can defend.
     private enum Key {
         static let togetherInterval = "togetherInterval"
-        static let durationCap = "durationCap"
-        static let travelCap = "travelCap"
+        static let tapWindow = "tapWindow"
+        static let drift = "drift"
         static let isMultiTapOn = "isMultiTapOn"
         static let multiTapInterval = "multiTapInterval"
         static let isPalmGuardOn = "isPalmGuardOn"
@@ -79,8 +79,8 @@ final class SettingsStore {
         if let value = number(Key.togetherInterval, in: defaults) {
             settings.thresholds.togetherInterval = value
         }
-        if let value = number(Key.durationCap, in: defaults) { settings.thresholds.durationCap = value }
-        if let value = number(Key.travelCap, in: defaults) { settings.thresholds.travelCap = .init(value) }
+        if let value = number(Key.tapWindow, in: defaults) { settings.thresholds.tapWindow = value }
+        if let value = number(Key.drift, in: defaults) { settings.thresholds.drift = .init(value) }
         if let value = defaults.object(forKey: Key.isMultiTapOn) as? Bool {
             settings.thresholds.isMultiTapOn = value
         }
@@ -114,10 +114,10 @@ final class SettingsStore {
             settings.thresholds.togetherInterval, old.thresholds.togetherInterval,
             forKey: Key.togetherInterval)
         writeIfChanged(
-            settings.thresholds.durationCap, old.thresholds.durationCap, forKey: Key.durationCap)
+            settings.thresholds.tapWindow, old.thresholds.tapWindow, forKey: Key.tapWindow)
         writeIfChanged(
-            settings.thresholds.travelCap.value, old.thresholds.travelCap.value,
-            forKey: Key.travelCap)
+            settings.thresholds.drift.value, old.thresholds.drift.value,
+            forKey: Key.drift)
         writeIfChanged(
             settings.thresholds.isMultiTapOn, old.thresholds.isMultiTapOn, forKey: Key.isMultiTapOn)
         writeIfChanged(

@@ -7,7 +7,7 @@ import Recognition
 @Suite struct ReplayTests {
     /// Pinned on a trackpad that is not the corpus one, so defaulting the size could not pass.
     @Test func aReplayedSampleCarriesTheSizeFromTheTrackpadLine() throws {
-        let events = try Replay.of("a-trackpad-of-another-size")
+        let events = try Replay.of("fixture-trackpad-of-another-size")
 
         let samples = events.flatMap(\.samples)
         #expect(!samples.isEmpty)
@@ -18,7 +18,7 @@ import Recognition
     /// nothing.
     @Test func aReportThatNamesNoTrackpadStopsTheRun() {
         do {
-            _ = try Replay.of("a-report-without-a-trackpad")
+            _ = try Replay.of("fixture-report-without-a-trackpad")
             Issue.record("the file replayed instead of being refused")
         } catch Replay.Unreadable.reportWithoutATrackpad {
             // As it should.

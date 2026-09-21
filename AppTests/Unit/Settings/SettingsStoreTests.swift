@@ -78,8 +78,8 @@ import struct Recognition.Thresholds
 
         var changed = Settings()
         changed.thresholds.togetherInterval = 0.1
-        changed.thresholds.durationCap = 0.3
-        changed.thresholds.travelCap = 12
+        changed.thresholds.tapWindow = 0.3
+        changed.thresholds.drift = 12
         changed.thresholds.isMultiTapOn = false
         changed.thresholds.multiTapInterval = 0.5
         changed.thresholds.isPalmGuardOn = true

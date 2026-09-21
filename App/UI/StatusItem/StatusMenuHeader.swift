@@ -131,11 +131,11 @@ final class StatusMenuHeader: NSView {
         guard listening.isOn else { return switchedOff }
         if !permission.isTrusted {
             return String(
-                localized: "Not seeing your taps",
+                localized: "Not seeing your trackpad",
                 comment: """
                     Under the app's name at the top of the status-bar menu, beside the switch, while \
-                    macOS is not allowing the app to see taps. The lines directly below say what \
-                    that means and offer the remedy, so this one only names the situation.
+                    macOS is not allowing the app to watch the trackpad. The lines directly below \
+                    say what that means and offer the remedy, so this one only names the situation.
                     """
             )
         }
@@ -150,7 +150,7 @@ final class StatusMenuHeader: NSView {
             )
         }
         return String(
-            localized: "Watching for taps",
+            localized: "Watching your trackpad",
             comment: """
                 Under the app's name at the top of the status-bar menu, beside the switch, when the app is \
                 on and working. Says what the app is doing rather than that it is "on", which the \

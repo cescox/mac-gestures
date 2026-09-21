@@ -5,7 +5,19 @@ import AppKit
 /// Off the main thread, each event followed by a pause: the receiver needs a modifier's key-down
 /// to land before the key it modifies arrives.
 enum Posting {
-    static func post(_ keystrokes: [Keystroke]) {
+    static func perform(_ action: Action) {
+        switch action {
+        case let .keyCombination(combination): post(combination.keystrokes)
+        case let .modifier(modifier): post(modifier.keystrokes)
+        case let .mediaKey(mediaKey): postMediaKey(mediaKey)
+        case .middleClick: clickMiddle()
+        case let .runShortcut(name): runShortcut(named: name)
+        case let .openApp(url): open(url)
+        case let .openURL(url): open(url)
+        }
+    }
+
+    private static func post(_ keystrokes: [Keystroke]) {
         queue.async {
             let source = CGEventSource(stateID: .hidSystemState)
             for keystroke in keystrokes {
@@ -21,7 +33,7 @@ enum Posting {
 
     /// System-defined events with an NX type payload and the pressed bit packed in; there is no
     /// keycode.
-    static func postMediaKey(_ mediaKey: Action.MediaKey) {
+    private static func postMediaKey(_ mediaKey: Action.MediaKey) {
         queue.async {
             for isDown in [true, false] {
                 let state = isDown ? 0x0A : 0x0B
@@ -38,7 +50,7 @@ enum Posting {
 
     /// Button 2 is stated twice, as the event's button and its number: `otherMouseDown` carries no
     /// button of its own and a receiver reads the number.
-    static func clickMiddle() {
+    private static func clickMiddle() {
         queue.async {
             let location = CGEvent(source: nil)?.location ?? .zero
             let source = CGEventSource(stateID: .hidSystemState)
@@ -56,7 +68,7 @@ enum Posting {
 
     /// An app or web address, in whatever opens it. Needs no bookmark or entitlement: launching by
     /// URL works inside the sandbox with nothing declared.
-    static func open(_ url: URL) {
+    private static func open(_ url: URL) {
         if url.isFileURL {
             NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
         } else {
@@ -66,7 +78,7 @@ enum Posting {
 
     /// One of the person's own Shortcuts, run by a child process. `/usr/bin/shortcuts` inherits the
     /// sandbox yet reaches the Shortcuts daemon with no entitlement or prompt, unlike Apple Events.
-    static func runShortcut(named name: String) {
+    private static func runShortcut(named name: String) {
         queue.async {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: shortcuts)

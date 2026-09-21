@@ -14,7 +14,7 @@ final class Window: NSWindowController {
         static let width: CGFloat = 723
         static let minimumHeight: CGFloat = 470
         /// A gesture page's fit with the permission bar showing, which a first launch always is.
-        static let height: CGFloat = 614
+        static let height: CGFloat = 708
         static let sidebarThickness: CGFloat = 215
     }
 
@@ -32,7 +32,7 @@ final class Window: NSWindowController {
     /// The on/off switch, held so it can follow `isOn`: the status menu may have written it.
     private let onOff = SwitchItem()
     private let split: NSSplitViewController
-    private let selection = Selection()
+    private let selection: Selection
     private let whenClosed: @MainActor () -> Void
 
     init(
@@ -54,6 +54,9 @@ final class Window: NSWindowController {
         self.isPermissionSheetOwed = isPermissionSheetOwed
         self.whenPermissionSheetShown = whenPermissionSheetShown
         self.whenClosed = whenClosed
+        // A local too: the helper below captures it before `self` is whole.
+        let selection = Selection()
+        self.selection = selection
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
@@ -64,24 +67,20 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        // Also in the environment, for the one page whose footer links to another.
-        let content = NSHostingController(
-            rootView: DetailPane(
-                selection: selection, trackpadMonitor: trackpadMonitor, reported: reported,
-                listening: listening, permission: permission,
-                settingsStore: settingsStore, boundActions: boundActions,
-                systemGestures: systemGestures, recording: recording
-            )
-            .environment(selection)
-        )
-        let sidebar = NSHostingController(
-            rootView: Sidebar(
-                boundActions: boundActions, systemGestures: systemGestures, selection: selection)
-        )
-        // Both, or a hosting controller's own preferred size outranks the window width and the
-        // sidebar thickness set below.
-        content.sizingOptions = []
-        sidebar.sizingOptions = []
+        // Each pane is hosted with the shared objects in its environment. A hosting controller has
+        // an environment of its own, so what is set on one never reaches the other.
+        func host(_ pane: some View) -> NSHostingController<some View> {
+            let hosted = NSHostingController(
+                rootView: pane.environment(selection).environment(boundActions).environment(systemGestures))
+            // Or each controller's own preferred size outranks the window width and sidebar
+            // thickness.
+            hosted.sizingOptions = []
+            return hosted
+        }
+        let content = host(DetailPane(
+            trackpadMonitor: trackpadMonitor, reported: reported, listening: listening,
+            permission: permission, settingsStore: settingsStore, recording: recording))
+        let sidebar = host(Sidebar(settingsStore: settingsStore))
         // On the panes, not the SwiftUI inside them: VoiceOver lands on the split item's wrapper.
         sidebar.view.setAccessibilityLabel(Sidebar.name)
 
@@ -246,68 +245,4 @@ extension Window: NSToolbarDelegate {
 private extension NSToolbarItem.Identifier {
     static let trackingSeparator = NSToolbarItem.Identifier("trackingSeparator")
     static let onOff = NSToolbarItem.Identifier("onOff")
-}
-
-/// The toolbar item's view for the on/off switch: the switch, and the gap that keeps it off the
-/// window's edge. The toolbar loses the size signal inside its own layout, so `settle()` is called
-/// before the window first shows.
-private final class SwitchItem: NSView {
-    let `switch` = NSSwitch()
-    private var intrinsic: NSSize
-
-    var isOn: Bool {
-        get { `switch`.state == .on }
-        set { `switch`.state = newValue ? .on : .off }
-    }
-
-    init() {
-        `switch`.controlSize = .large
-        // The name alone: a string that is only the name has nothing to translate.
-        `switch`.setAccessibilityLabel(Bundle.main.name)
-        // What the switch says for now, so there is a layout to read from; corrected in `layout`.
-        intrinsic = `switch`.fittingSize
-        super.init(frame: .zero)
-        // A group, so a screen reader reaches the switch: a toolbar item stands in for a button
-        // view and wraps anything else.
-        setAccessibilityElement(true)
-        setAccessibilityRole(.group)
-        addSubview(`switch`)
-        `switch`.translatesAutoresizingMaskIntoConstraints = false
-        translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            `switch`.leadingAnchor.constraint(equalTo: leadingAnchor),
-            `switch`.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
-    }
-
-    @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
-
-    override var intrinsicContentSize: NSSize { intrinsic }
-
-    override func viewDidMoveToWindow() {
-        super.viewDidMoveToWindow()
-        `switch`.invalidateIntrinsicContentSize()
-    }
-
-    /// Lays the window out so the switch's place is read, then hands the toolbar the size that
-    /// reading asked for, and lays it out again to take it.
-    func settle() {
-        window?.layoutIfNeeded()
-        invalidateIntrinsicContentSize()
-        window?.layoutIfNeeded()
-    }
-
-    /// Reads where the toolbar put the switch and sizes this view to match, on every pass: the
-    /// toolbar places this after it, so a stale read is followed by a right one.
-    override func layout() {
-        super.layout()
-        guard let window else { return }
-        let placed = `switch`.convert(`switch`.bounds, to: nil)
-        let gapAbove = window.frame.height - placed.maxY
-        let gapBeside = window.frame.width - convert(bounds, to: nil).maxX
-        let wanted = NSSize(width: placed.width + gapAbove - gapBeside, height: placed.height)
-        guard wanted != intrinsic else { return }
-        intrinsic = wanted
-        invalidateIntrinsicContentSize()
-    }
 }

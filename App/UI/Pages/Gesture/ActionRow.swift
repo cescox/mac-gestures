@@ -7,8 +7,8 @@ import SwiftUI
 /// is bound. An unset row shows a caption and a +; its picker stays laid out, undrawn.
 struct ActionRow: View {
     let gesture: Gesture
-    let boundActions: BoundActions
-    let shortcuts: [String]?
+    @Environment(BoundActions.self) private var boundActions
+    @Environment(\.shortcuts) private var shortcuts
 
     /// The question the row is in the middle of; nil once the store can answer for itself.
     @State private var asking: Asking?
@@ -36,7 +36,7 @@ struct ActionRow: View {
     var body: some View {
         HStack(spacing: Self.gap) {
             if let detail = shown?.detail {
-                ActionDetail(detail: detail, action: bound, pickedWith: asking?.input, shortcuts: shortcuts) {
+                ActionDetail(detail: detail, action: bound, pickedWith: asking?.input) {
                     boundActions[gesture] = $0
                 }
                 .id(asking)
@@ -62,7 +62,7 @@ struct ActionRow: View {
     }
 
     private var caption: some View {
-        Button(Self.addAction, action: add)
+        Button(RowButton.addAction, action: add)
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
             // The caption is the + a second time, so it is neither a Tab stop nor spoken.
@@ -132,39 +132,6 @@ struct ActionRow: View {
         }
     }
 
-    /// One string for the caption, the help tag and VoiceOver: one control drawn twice.
-    fileprivate static let addAction = String(
-        localized: "Add Action…",
-        comment: "On a gesture row nothing is bound to: the dim caption beside the +, the +'s help tag, and what VoiceOver says for it. Clicking either opens the list of actions; the trailing ellipsis says a choice follows, and belongs in every translation.")
-
-    fileprivate static let removing = String(
-        localized: "Remove Action",
-        comment: "Help tag and VoiceOver, for the − that takes the action back off a gesture row.")
-}
-
-/// The round button that ends a row: the − that takes the action off, or the + that starts one,
-/// as in Finder's search bar. Told apart by shape, not colour.
-private struct RowButton: View {
-    let removing: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: removing ? "minus" : "plus")
-                // One frame for both glyphs: `minus` is drawn shorter than `plus`, so the buttons
-                // would differ.
-                .frame(width: Self.glyph, height: Self.glyph)
-        }
-        .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
-        .help(label)
-        .accessibilityLabel(label)
-    }
-
-    private var label: String { removing ? ActionRow.removing : ActionRow.addAction }
-
-    /// Just over a glyph's height: equalises the two without padding the circle past the pop-up.
-    private static let glyph: CGFloat = 14
 }
 
 private extension NSEvent.EventType {

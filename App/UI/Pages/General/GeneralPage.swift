@@ -5,9 +5,9 @@ import Recordings
 import SwiftUI
 
 /// General: what the app does, rather than what a tap is.
-
-/// Only Debug Logging and Debug Recording are stored; the rest is the system's own fact, read fresh
-/// each time the page is seen, so a copy cannot go stale.
+///
+/// Only Debug Logging and Debug Recording are stored; the rest is the system's own fact, read
+/// fresh each time the page is seen, so a copy cannot go stale.
 struct GeneralPage: View {
     @Bindable var settingsStore: SettingsStore
     /// Nil in a release build, and where Application Support cannot be reached; nil draws no row.

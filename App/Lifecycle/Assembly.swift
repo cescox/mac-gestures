@@ -22,6 +22,8 @@ final class Assembly {
     let summary: StatusMenuDebug?
     /// Nil in a release build, and when Application Support cannot be reached.
     let recording: Recording.Writer?
+    /// The keys that mark the recording from anywhere; held only so the monitors stay installed.
+    private var marker: Any?
 
     private let log: TrackpadLog
     /// Held because the monitor's outcome closure calls it; nothing else reaches it.
@@ -60,6 +62,26 @@ final class Assembly {
         summary = StatusMenuDebug()
         recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
         recording?.isOn = loaded.isRecording
+        // Tapping Control and Shift together marks the recording with one hand on the trackpad.
+        // Both, not Shift alone, since typing presses Shift. Two monitors, one chord: a global
+        // monitor hears only what is sent to other apps, so the app's own window needs the local
+        // one.
+        var chord = false
+        let watch: (NSEvent) -> Void = { [recording] event in
+            let held = event.modifierFlags.intersection([.control, .shift, .option, .command])
+            if held == [.control, .shift] {
+                chord = true
+            } else if !held.isSubset(of: [.control, .shift]) {
+                chord = false
+            } else if held.isEmpty, chord {
+                chord = false
+                recording?.mark()
+            }
+        }
+        marker = [
+            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: watch),
+            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { watch($0); return $0 },
+        ]
         #else
         summary = nil
         recording = nil
@@ -67,25 +89,20 @@ final class Assembly {
 
         reported = Reported()
 
+        // Which gestures macOS has, before the store that answers by it. The same object the window
+        // gets, so a gesture withheld and a page saying why cannot disagree.
+        systemGestures = SystemGestures(
+            trackpad: SystemGestures.builtInTrackpadDomain, dock: SystemGestures.dockDomain)
         // Before the monitor, because its outcome closure is where a gesture is performed from.
-        boundActions = BoundActions(defaults: .standard)
-        // Which gestures macOS has, asked before any of those runs. The same object the window
-        // gets, so a tap withheld and a page saying why cannot disagree.
-        systemGestures = SystemGestures(domain: SystemGestures.builtInTrackpadDomain)
+        boundActions = BoundActions(defaults: .standard, systemGestures: systemGestures)
 
         // Captured as locals, here and below: a closure that captured `self` would be one the
         // monitor holds and this holds back.
         let boundActions = boundActions
-        let systemGestures = systemGestures
         let log = log
         performer = Performer(
-            bound: { boundActions[$0] },
-            owner: { systemGestures.owner(of: $0) },
-            post: Posting.post,
-            postMediaKey: Posting.postMediaKey,
-            clickMiddle: Posting.clickMiddle,
-            open: Posting.open,
-            runShortcut: Posting.runShortcut(named:),
+            boundActions: boundActions,
+            perform: Posting.perform,
             withheld: { log.report(withheld: $0, by: $1.name, at: $2) }
         )
 
@@ -93,7 +110,8 @@ final class Assembly {
         let recording = recording
         let reported = reported
         let performer = performer
-        // The monitor takes the loaded thresholds, not the shipped defaults.
+        // The monitor takes the loaded thresholds, not the shipped defaults. The claimed counts
+        // reach it from `start()`, once there is a whole assembly to watch them from.
         trackpadMonitor = TrackpadMonitor(
             thresholds: loaded.thresholds,
             clock: Clock(),
@@ -158,8 +176,8 @@ final class Assembly {
             pushRecording: { recording?.isOn = $0 }
         )
 
-        // The loop closed: `listening` asks the permission whether it may start, and this is how it
-        // hears that the answer turned yes.
+        // The second loop closed: `listening` asks the permission whether it may start, and this is
+        // how it hears that the answer turned yes.
         permission.whenGranted = listening.permissionGranted
 
         isDeniedAtLaunch = permission.isDenied(whileOn: listening)
@@ -167,12 +185,15 @@ final class Assembly {
     }
 
     /// Puts the tap in the run loop, and opens the window if this launch should. Last,
-    /// deliberately: the tap reaches the run loop only once everything a sample or a notice arrives
-    /// at has been built. The tap is attempted unconditionally; `Listening` refuses it, so the rule
-    /// lives in one place.
+    /// deliberately: the tap reaches the run loop only once everything it reports to has been
+    /// built. `Listening` refuses the tap without a grant. The claimed counts reach the monitor
+    /// before the tap, and when they move.
     func start() {
         if isFirstLaunch || isDeniedAtLaunch {
             showSettings()
+        }
+        onEveryChange(self) { assembly in
+            assembly.trackpadMonitor.set(claimed: assembly.boundActions.claimed)
         }
         listening.attempt()
         Task { await permission.askAgain() }

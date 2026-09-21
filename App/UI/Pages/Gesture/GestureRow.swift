@@ -2,79 +2,95 @@
 import enum Recognition.Gesture
 import SwiftUI
 
-/// One row of a box on a gesture page: the gesture's name, what it is bound to, and the one rule
-/// by which a row lights, dims and drives the pad. The fill is grown back out to the box: the
-/// form insets content well inside its hairlines, and a row cannot see its own bounds.
+/// One row of a box on a gesture page: the gesture's name, then what it is bound to or a note
+/// that macOS is using it, and the one rule by which a row lights and drives the pad. It asks
+/// which macOS option has the gesture, never the store's status, which is nil when unbound.
+/// Every row is one height, the pop-up's, so nothing moves when a row changes kind.
 struct GestureRow: View {
-    enum Owner: Equatable {
-        case app
-        /// macOS's, said on this row: a note where the controls were, claiming nothing; the binding
-        /// stays stored.
-        case macOS(SystemGesture)
-        /// macOS's, said once above the rows: the row keeps its controls, dimmed and inert.
-        case macOSSaidAbove
-    }
-
     let gesture: Gesture
-    let label: String
-    let owner: Owner
-    let boundActions: BoundActions
-    /// The person's Shortcuts by name, or nil until read; handed to every row.
-    let shortcuts: [String]?
     @Binding var highlighted: Gesture?
     let inset: CGFloat
 
+    @Environment(SystemGestures.self) private var systemGestures
+
     var body: some View {
-        let isDimmed = owner == .macOSSaidAbove
-        let claims = owner == .app
         LabeledContent {
-            if case let .macOS(option) = owner {
-                SystemGestureNote(option: option)
-            } else {
-                ActionRow(gesture: gesture, boundActions: boundActions, shortcuts: shortcuts)
+            Group {
+                if let owner = systemGestures.owner(of: gesture) {
+                    SystemGestureNote(gesture: gesture, option: owner)
+                } else {
+                    ActionRow(gesture: gesture)
+                }
             }
+            // One height whichever it shows: without it a macOS row stood shorter and the boxes
+            // moved.
+            .frame(minHeight: ActionPicker.height)
         } label: {
-            Text(label)
-                // Disabling dims the controls and leaves a label alone, so the row is dimmed whole.
-                .foregroundStyle(isDimmed ? Color(nsColor: .disabledControlTextColor) : Color.primary)
+            Text(gesture.label)
         }
-        // Stored bindings are left as they are: the row goes quiet, not empty.
-        .disabled(isDimmed)
-        .onHover { if $0, claims { highlighted = gesture } }
+        .onHover { if $0 { highlighted = gesture } }
         .background {
-            if highlighted == gesture, claims { Rectangle().fill(.quinary).padding(-inset) }
-            if case .macOS = owner { Self.tinted(inset: inset) }
+            if highlighted == gesture { Rectangle().fill(.quinary).padding(-inset) }
         }
         .background {
             GeometryReader { slot in
-                Color.clear.preference(key: Slots.self, value: [slot.frame(in: .named(Self.space))])
+                Color.clear.preference(
+                    key: GesturePage.Slots.self, value: [slot.frame(in: .named(GesturePage.rows))])
             }
         }
     }
+}
 
-    /// The ground of a row macOS is using, grown out to the row as the highlight is.
-    static func tinted(inset: CGFloat) -> some View {
-        Rectangle().fill(Color.yellow.opacity(WarningSymbol.tint)).padding(-inset)
+/// Says macOS is using the gesture, ending in the ⓘ that opens `SystemGestureSheet`. It names no
+/// setting: the long names wrapped some rows onto two lines.
+private struct SystemGestureNote: View {
+    let gesture: Gesture
+    let option: SystemGesture
+
+    @State private var explaining = false
+
+    var body: some View {
+        HStack {
+            // One `Text`, so a screen reader gets the sentence whole.
+            Text(Self.line)
+            // In the ±'s own slot, so the row is the height of every other and the glyph sits where
+            // the ± does.
+            ZStack {
+                RowButton.footprint
+                button
+            }
+        }
+        .sheet(isPresented: $explaining) {
+            SystemGestureSheet(gesture: gesture, option: option)
+        }
     }
 
-    // MARK: - What the box measures
-
-    /// The coordinate space a box names on itself, so the rows' slots and the box share an origin.
-    static let space = "rows"
-
-    /// Where the rows say the form laid them out; a box answers with `inset(rows:in:)`.
-    struct Slots: PreferenceKey {
-        static var defaultValue: [CGRect] { [] }
-        static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
+    private var button: some View {
+        Button { explaining = true } label: {
+            Image(systemName: "info.circle")
+                .font(Self.glyph)
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .help(Self.moreInfo)
+        .accessibilityLabel(Self.moreInfo)
     }
 
-    /// Half the narrowest gap between rows, never past the box's top or bottom: a larger fill would
-    /// light a row into its neighbour, which the form does not clip. Zero before the first layout
-    /// is harmless.
-    static func inset(rows: [CGRect], in box: CGRect) -> CGFloat {
-        let inOrder = rows.sorted { $0.minY < $1.minY }
-        guard let first = inOrder.first, let last = inOrder.last else { return 0 }
-        let betweenRows = zip(inOrder, inOrder.dropFirst()).map { ($1.minY - $0.maxY) / 2 }
-        return (betweenRows + [first.minY - box.minY, box.maxY - last.maxY]).min() ?? 0
-    }
+    private static let glyph: Font = .title3
+
+    private static let line = String(
+        localized: "Used by macOS",
+        comment: """
+            In place of a gesture row's controls while a macOS setting has that gesture; the \
+            row's own label names the gesture. Kept short on purpose, so the row stays one line \
+            — which setting, and what to do, is behind the ⓘ beside it.
+            """)
+
+    private static let moreInfo = String(
+        localized: "More Info…",
+        comment: """
+            Help tag and VoiceOver label of the round ⓘ ending the line that says macOS is using \
+            a gesture. Opens the sheet saying which setting has it and what to set it to; the \
+            ellipsis says another window follows.
+            """)
 }

@@ -1,14 +1,11 @@
 import AppKit
-import enum Recognition.Gesture
 import SwiftUI
 
 /// The pages, hosted inside the window's sidebar item: gestures first, then utilities.
 struct Sidebar: View {
-    /// Carried only so a row can draw itself; observed, never copied.
-    let boundActions: BoundActions
-    /// Whether what is bound is running, or macOS has it.
-    let systemGestures: SystemGestures
-    let selection: Selection
+    let settingsStore: SettingsStore
+
+    @Environment(Selection.self) private var selection
 
     /// What VoiceOver calls the sidebar. Put on the pane by `Window`, not on this view:
     /// `NSSplitViewItem` wraps the hosting view, and that wrapper is the element VoiceOver reaches.
@@ -40,19 +37,19 @@ struct Sidebar: View {
 
     private func rows(_ pages: [Page]) -> some View {
         ForEach(pages, id: \.self) { page in
-            Row(page: page, boundActions: boundActions, systemGestures: systemGestures)
+            Row(page: page, isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
         }
     }
 }
 
-/// One row: an icon against the title, and a mark where the gesture has something bound. The
+/// One row: an icon against the title, and a mark where the gesture has an action that runs. The
 /// mark is one bit at a fixed trailing offset; a name would overrun the row at this width.
-///
-/// A gesture macOS is using gets the triangle: a dot there would say it runs.
 private struct Row: View {
     let page: Page
-    let boundActions: BoundActions
-    let systemGestures: SystemGestures
+    let isMultiTapOn: Bool
+
+    /// Observed, not copied, so the row stays in step with the store.
+    @Environment(BoundActions.self) private var boundActions
 
 
     var body: some View {
@@ -63,94 +60,90 @@ private struct Row: View {
                 // One element, announced once. The icon is left out: a combined element's frame
                 // would put the icon's colours inside the rectangle the contrast audit samples.
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(Self.announced(page, set: bound.count, taken: taken > 0))
+                .accessibilityValue(Self.announced(page, actions))
                 .accessibilityIdentifier(page.rowID)
             Spacer(minLength: 0)
-            if let mark = Sidebar.Mark.Kind(set: bound.count, taken: taken) {
-                Sidebar.Mark(kind: mark)
+            if actions.running > 0 {
+                Sidebar.Mark()
             }
         }
     }
 
-    private var bound: [Gesture] {
-        guard case let .gesture(fingers) = page else { return [] }
-        return OfferedGestures.tapCounts.map { Gesture.taps(fingers: fingers, count: $0) }
-            .filter { boundActions[$0] != nil }
+    private var actions: Sidebar.Actions {
+        guard case let .gesture(fingers) = page else { return Sidebar.Actions(bound: 0, usedByMacOS: 0) }
+        return Sidebar.Actions(on: fingers, in: boundActions, isMultiTapOn: isMultiTapOn)
     }
 
-    private var taken: Int {
-        bound.count { systemGestures.owner(of: $0) != nil }
-    }
-
-    /// Says the count outright, and whether macOS is using any of it, which the mark cannot.
-    private static func announced(_ page: Page, set: Int, taken: Bool) -> String {
+    /// Says the counts outright, set and running, which the mark cannot both draw.
+    private static func announced(_ page: Page, _ actions: Sidebar.Actions) -> String {
         guard case .gesture = page else { return page.title }
-        let counted = String(
-            localized: "\(page.title), \(actions(set))",
-            comment: """
-                What VoiceOver reads for a gesture's sidebar row, as "Three Fingers, 3 actions \
-                set". The page's title for the finger count, then how many of its tap counts have \
-                an action. Never drawn on screen: the row draws a mark instead.
-                """
-        )
-        guard taken else { return counted }
-        return String(
-            localized: "\(counted), used by macOS",
-            comment: """
-                What VoiceOver reads for a gesture's sidebar row while a macOS setting is using \
-                taps that have an action, as "Three Fingers, 2 actions set, used by macOS". The \
-                value is the row's usual announcement; the page itself says which setting.
-                """
-        )
+        return Announcement.joined(page.title, spoken(actions))
     }
 
-    private static func actions(_ count: Int) -> String {
-        count == 0
-            ? String(
+    /// Where macOS is using some of what is set, says so after the count: the count alone promises
+    /// more than runs.
+    private static func spoken(_ actions: Sidebar.Actions) -> String {
+        if actions.bound == 0 {
+            return String(
                 localized: "No actions set",
                 comment: "Read out for a gesture's sidebar row when no action is bound to it yet.")
-            : String(
-                localized: "\(count) actions set",
-                comment: """
-                    How many of a gesture's tap counts have an action, read out as part of its \
-                    sidebar row — "3 actions set". Never drawn on screen.
-                    """)
+        }
+        let bound = String(
+            localized: "\(actions.bound) actions set",
+            comment: """
+                How many of a page's gestures have an action, read out as part of its sidebar \
+                row — "3 actions set". Never drawn on screen: the row draws a mark instead.
+                """)
+        if actions.usedByMacOS == 0 { return bound }
+        return String(
+            localized: "\(bound), \(actions.usedByMacOS) used by macOS",
+            comment: """
+                Read out as part of a gesture's sidebar row while macOS is using some of what is \
+                set — "3 actions set, 1 used by macOS". The first value is the count already in \
+                words, the second how many of those macOS is using right now. Never drawn on \
+                screen: the row draws a mark for the ones that run.
+                """)
     }
 }
 
-/// What a gesture row draws beside its title: a dot where something is bound, a triangle where
-/// macOS is using it. The dot takes the label's colour, never the accent: an accent dot reads as
-/// unread, and sinks into a selected row.
 extension Sidebar {
-    struct Mark: View {
-        enum Kind {
-            case set
-            case taken
+    /// How many of a page's rows have an action, and how many of those macOS is using. A row the
+    /// Multiple taps switch hides counts as neither.
+    struct Actions: Equatable {
+        let bound: Int
+        let usedByMacOS: Int
+        var running: Int { bound - usedByMacOS }
 
-            /// Nil where nothing is bound. The triangle wins as soon as one binding is macOS's.
-            init?(set: Int, taken: Int) {
-                guard set > 0 else { return nil }
-                self = taken > 0 ? .taken : .set
-            }
+        init(bound: Int, usedByMacOS: Int) {
+            self.bound = bound
+            self.usedByMacOS = usedByMacOS
         }
 
-        let kind: Kind
+        /// Counted from the store's answers, the same ones the performer acts on, so the mark and
+        /// the firing cannot disagree.
+        @MainActor
+        init(on fingers: Int, in boundActions: BoundActions, isMultiTapOn: Bool) {
+            let answers = OfferedGestures.boxes(fingers: fingers)
+                .flatMap { $0.shown(isMultiTapOn: isMultiTapOn) }
+                .compactMap { boundActions.status(of: $0) }
+            bound = answers.count
+            usedByMacOS = answers.count(where: \.isWithheld)
+        }
+    }
+}
 
+/// What a gesture row draws beside its title: that something runs here. The label's own colour,
+/// never the accent: a coloured dot reads as unread in macOS, and the sidebar turns a selected
+/// row's contents white, where an accent dot would sink into the fill.
+extension Sidebar {
+    struct Mark: View {
         private static let size: CGFloat = 8
 
         var body: some View {
-            Group {
-                switch kind {
-                case .set:
-                    Circle()
-                        .fill(.primary)
-                        .frame(width: Self.size, height: Self.size)
-                case .taken:
-                    WarningSymbol()
-                        .font(.caption)
-                }
-            }
-            .accessibilityHidden(true)
+            Circle()
+                .fill(.primary)
+                .frame(width: Self.size, height: Self.size)
+                .accessibilityHidden(true)
         }
     }
 }
@@ -183,7 +176,7 @@ private struct PageIcon: View {
 
     private static func symbol(for utility: Page.Utility) -> String {
         switch utility {
-        case .tapTuning: "hand.tap"
+        case .tuning: "hand.tap"
         case .general: "gearshape"
         }
     }

@@ -1,12 +1,26 @@
 import Foundation
 
 /// Contacts on one trackpad that landed together: one act of the hand, and the thing the engine
-/// judges. A tap is a stroke that stayed inside the travel cap and ended inside the tap window.
+/// judges. A tap is a stroke that stayed inside the drift and ended inside the tap window.
 /// Derived from the glass on every read, never stored, so a threshold changed mid-stroke reaches
-/// it. Only the engine builds one, so the readings may force-unwrap.
+/// it. A caller may write one as a literal; the initialiser says what that holds.
 public struct Stroke: Sendable {
     /// At least one, in the order opened, not landing order.
     public let contacts: [Contact]
+
+    /// When its tap window closes: the first landing plus the tap window, one instant for every
+    /// member. Nil only for a stroke that landed inside the palm guard, which never had a window.
+    /// One that can no longer tap reads as an instant already behind it, so a reader draws from how
+    /// much of the window is left.
+    public let tapWindowCloses: Instant?
+
+    /// A stroke as a caller states it, for a fixture written as a literal. Nothing checks the
+    /// contacts against each other or the window: the author is stating a reading, not making one.
+    /// No contacts at all is a programmer error.
+    public init(contacts: [Contact], tapWindowCloses: Instant?) {
+        self.contacts = contacts
+        self.tapWindowCloses = tapWindowCloses
+    }
 
     public var fingers: Int { contacts.count }
 
@@ -18,10 +32,28 @@ public struct Stroke: Sendable {
         contacts.allSatisfy { $0.lifted != nil } ? contacts.compactMap(\.lifted).max() : nil
     }
 
-    public var duration: TimeInterval? { lifted.map { $0 - landed } }
-
     public var travel: Millimetres { contacts.map(\.travel).max()! }
 
-    /// Whether the trackpad hid a member rather than the finger leaving.
-    var hidden: Bool { contacts.contains(where: \.hidden) }
+    /// Not `travel`: one finger wandering moves that outright, and this by its share.
+    public var displacement: Displacement {
+        let fingers = Double(contacts.count)
+        return Displacement(
+            dx: Millimetres(contacts.reduce(0) { $0 + $1.position.x - $1.origin.x } / fingers),
+            dy: Millimetres(contacts.reduce(0) { $0 + $1.position.y - $1.origin.y } / fingers)
+        )
+    }
+
+    /// Whether it can never be a tap, however long it is kept: it lifted after its window closed,
+    /// or landed in the guard. A stroke still down inside its window is not yet ruled out.
+    var canNeverTap: Bool {
+        guard let tapWindowCloses else { return true }
+        return lifted.map { $0 > tapWindowCloses } ?? false
+    }
+
+    /// Whether it can still be a tap: inside its window, and no member has swiped. Not the opposite
+    /// of `canNeverTap`: a swiped stroke is judged nothing but settles like one that could tap,
+    /// since a swiping hand lifts whole and is not held for a return.
+    var canTap: Bool {
+        !canNeverTap && !contacts.contains(where: \.swiped)
+    }
 }

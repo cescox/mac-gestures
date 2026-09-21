@@ -39,7 +39,7 @@ import Testing
         let trackpad = try Line.data(of: Line.Trackpad(at: 1, height: 110, trackpad: 1, width: 156))
         let report = try Line.data(of: Line.Report(at: 1, trackpad: 1, touches: []))
         let mark = try Line.data(of: Line.Mark(
-            at: 1, mark: "marked", reason: nil, fingers: nil, taps: nil
+            at: 1, mark: "marked", after: 0.2, reason: nil, fingers: nil, taps: nil, direction: nil
         ))
 
         #expect(isTrackpad(try Line.from(trackpad)))
@@ -68,10 +68,24 @@ import Testing
         """#)
 
         let mark = try Line.data(of: Line.Mark(
-            at: 2, mark: "gesture", reason: nil, fingers: 3, taps: 2
+            at: 2, mark: "gesture", after: nil, reason: nil, fingers: 3, taps: 2, direction: nil
         ))
         #expect(String(decoding: mark, as: UTF8.self) == #"""
         {"at":2,"fingers":3,"mark":"gesture","taps":2}
+        """#)
+
+        let swipe = try Line.data(of: Line.Mark(
+            at: 2.5, mark: "gesture", after: nil, reason: nil, fingers: 3, taps: nil, direction: "left"
+        ))
+        #expect(String(decoding: swipe, as: UTF8.self) == #"""
+        {"at":2.5,"direction":"left","fingers":3,"mark":"gesture"}
+        """#)
+
+        let marked = try Line.data(of: Line.Mark(
+            at: 3, mark: "marked", after: 0.43, reason: nil, fingers: nil, taps: nil, direction: nil
+        ))
+        #expect(String(decoding: marked, as: UTF8.self) == #"""
+        {"after":0.43,"at":3,"mark":"marked"}
         """#)
 
         // `word(for:)` and `phase(from:)` are a pair, so a round trip through both survives a

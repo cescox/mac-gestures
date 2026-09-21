@@ -1,12 +1,12 @@
 import Foundation
 
-/// One unbroken period of one touch being on the glass. A touch gone and down again inside the
-/// dropout interval, or hidden while other fingers were down, is one contact. Only the engine
-/// builds one.
+/// One visit to the glass by one touch, with the dropouts and hides of its touch healed. One value
+/// for the engine's record and what it publishes; the flags it keeps beside the readings are not
+/// public.
 public struct Contact: Sendable {
     public let touch: Touch
     public let trackpad: TrackpadNumber
-    let size: Size
+    public let size: Size
     /// Where it landed, and what travel is measured from, across a dropout too. Also what the palm
     /// guard judges: where a contact is now never changes whether it is guarded.
     public internal(set) var origin: Position
@@ -18,21 +18,36 @@ public struct Contact: Sendable {
     /// The furthest it has been from `origin`.
     public internal(set) var travel: Millimetres
 
-    /// When this contact stops being able to tap: its group's first landing plus the duration cap.
-    /// Absent inside a settled `Stroke` and for a guarded contact. An instant already behind it
-    /// means it can no longer fire, so a reader draws the light from how much window is left.
-    public internal(set) var expires: Instant?
-
-    /// Whether the trackpad is hiding this contact rather than the finger having left: it outlived
-    /// the tap window, and a younger contact was on the glass when it was reported gone. False
-    /// while it is down.
+    /// Whether the trackpad is hiding this contact rather than the finger having left: it could
+    /// never tap, and a younger contact was on the glass when it was reported gone. The trackpad
+    /// hides a resting touch while other fingers are down, and reports it again as a landing when
+    /// they lift. False while it is down.
     var hidden: Bool = false
 
-    /// When its touch last came back after the trackpad let it go on a clear pad, once it had
-    /// outlived the tap window. A resting touch given back and a landed finger read the same until
-    /// the touch stays gone a dropout interval; if it left with a tap, the contact is then read
-    /// back as a landing.
+    /// Whether the stroke this contact was in has swiped the drift. Kept here rather than on the
+    /// stroke, which is derived again on every read: a published swipe cannot be recomputed away.
+    var swiped: Bool = false
+
+    /// When its touch last came back after the trackpad let it go on a clear pad, once its stroke's
+    /// window had closed. Provisional: a touch that stays gone a dropout interval with a tap is
+    /// read back as a landing. A hidden contact's return is never in question.
     var landedAgain: Instant?
+
+    /// A contact as a caller states it, for a fixture written as a literal. Nothing checks the
+    /// fields against each other: the author states a reading rather than making one.
+    public init(
+        touch: Touch, trackpad: TrackpadNumber, size: Size, origin: Position, position: Position,
+        landed: Instant, lifted: Instant?, travel: Millimetres
+    ) {
+        self.touch = touch
+        self.trackpad = trackpad
+        self.size = size
+        self.origin = origin
+        self.position = position
+        self.landed = landed
+        self.lifted = lifted
+        self.travel = travel
+    }
 }
 
 extension Contact {
@@ -40,7 +55,7 @@ extension Contact {
         self.init(
             touch: sample.touch, trackpad: sample.trackpad, size: sample.size,
             origin: sample.position, position: sample.position,
-            landed: time, lifted: nil, travel: 0, expires: nil
+            landed: time, lifted: nil, travel: 0
         )
     }
 
@@ -49,7 +64,8 @@ extension Contact {
     }
 
     /// Whether this is that contact, wherever each copy was read: one touch's contacts land in
-    /// order and never overlap, so the touch and its landing name exactly one.
+    /// order and never overlap, so the touch and its landing name exactly one. Keyed on `landed`,
+    /// which reading a contact back moves, so the glass regroups after it.
     func isSame(as other: Contact) -> Bool {
         touch == other.touch && trackpad == other.trackpad && landed == other.landed
     }

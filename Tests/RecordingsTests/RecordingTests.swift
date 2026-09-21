@@ -5,7 +5,6 @@ import Testing
 import Trackpads
 
 @testable import Recordings
-@testable import Recognition
 
 /// What a recording writes and what it throws away, asserted on disk line by line. Retention is
 /// checked with files dated in the past, never waited for.
@@ -35,10 +34,10 @@ import Trackpads
         #expect(reports[1].touches.map(\.phase) == ["cancelled"])
     }
 
-    @Test @MainActor func whatIsWrittenReplaysIntoTheSamplesTheSensorWouldHaveReported() throws {
+    @Test func whatIsWrittenReplaysIntoTheSamplesTheSensorWouldHaveReported() throws {
         let (scratch, writer) = recording(); defer { scratch.remove() }
 
-        let live = TrackpadSensor(report: { _, _, _ in })
+        var live = Sampling()
         var expected: [Sample] = []
         for (time, readings) in Self.aTap() {
             expected += live.samples(from: readings, at: time)
@@ -46,7 +45,7 @@ import Trackpads
         }
         writer.flush()
 
-        let replayed = TrackpadSensor(report: { _, _, _ in })
+        var replayed = Sampling()
         let samples = scratch.reports.flatMap {
             replayed.samples(from: scratch.readings(of: $0), at: Instant($0.at))
         }
@@ -206,7 +205,7 @@ import Trackpads
         let (scratch, writer) = recording(); defer { scratch.remove() }
 
         writer.take([reading(1, on: 1)], at: 1)
-        writer.mark(.tap(Self.aSettledTap(), at: 2))
+        writer.mark(.accepted(Self.aSettledTap(), at: 2))
         writer.mark(.refused(Self.aRefusal(travelling: 18.4), at: 3))
         writer.mark(.fired(Gesture.taps(fingers: 3, count: 2), at: 4))
         writer.flush()
@@ -220,16 +219,20 @@ import Trackpads
     }
 
     /// A mark is a place to look, not a save: it lands on the last instant the stream mentioned.
-    @Test func aManualMarkLandsAtTheLastInstantTheStreamMentioned() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+    @Test func aManualMarkLandsAtTheLastInstantTheStreamMentionedAndSaysHowLongAfter() throws {
+        var now: TimeInterval = 100
+        let (scratch, writer) = recording(clock: { now }); defer { scratch.remove() }
 
         writer.take([reading(1, on: 1)], at: 1)
+        now = 105
         writer.take([reading(1, on: 1)], at: 2.5)
+        now = 105.43
         writer.mark()
         writer.flush()
 
         #expect(scratch.marks.map(\.mark) == ["marked"])
         #expect(scratch.marks.map(\.at) == [1.5])
+        #expect(scratch.marks.map(\.after) == [0.43])
     }
 
     @Test func aMarkBeforeTheStreamHasSaidAnythingIsNotWritten() {
@@ -249,7 +252,7 @@ import Trackpads
         let writer = Recording.Writer(recording, flushingEvery: nil)
 
         writer.take([reading(1, on: 1)], at: 1)
-        writer.mark(.tap(Self.aSettledTap(), at: 2))
+        writer.mark(.accepted(Self.aSettledTap(), at: 2))
         writer.flush()
 
         #expect(recording.bytes() == 0)
@@ -379,54 +382,41 @@ import Trackpads
 
     // MARK: - What the tests are made of
 
-    private func recording(retention: Retention = Retention()) -> (Scratch, Recording.Writer) {
+    private func recording(
+        retention: Retention = Retention(), clock: @escaping () -> TimeInterval = { 0 }
+    ) -> (Scratch, Recording.Writer) {
         let scratch = Scratch()
         let writer = Recording.Writer(
-            Recording(in: scratch.directory, retention: retention), flushingEvery: nil
+            Recording(in: scratch.directory, retention: retention), flushingEvery: nil, clock: clock
         )
         writer.isOn = true
         return (scratch, writer)
     }
 
-    /// Built through the engine, so it is a shape the engine really produces.
+    /// A settled tap of three fingers, as a literal; the recording reads only the finger count.
     private static func aSettledTap() -> Stroke {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        _ = recogniser.read(threeFingers(.down), at: 0)
-        // A clear pad settles its group at the lift; one with a finger down waits the interval out.
-        let settled = recogniser.read(threeFingers(.lifted), at: 0.070)
-            + recogniser.read([], at: 0.2)
-        for outcome in settled {
-            if case let .tap(tap, _) = outcome { return tap }
-        }
-        preconditionFailure("the engine settled no tap from a clean one")
+        Stroke(contacts: (1 ... 3).map { contact($0, slid: 0) }, tapWindowCloses: landed + Thresholds().tapWindow)
     }
 
+    /// Three fingers that strayed, so the hand went nowhere together and nothing reads as a swipe.
     private static func aRefusal(travelling distance: Double) -> Stroke {
-        var recogniser = Recogniser(thresholds: Thresholds())
-        var slid = threeFingers(.down)
-        slid[0] = Sample(
-            touch: slid[0].touch, trackpad: slid[0].trackpad,
-            position: Position(x: slid[0].position.x + distance, y: slid[0].position.y),
-            phase: .down, size: slid[0].size
+        Stroke(
+            contacts: zip(1 ... 3, [distance, -distance, 0]).map { contact($0, slid: $1) },
+            tapWindowCloses: landed + Thresholds().tapWindow
         )
-        _ = recogniser.read(threeFingers(.down), at: 0)
-        _ = recogniser.read(slid, at: 0.030)
-        let settled = recogniser.read(threeFingers(.lifted), at: 0.070)
-            + recogniser.read([], at: 0.2)
-        for outcome in settled {
-            if case let .refused(stroke, _) = outcome { return stroke }
-        }
-        preconditionFailure("the engine refused nothing from a slide")
     }
 
-    private static func threeFingers(_ phase: Sample.Phase) -> [Sample] {
-        (1 ... 3).map {
-            Sample(
-                touch: Touch(value: $0), trackpad: TrackpadNumber(value: 1),
-                position: Position(x: Double($0) * 20, y: 20), phase: phase,
-                size: Size(millimetresWide: 156, high: 110)
-            )
-        }
+    private static let landed: Instant = 0
+    private static let lifted: Instant = 0.070
+
+    private static func contact(_ finger: Int, slid distance: Double) -> Contact {
+        let origin = Position(x: Double(finger) * 20, y: 20)
+        return Contact(
+            touch: Touch(value: finger), trackpad: TrackpadNumber(value: 1),
+            size: Size(millimetresWide: 156, high: 110),
+            origin: origin, position: Position(x: origin.x + distance, y: origin.y),
+            landed: landed, lifted: lifted, travel: Millimetres(abs(distance))
+        )
     }
 
     /// One finger landing, staying, lifting and landing again: the shape that separates a contact

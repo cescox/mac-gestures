@@ -15,8 +15,8 @@ struct GuardedArea: View {
     /// Where the guard's inner edge runs, in the pad's points, scaled by the pad's reserved
     /// proportions, not any one trackpad's: an edge contact on another size draws a pixel or two
     /// off. Approximate at the rounded ends: the sliver the round cuts off is drawn just outside.
-    static func edge(of palmGuard: PalmGuard) -> Path {
-        let glass = CGRect(origin: .zero, size: Pad.drawnSize)
+    static func edge(of palmGuard: PalmGuard, on glass: Pad.Glass) -> Path {
+        let glass = CGRect(origin: .zero, size: glass.size)
         let bottomDepth = palmGuard.width.value / Pad.reservedProportions.height * glass.height
         let sideDepth = palmGuard.width.value / Pad.reservedProportions.width * glass.width
         let sideTop = glass.height * (1 - PalmGuard.sideHeight)
@@ -34,10 +34,10 @@ struct GuardedArea: View {
         return edge
     }
 
-    static func area(of palmGuard: PalmGuard) -> Path {
-        var area = edge(of: palmGuard)
-        area.addLine(to: CGPoint(x: Pad.drawnSize.width, y: Pad.drawnSize.height))
-        area.addLine(to: CGPoint(x: 0, y: Pad.drawnSize.height))
+    static func area(of palmGuard: PalmGuard, on glass: Pad.Glass) -> Path {
+        var area = edge(of: palmGuard, on: glass)
+        area.addLine(to: CGPoint(x: glass.size.width, y: glass.size.height))
+        area.addLine(to: CGPoint(x: 0, y: glass.size.height))
         area.closeSubpath()
         return area
     }
@@ -54,22 +54,24 @@ struct GuardedArea: View {
     }
 
     /// Diagonal lines across the whole glass, so they run through the corners where the bands meet.
-    private static let hatching: Path = {
+    private static func hatching(on glass: Pad.Glass) -> Path {
         var path = Path()
-        let height = Pad.drawnSize.height
-        for x in stride(from: -height, through: Pad.drawnSize.width, by: Ink.spacing) {
+        let height = glass.size.height
+        for x in stride(from: -height, through: glass.size.width, by: Ink.spacing) {
             path.move(to: CGPoint(x: x, y: height))
             path.addLine(to: CGPoint(x: x + height, y: 0))
         }
         return path
-    }()
+    }
+
+    @Environment(\.glass) private var glass
 
     var body: some View {
         ZStack {
-            Self.hatching
+            Self.hatching(on: glass)
                 .stroke(Pad.grey.opacity(Ink.opacity), lineWidth: Ink.lineWidth)
-                .clipShape(Self.area(of: palmGuard))
-            Self.edge(of: palmGuard)
+                .clipShape(Self.area(of: palmGuard, on: glass))
+            Self.edge(of: palmGuard, on: glass)
                 .stroke(Pad.grey.opacity(Ink.opacity), lineWidth: Ink.lineWidth)
         }
     }

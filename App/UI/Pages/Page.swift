@@ -6,7 +6,7 @@ enum Page: Hashable {
     case utility(Utility)
 
     enum Utility: CaseIterable {
-        case tapTuning
+        case tuning
         case general
     }
 
@@ -41,7 +41,7 @@ enum Page: Hashable {
     var rowID: String {
         switch self {
         case let .gesture(fingers): "row.gesture.\(fingers)"
-        case .utility(.tapTuning): "row.utility.tapTuning"
+        case .utility(.tuning): "row.utility.tuning"
         case .utility(.general): "row.utility.general"
         }
     }
@@ -50,7 +50,7 @@ enum Page: Hashable {
 extension Page.Utility {
     var title: String {
         switch self {
-        case .tapTuning: String(localized: "Tap Tuning", comment: "Sidebar title for the tap-tuning utility page.")
+        case .tuning: String(localized: "Tuning", comment: "Sidebar title for the Tuning utility page.")
         case .general: String(localized: "General", comment: "Sidebar title for the general-settings utility page.")
         }
     }

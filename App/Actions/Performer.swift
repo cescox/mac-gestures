@@ -1,38 +1,22 @@
-import Foundation
 import Recognition
 
-/// Told every outcome the engine reaches, asks what is bound and performs it. A gesture macOS has
-/// is left to macOS: the app's tap is listen-only, so acting too would do two things.
-/// Checks no permission: `Listening` creates no tap until Accessibility is held.
+/// Told every outcome the engine reaches, asks the store what to do and hands the action out of the
+/// app. Only a fired gesture acts, never a tap or a refusal. Checks no permission: `Listening`
+/// creates no tap until Accessibility is held.
 @MainActor
 final class Performer {
-    private let bound: (Gesture) -> Action?
-    private let owner: (Gesture) -> SystemGesture?
-    private let post: ([Keystroke]) -> Void
-    private let postMediaKey: (Action.MediaKey) -> Void
-    private let clickMiddle: () -> Void
-    private let open: (URL) -> Void
-    private let runShortcut: (String) -> Void
+    private let boundActions: BoundActions
+    private let perform: (Action) -> Void
     /// Told of a bound gesture left to macOS, which option has it, and when.
     private let withheld: (Gesture, SystemGesture, Instant) -> Void
 
     init(
-        bound: @escaping (Gesture) -> Action?,
-        owner: @escaping (Gesture) -> SystemGesture?,
-        post: @escaping ([Keystroke]) -> Void,
-        postMediaKey: @escaping (Action.MediaKey) -> Void,
-        clickMiddle: @escaping () -> Void,
-        open: @escaping (URL) -> Void,
-        runShortcut: @escaping (String) -> Void,
+        boundActions: BoundActions,
+        perform: @escaping (Action) -> Void,
         withheld: @escaping (Gesture, SystemGesture, Instant) -> Void
     ) {
-        self.bound = bound
-        self.owner = owner
-        self.post = post
-        self.postMediaKey = postMediaKey
-        self.clickMiddle = clickMiddle
-        self.open = open
-        self.runShortcut = runShortcut
+        self.boundActions = boundActions
+        self.perform = perform
         self.withheld = withheld
     }
 
@@ -40,23 +24,11 @@ final class Performer {
     /// for a gesture that had something to run, so a line per silent tap does not bury the one that
     /// explains.
     func heard(_ outcome: Outcome) {
-        guard case let .fired(gesture, at) = outcome, let action = bound(gesture) else { return }
-        if let owner = owner(gesture) {
-            withheld(gesture, owner, at)
-            return
-        }
-        perform(action)
-    }
-
-    func perform(_ action: Action) {
-        switch action {
-        case let .keyCombination(combination): post(combination.keystrokes)
-        case let .modifier(modifier): post(modifier.keystrokes)
-        case let .mediaKey(mediaKey): postMediaKey(mediaKey)
-        case .middleClick: clickMiddle()
-        case let .runShortcut(name): runShortcut(name)
-        case let .openApp(url): open(url)
-        case let .openURL(url): open(url)
+        guard case let .fired(gesture, at) = outcome else { return }
+        switch boundActions.status(of: gesture) {
+        case nil: return
+        case let .withheld(by: owner): withheld(gesture, owner, at)
+        case let .running(action): perform(action)
         }
     }
 }

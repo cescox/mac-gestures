@@ -70,7 +70,7 @@ final class AccessibilityPermission {
     /// it.
     static var trouble: String {
         String(
-            localized: "\(Bundle.main.name) can't see your taps",
+            localized: "\(Bundle.main.name) can't see your trackpad",
             comment: """
                 Shown while macOS is not allowing the app to watch the trackpad — in the status-bar \
                 menu, spoken as the menu bar icon's description, and as the banner across the \

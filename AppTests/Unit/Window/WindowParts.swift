@@ -12,8 +12,15 @@ import Trackpads
         defaults: DefaultsSuite.fresh("window").defaults,
         loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
         pushLogging: { _ in }, pushRecording: { _ in })
-    let boundActions = BoundActions(defaults: DefaultsSuite.fresh("window-actions").defaults)
-    let systemGestures = SystemGestures(domain: DefaultsSuite.fresh("window-system").name)
+    let boundActions: BoundActions
+    let systemGestures: SystemGestures
+
+    init() {
+        let domains = Domains()
+        systemGestures = domains.gestures()
+        // One watcher for the store and the pages, as the app wires it.
+        boundActions = BoundActions(defaults: domains.app.defaults, systemGestures: systemGestures)
+    }
 
     func window() -> Window {
         Window(

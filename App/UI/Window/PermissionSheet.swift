@@ -67,9 +67,9 @@ struct PermissionSheet: View {
         String(
             localized: "Not Now",
             comment: """
-                Button that puts away the sheet asking for the permission, without allowing \
-                anything. Named as macOS names it in its own prompts. The bar across the window \
-                goes on saying what is missing.
+                Button that puts away a sheet offering the way to System Settings — the \
+                permission ask, and the one saying which macOS setting has a gesture — without \
+                changing anything. Named as macOS names it in its own prompts.
                 """
         )
     }

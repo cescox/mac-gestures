@@ -23,8 +23,9 @@ public extension Recording {
         /// Every trackpad this writer has seen and how big it is, keyed on the wire's number. Kept
         /// so each file can restate them as it opens.
         private var sizes: [Int: (width: Double, height: Double)] = [:]
-        /// The last instant the stream mentioned, which is where a manual mark lands.
-        private var lastSeen: Instant?
+        /// The last instant the stream mentioned, where a manual mark lands, and the clock's
+        /// reading when it arrived, which a mark's delay is measured from.
+        private var lastSeen: (instant: Instant, arrived: TimeInterval)?
 
         /// Everything the disk touches. Reached only from `queue`.
         private let queue = DispatchQueue(label: "recording")
@@ -38,11 +39,17 @@ public extension Recording {
         /// with the file.
         private var declared: Set<Int> = []
         private var timer: DispatchSourceTimer?
+        /// Only ever subtracted from itself, never compared to the stream's clock. A test sets it.
+        private let clock: () -> TimeInterval
 
         /// A nil `flushingEvery` leaves the caller to flush, as a test wants; the app takes the
         /// default.
-        public init(_ recording: Recording, flushingEvery seconds: TimeInterval? = 1) {
+        public init(
+            _ recording: Recording, flushingEvery seconds: TimeInterval? = 1,
+            clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+        ) {
             self.recording = recording
+            self.clock = clock
             guard let seconds else { return }
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now() + seconds, repeating: seconds)
@@ -63,8 +70,7 @@ public extension Recording {
 
         public var directory: URL { recording.directory }
 
-        /// Whether anything is being kept: General's *Record Touches*, which the app is told about
-        /// rather than asked for.
+        /// Whether anything is being kept: General's Record Touches.
         public var isOn: Bool {
             get { lock.withLock { on } }
             set {
@@ -92,7 +98,7 @@ public extension Recording {
             defer { lock.unlock() }
             guard on else { return }
 
-            lastSeen = time
+            lastSeen = (time, clock())
 
             // The size is only noted here: which file has yet to state it is the writing side's
             // question.
@@ -122,28 +128,40 @@ public extension Recording {
         /// the wire's own words, so a rename in `Recognition` does not change the file.
         public func mark(_ outcome: Outcome) {
             switch outcome {
-            case let .tap(tap, at):
+            case let .accepted(tap, at):
                 append(Line.Mark(
-                    at: at.value, mark: "tap", reason: nil, fingers: tap.fingers, taps: nil
+                    at: at.value, mark: "tap", after: nil, reason: nil, fingers: tap.fingers,
+                    taps: nil, direction: nil
                 ))
             case let .refused(stroke, at):
                 append(Line.Mark(
-                    at: at.value, mark: "travelled",
-                    reason: String(format: "%.1f mm", stroke.travel.value), fingers: nil, taps: nil
+                    at: at.value, mark: "travelled", after: nil,
+                    reason: String(format: "%.1f mm", stroke.travel.value), fingers: nil, taps: nil,
+                    direction: nil
                 ))
             case let .fired(.taps(fingers, count), at):
                 append(Line.Mark(
-                    at: at.value, mark: "gesture", reason: nil, fingers: fingers, taps: count
+                    at: at.value, mark: "gesture", after: nil, reason: nil, fingers: fingers,
+                    taps: count, direction: nil
+                ))
+            case let .fired(.swipe(fingers, direction), at):
+                append(Line.Mark(
+                    at: at.value, mark: "gesture", after: nil, reason: nil, fingers: fingers,
+                    taps: nil, direction: direction.rawValue
                 ))
             }
         }
 
-        /// Somebody said "look here". Lands on the last instant the stream mentioned, not on now:
-        /// the stream's clock can only be read off something it delivered. Nothing is written
-        /// before it has spoken.
+        /// Somebody said "look here". Lands on the last instant the stream mentioned, not on now,
+        /// with the delay since that report beside it. Nothing is written before the stream has
+        /// spoken.
         public func mark() {
-            guard let time = lock.withLock({ lastSeen }) else { return }
-            append(Line.Mark(at: time.value, mark: "marked", reason: nil, fingers: nil, taps: nil))
+            let now = clock()
+            guard let (time, arrived) = lock.withLock({ lastSeen }) else { return }
+            append(Line.Mark(
+                at: time.value, mark: "marked", after: ((now - arrived) * 1000).rounded() / 1000,
+                reason: nil, fingers: nil, taps: nil, direction: nil
+            ))
         }
 
         private func append(_ marked: Line.Mark) {

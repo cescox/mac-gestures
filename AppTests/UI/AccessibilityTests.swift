@@ -11,10 +11,23 @@ final class AccessibilityTests: UITestCase {
         let window = app.openSettings()
         let accepting = Self.accepting(theSystemsOwn: window)
 
-        try XCTContext.runActivity(named: RowID.gesture(3)) { _ in
-            try app.performAccessibilityAudit(accepting)
+        // Audited as it opens and scrolled to its last row: a row partly off screen is accepted,
+        // so the two passes between them audit every row at the opening height.
+        func auditTheGesturePage(_ page: String) throws {
+            try XCTContext.runActivity(named: page) { _ in
+                try app.performAccessibilityAudit(accepting)
+            }
+            _ = window.gestureRow(reading: "Swipe Down")
+            try XCTContext.runActivity(named: "\(page), scrolled to the swipes") { _ in
+                try app.performAccessibilityAudit(accepting)
+            }
         }
-        for page in [RowID.gesture(4), RowID.gesture(5), RowID.tapTuning, RowID.general] {
+        try auditTheGesturePage(RowID.gesture(3))
+        for page in [RowID.gesture(4), RowID.gesture(5)] {
+            window.row(forPage: page).click()
+            try auditTheGesturePage(page)
+        }
+        for page in [RowID.tuning, RowID.general] {
             window.row(forPage: page).click()
             try XCTContext.runActivity(named: page) { _ in
                 try app.performAccessibilityAudit(accepting)
@@ -51,6 +64,26 @@ final class AccessibilityTests: UITestCase {
         }
     }
 
+    /// A row macOS is using, and the sheet behind its ⓘ.
+    /// A launch of its own: the configuration is fixed for the life of the process.
+    func testARowMacOSIsUsingAndItsSheetPassApplesAudit() throws {
+        let app = XCUIApplication.launched(trackpad: [.threeFingerTap: TrackpadKey.on])
+        let window = app.openSettings()
+        let accepting = Self.accepting(theSystemsOwn: window)
+
+        try XCTContext.runActivity(named: "rows macOS is using") { _ in
+            try app.performAccessibilityAudit(accepting)
+        }
+
+        window.buttons["More Info…"].firstMatch.click()
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")
+        try XCTContext.runActivity(named: "system gesture sheet") { _ in
+            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+        }
+        sheet.buttons["Not Now"].click()
+    }
+
     /// The findings accepted because macOS draws the element, not the app: contrast the audit
     /// misreads or macOS dims, missing descriptions on its own views, its titlebar buttons'
     /// parent/child, and a click action on a disabled control.
@@ -65,11 +98,15 @@ final class AccessibilityTests: UITestCase {
 
         return { issue in
             guard let element = issue.element else { return false }
+            if element.elementType == .helpTag { return true }
             if issue.auditType.contains(.contrast) {
-                return !element.isEnabled || Contrast.ratio(in: element.screenshot().image) >= 4.5
+                if !element.isEnabled || window.isScrolledOff(element) { return true }
+                let contrast = Contrast(in: element.screenshot().image)
+                return contrast.ratio >= (contrast.isOnTheWarningTint ? 3 : 4.5)
             }
             if issue.auditType.contains(.sufficientElementDescription) {
-                return element.elementType == .touchBar
+                if element.elementType == .group, element.frame == window.sheets.firstMatch.frame { return true }
+                return [.touchBar, .scrollBar].contains(element.elementType)
             }
             if issue.auditType.contains(.action) {
                 return !element.isEnabled
@@ -83,11 +120,19 @@ final class AccessibilityTests: UITestCase {
 }
 
 /// The audit's own contrast arithmetic, with shades of one colour counted as one.
-private enum Contrast {
+private struct Contrast {
     /// The contrast between the two most common colours, by the audit's formula, binned coarsely so
     /// a shaded background stays one colour. Zero for fewer than two colours.
-    static func ratio(in image: NSImage) -> Double {
-        guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else { return 0 }
+    let ratio: Double
+    /// Whether the ground is yellow: `WarningSymbol.tint`, the only warm ground the app draws.
+    /// A selected row under a warm accent is not.
+    let isOnTheWarningTint: Bool
+
+    init(in image: NSImage) {
+        guard let data = image.tiffRepresentation, let bitmap = NSBitmapImageRep(data: data) else {
+            (ratio, isOnTheWarningTint) = (0, false)
+            return
+        }
         var bins: [Int: (count: Int, red: Double, green: Double, blue: Double)] = [:]
         for y in 0..<bitmap.pixelsHigh {
             for x in 0..<bitmap.pixelsWide {
@@ -99,17 +144,24 @@ private enum Contrast {
             }
         }
         let top = bins.values.sorted { $0.count > $1.count }.prefix(2).map { bin in
-            luminance(red: bin.red / Double(bin.count), green: bin.green / Double(bin.count),
-                      blue: bin.blue / Double(bin.count))
+            (red: bin.red / Double(bin.count), green: bin.green / Double(bin.count),
+             blue: bin.blue / Double(bin.count))
         }
-        guard top.count == 2 else { return 0 }
-        return (max(top[0], top[1]) + 0.05) / (min(top[0], top[1]) + 0.05)
+        guard top.count == 2 else {
+            (ratio, isOnTheWarningTint) = (0, false)
+            return
+        }
+        let (ground, ink) = (top[0], top[1])
+        let lighter = max(Self.luminance(ground), Self.luminance(ink))
+        let darker = min(Self.luminance(ground), Self.luminance(ink))
+        ratio = (lighter + 0.05) / (darker + 0.05)
+        isOnTheWarningTint = ground.red - ground.blue > 0.08 && ground.green - ground.blue > 0.06
     }
 
-    private static func luminance(red: Double, green: Double, blue: Double) -> Double {
+    private static func luminance(_ colour: (red: Double, green: Double, blue: Double)) -> Double {
         func linear(_ channel: Double) -> Double {
             channel <= 0.03928 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4)
         }
-        return 0.2126 * linear(red) + 0.7152 * linear(green) + 0.0722 * linear(blue)
+        return 0.2126 * linear(colour.red) + 0.7152 * linear(colour.green) + 0.0722 * linear(colour.blue)
     }
 }

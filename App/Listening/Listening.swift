@@ -2,9 +2,8 @@ import Clocks
 import Foundation
 import Observation
 
-/// Keeps the sensor running while the app is on and allowed. A tap keeps the permission it was
-/// created under, so a grant means a new tap. Creating the tap tests nothing: it succeeds whether
-/// or not the app is allowed one.
+/// Keeps the monitor running while the app is on and allowed. A tap keeps the permission it was
+/// created under, so a grant means a new tap. A failed start is not read as a missing permission.
 @MainActor
 @Observable
 final class Listening {
@@ -19,7 +18,7 @@ final class Listening {
 
     private(set) var isListening = false
 
-    /// A backstop only: a missing permission does not make a start fail.
+    /// How often a failed start is attempted again.
     private static let retriesEvery: TimeInterval = 1
 
     private let start: @MainActor () -> Bool

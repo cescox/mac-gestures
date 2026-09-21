@@ -1,3 +1,5 @@
+import enum Recognition.Direction
+import enum Recognition.Gesture
 import Testing
 
 /// The offered gestures, as the rule they follow. `ScoreTests` holds no run past three taps, so a
@@ -7,5 +9,49 @@ import Testing
     @Test func neitherPointingNorScrollingIsOffered() {
         #expect(!OfferedGestures.fingerCounts.contains(1))
         #expect(!OfferedGestures.fingerCounts.contains(2))
+    }
+
+    @Test func aPageShowsItsTapsThenItsSwipes() {
+        let boxes = OfferedGestures.boxes(fingers: 4)
+
+        #expect(boxes.map(\.kind) == [.taps, .swipe])
+        #expect(boxes[0].gestures == OfferedGestures.tapCounts.map { .taps(fingers: 4, count: $0) })
+        #expect(boxes[1].gestures == [.left, .right, .up, .down].map { .swipe(fingers: 4, $0) })
+    }
+
+    @Test func everyRowOfABoxIsOfItsKind() {
+        for fingers in OfferedGestures.fingerCounts {
+            for box in OfferedGestures.boxes(fingers: fingers) {
+                #expect(box.gestures.allSatisfy { $0.kind == box.kind })
+            }
+        }
+    }
+
+    @Test func multipleTapsOffShowsTheSingleTapAloneAndEverySwipe() {
+        let boxes = OfferedGestures.boxes(fingers: 3)
+        let taps = boxes[0]
+        let swipes = boxes[1]
+
+        #expect(taps.shown(isMultiTapOn: false) == [.taps(fingers: 3, count: 1)])
+        #expect(taps.gestures.count == OfferedGestures.tapCounts.count)
+        #expect(swipes.shown(isMultiTapOn: false) == swipes.gestures)
+    }
+
+    @Test func multipleTapsOnShowsEveryRow() {
+        for box in OfferedGestures.boxes(fingers: 3) {
+            #expect(box.shown(isMultiTapOn: true) == box.gestures)
+        }
+    }
+
+    @Test func theOfferIsEveryBoxOfEveryPage() {
+        let offered = Set(OfferedGestures.all)
+        let onThePages = OfferedGestures.fingerCounts.flatMap { fingers in
+            OfferedGestures.boxes(fingers: fingers).flatMap(\.gestures)
+        }
+
+        #expect(offered == Set(onThePages))
+        #expect(OfferedGestures.all.count == onThePages.count)
+        #expect(offered.count == OfferedGestures.fingerCounts.count
+            * (OfferedGestures.tapCounts.count + Direction.allCases.count))
     }
 }

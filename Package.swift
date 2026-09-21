@@ -29,8 +29,8 @@ let package = Package(
             resources: [.copy("Recordings")]
         ),
 
-        // Everything that touches macOS to read a touch: the event tap, contact numbering, and the
-        // monitor feeding the engine. Permission and the on/off switch are the app's.
+        // Everything that touches macOS to read a touch: the event taps, contact numbering, and the
+        // monitor feeding the engine. Permission, the switch and the trackpad list are the app's.
         .target(name: "Trackpads", dependencies: ["Clocks", "Recognition"]),
         .testTarget(name: "TrackpadsTests", dependencies: ["Trackpads", "Clocks", "Recognition"]),
 

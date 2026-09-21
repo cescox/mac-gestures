@@ -3,9 +3,8 @@ import Trackpads
 
 /// What the app is making of the glass, readable from the status menu: contacts counted, the last
 /// gesture, the trackpads attached.
-
-/// Debug scaffolding that goes as one piece, so nothing here is localised. It counts what arrives
-/// rather than asking the log, which is an output.
+/// Scaffolding, debug builds only, so nothing here is localised. It counts what arrives rather than
+/// asking the log.
 @MainActor
 final class StatusMenuDebug {
     /// Counted for the life of the process and never reset: a launch-to-date total, not a current
@@ -21,7 +20,8 @@ final class StatusMenuDebug {
         for sample in samples { trackpads.insert(sample.trackpad) }
     }
 
-    /// Only a gesture shows here: a tap and a swipe are steps toward one.
+    /// Only a gesture shows: a tap and a refusal are steps towards one, and this surface says what
+    /// the app decided.
     func record(_ outcome: Outcome) {
         if case let .fired(gesture, _) = outcome { lastGesture = gesture }
     }

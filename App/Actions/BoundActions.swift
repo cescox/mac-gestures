@@ -1,21 +1,45 @@
 import CoreGraphics
 import Foundation
 import Observation
+import enum Recognition.Direction
 import enum Recognition.Gesture
 
-/// What the user has bound to each gesture. It stores and does not fire: `Performer` asks it.
+/// What the user has bound to each gesture, and the one place that reads the bindings.
 ///
-/// One key per gesture, so a mapping written by a version that knew a kind this one does not
-/// reads as nothing bound and leaves its neighbours alone.
+/// `status(of:)` answers per gesture whether a binding runs, so every reader agrees. A gesture
+/// macOS has is left to macOS: the app's tap is listen-only and cannot stop the system's response.
 @MainActor
 @Observable
 final class BoundActions {
     private let defaults: UserDefaults
+    private let systemGestures: SystemGestures
     private var actions: [Gesture: Action]
 
-    init(defaults: UserDefaults) {
+    init(defaults: UserDefaults, systemGestures: SystemGestures) {
         self.defaults = defaults
+        self.systemGestures = systemGestures
         actions = Self.load(from: defaults)
+    }
+
+    /// What the app will do about a bound gesture. Nil, for nothing bound, is not a case.
+    enum Status: Equatable {
+        /// The app runs this action when the gesture fires.
+        case running(Action)
+        /// Something is bound but macOS has the gesture, through this option, so nothing runs.
+        case withheld(by: SystemGesture)
+
+        var isWithheld: Bool {
+            if case .withheld = self { true } else { false }
+        }
+    }
+
+    /// The answer for a gesture: running, withheld, or nil for nothing bound.
+    func status(of gesture: Gesture) -> Status? {
+        guard let action = actions[gesture] else { return nil }
+        if let owner = systemGestures.owner(of: gesture) {
+            return .withheld(by: owner)
+        }
+        return .running(action)
     }
 
     /// What is bound to a gesture, and how it is changed.
@@ -32,13 +56,23 @@ final class BoundActions {
         }
     }
 
-    /// The name a person sees in `defaults read`: `action.global.3F.tap.2` is three fingers
-    /// tapped twice.
+    /// Finger counts with a running swipe, for which the event filter claims macOS's scroll.
+    /// A tap claims nothing; it ends before macOS would scroll.
+    var claimed: Set<Int> {
+        Set(actions.keys.compactMap { gesture in
+            guard gesture.kind == .swipe, case .running? = status(of: gesture) else { return nil }
+            return gesture.fingers
+        })
+    }
+
+    /// The name a person sees in `defaults read`, e.g. `action.global.3F.swipe.left`.
     ///
-    /// The scope segment stays though only one scope exists: the format is hard to change later.
+    /// The direction is `Direction`'s raw value, so a rename cannot change a stored key. The scope
+    /// segment stays though only one scope exists: the format is hard to change later.
     static func key(for gesture: Gesture) -> String {
         switch gesture {
         case let .taps(fingers, count): "action.global.\(fingers)F.tap.\(count)"
+        case let .swipe(fingers, direction): "action.global.\(fingers)F.swipe.\(direction.rawValue)"
         }
     }
 
@@ -46,13 +80,10 @@ final class BoundActions {
     /// *not bound*.
     static func load(from defaults: UserDefaults) -> [Gesture: Action] {
         var loaded: [Gesture: Action] = [:]
-        for fingers in OfferedGestures.fingerCounts {
-            for count in OfferedGestures.tapCounts {
-                let gesture = Gesture.taps(fingers: fingers, count: count)
-                if let stored = defaults.dictionary(forKey: key(for: gesture)),
-                   let action = action(from: stored) {
-                    loaded[gesture] = action
-                }
+        for gesture in OfferedGestures.all {
+            if let stored = defaults.dictionary(forKey: key(for: gesture)),
+               let action = action(from: stored) {
+                loaded[gesture] = action
             }
         }
         return loaded

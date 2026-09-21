@@ -14,7 +14,7 @@ extension Recogniser {
 
 extension [Outcome] {
     var taps: [Stroke] {
-        compactMap { if case let .tap(tap, _) = $0 { tap } else { nil } }
+        compactMap { if case let .accepted(tap, _) = $0 { tap } else { nil } }
     }
 
     var fired: [Gesture] {
@@ -29,11 +29,26 @@ extension [Outcome] {
         map {
             switch $0 {
             case let .fired(_, at): at
-            case let .tap(_, at): at
+            case let .accepted(_, at): at
             case let .refused(_, at): at
             }
         }
     }
+
+    /// Everything but one-finger swipes: a guarded contact is of no stroke but its own.
+    var withoutLoneSwipes: [Outcome] {
+        filter { if case .fired(.swipe(fingers: 1, _), _) = $0 { false } else { true } }
+    }
+}
+
+extension [Stroke] {
+    var contacts: [Contact] { flatMap(\.contacts) }
+}
+
+extension [Gesture] {
+    var taps: [Gesture] { filter { $0.kind == .taps } }
+
+    var swipes: [Gesture] { filter { $0.kind == .swipe } }
 }
 
 /// The trackpad the corpus was recorded on, the default for every authored touch.
@@ -41,6 +56,12 @@ let corpusSize = Size(millimetresWide: 156, high: 110)
 
 /// Well clear of the palm guard.
 let middleOfTheGlass = Position(x: 78, y: 55)
+
+extension Position {
+    func moved(by way: Displacement, times: Double = 1) -> Position {
+        Position(x: x + way.dx.value * times, y: y + way.dy.value * times)
+    }
+}
 
 /// What the stream is saying, so a suite names the change and this carries the rest.
 ///
