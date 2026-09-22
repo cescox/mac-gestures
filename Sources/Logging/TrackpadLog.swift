@@ -48,7 +48,9 @@ public final class TrackpadLog {
         let byTrackpad = Dictionary(grouping: samples, by: \.trackpad)
 
         for trackpad in byTrackpad.keys.sorted(by: { $0.value < $1.value }) {
-            let onIt = byTrackpad[trackpad] ?? []
+            // In touch order: the stream lists the same touches in varying order, which is not a
+            // change.
+            let onIt = (byTrackpad[trackpad] ?? []).sorted { $0.touch.value < $1.touch.value }
             let shape = onIt
                 .map { "\($0.touch.value)\($0.phase == .down ? "d" : "l")" }
                 .joined(separator: ",")

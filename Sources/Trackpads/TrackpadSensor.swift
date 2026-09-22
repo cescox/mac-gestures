@@ -3,10 +3,11 @@ import CoreGraphics
 import Foundation
 import Recognition
 
-/// The gesture event family. Which member carries a given touch is undocumented, so the whole
-/// family is tapped.
+/// The gesture events touches ride on; which one carries a given touch is undocumented. Not
+/// `magnify`: AppKit cannot bridge it from a tap and logs every one, and its touches arrive on
+/// `gesture` anyway.
 private let gestureEventTypes: [NSEvent.EventType] = [
-    .rotate, .beginGesture, .endGesture, .gesture, .magnify, .swipe, .smartMagnify,
+    .rotate, .beginGesture, .endGesture, .gesture, .swipe, .smartMagnify,
 ]
 
 /// The only code that touches Apple's touch APIs: a listen-only `EventTap` over the gesture events,

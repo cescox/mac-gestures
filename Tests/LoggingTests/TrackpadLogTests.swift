@@ -20,6 +20,17 @@ import Testing
         #expect(lines.count == after)
     }
 
+    /// The stream lists the same touches in varying order; that is not a change.
+    @Test func theSameTouchesInAnotherOrderAreNotLoggedAgain() {
+        let (log, lines) = collecting()
+
+        log.report([down(1), down(2)], at: 0)
+        let after = lines.count
+        log.report([down(2), down(1)], at: 1)
+
+        #expect(lines.count == after)
+    }
+
     @Test func aTouchLandingIsAChangeAndIsLogged() {
         let (log, lines) = collecting()
 
