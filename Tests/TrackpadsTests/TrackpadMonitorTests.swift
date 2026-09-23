@@ -72,6 +72,30 @@ private func tap(
         return (monitor, clock, { outcomes })
     }
 
+    // MARK: - Numbers dropped
+
+    /// A finger down at the stop would otherwise stay on the pad for good.
+    @Test func droppingTheTrackpadNumbersEmptiesTheGlass() {
+        let (monitor, _, outcomes) = watching()
+
+        monitor.read([down(1, at: 10)], at: 0)
+        monitor.stop()
+
+        #expect(monitor.glass.isEmpty)
+        #expect(outcomes().isEmpty)
+    }
+
+    @Test func aFingerOnATrackpadThatLeftGoesOnceTheOthersHaveReported() {
+        let (monitor, timer, outcomes) = watching()
+
+        monitor.read([down(1, at: 10, on: 2)], at: 0)
+        monitor.heard(.trackpadLeft)
+        timer.fire()
+
+        #expect(monitor.glass.isEmpty)
+        #expect(outcomes().isEmpty)
+    }
+
     @Test func everyOutcomeReachesTheReport() async {
         let (monitor, timer, outcomes) = watching()
 

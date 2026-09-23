@@ -23,6 +23,9 @@ struct Glass {
     /// since `lifted` already tells them apart.
     private var contacts: [Contact] = []
 
+    /// A trackpad that left: when, and which trackpads have reported since.
+    private var departure: (at: Instant, reported: Set<TrackpadNumber>)?
+
     init(thresholds: Thresholds) {
         self.thresholds = thresholds
     }
@@ -33,6 +36,7 @@ struct Glass {
     /// a touch out, then what the report hid. Answers with every stroke the report carried past the
     /// drift, each once.
     mutating func take(_ samples: [Sample], at now: Instant) -> [Stroke] {
+        departure?.reported.formUnion(samples.map(\.trackpad))
         for sample in samples { take(sample, at: now) }
         lift(whatIsMissingFrom: samples, at: now)
         noteWhatWasHidden(at: now)
@@ -41,7 +45,7 @@ struct Glass {
 
     /// Takes one sample onto the contact it belongs to, opening one if the touch is new.
     private mutating func take(_ sample: Sample, at now: Instant) {
-        let index = indexOfContact(for: sample, at: now)
+        guard let index = indexOfContact(for: sample, at: now) else { return }
         contacts[index].position = sample.position
         contacts[index].travel = max(
             contacts[index].travel, contacts[index].origin.distance(to: sample.position)
@@ -49,11 +53,11 @@ struct Glass {
         if sample.phase == .lifted { contacts[index].lifted = now }
     }
 
-    /// Where this sample's contact sits: the one still down for that touch, else one just dropped
-    /// or hidden, else a new one. A hidden contact comes back where it was; farther than a finger's
-    /// spacing, its number went to another finger. A guarded contact is never a landing. The last
-    /// eligible contact, not the first: one touch's contacts never overlap.
-    private mutating func indexOfContact(for sample: Sample, at now: Instant) -> Int {
+    /// Where this sample's contact sits: still down for that touch, else just dropped or hidden,
+    /// else new; a lift opens nothing, or a resting finger's end would be a tap. A hidden contact
+    /// comes back where it was. A guarded contact is never a landing. The last eligible contact,
+    /// not the first: one touch's contacts never overlap.
+    private mutating func indexOfContact(for sample: Sample, at now: Instant) -> Int? {
         if let down = contacts.firstIndex(where: { $0.isOf(sample) && $0.lifted == nil }) {
             return down
         }
@@ -79,6 +83,7 @@ struct Glass {
             contacts[dropped].hidden = false
             return dropped
         }
+        guard sample.phase == .down else { return nil }
         contacts.append(Contact(landing: sample, at: now))
         return contacts.count - 1
     }
@@ -195,13 +200,26 @@ struct Glass {
     /// When the next stroke is final, the one deadline this glass names. Nil while nothing on it
     /// can settle: every stroke still down, or held by a hide.
     var settlesNext: Instant? {
-        strokes.compactMap(settles).min()
+        (strokes.compactMap(settles) + [departure.map { $0.at + Self.dropoutInterval }].compactMap { $0 })
+            .min()
+    }
+
+    /// Told that a trackpad left at `now`, without being told which. The one that left is the one
+    /// that stays silent: macOS reports the fingers on every trackpad still here straight away.
+    /// What it held is forgotten without being judged, since it can never be lifted and read as
+    /// lifted, a finger that landed a moment before would be a tap.
+    mutating func trackpadLeft(at now: Instant) {
+        departure = (now, [])
     }
 
     /// Takes every stroke that is final by `now` off the glass and answers with them, in the order
     /// they lifted. First, a return that stayed gone is read back as the visit it last made, so the
     /// regrouping can take it into a tap.
     mutating func settle(by now: Instant) -> [Stroke] {
+        if let departure, departure.at + Self.dropoutInterval <= now {
+            contacts.removeAll { !departure.reported.contains($0.trackpad) }
+            self.departure = nil
+        }
         let before = strokes
         for stroke in before where stroke.canNeverTap && hasSettled(stroke, by: now) {
             for contact in stroke.contacts

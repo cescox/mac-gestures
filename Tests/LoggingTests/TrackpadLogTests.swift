@@ -98,6 +98,7 @@ import Testing
         log.report([down(1)], at: 0)
 
         log.report(Notice.tapReenabled)
+        log.report(Notice.trackpadLeft)
         log.report(Notice.departuresUnwatched)
         log.report([down(1)], at: 0.1)
 
@@ -105,7 +106,7 @@ import Testing
     }
 
     @Test func everyNoticeIsWordedRatherThanNamed() {
-        for notice in [Notice.tapReenabled, .trackpadsForgotten, .departuresUnwatched] {
+        for notice in [Notice.tapReenabled, .trackpadLeft, .trackpadsForgotten, .departuresUnwatched] {
             let (log, lines) = collecting()
 
             log.report(notice)

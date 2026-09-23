@@ -58,7 +58,7 @@ public final class TrackpadSensor {
         )
         guard tap != nil else { return false }
 
-        departures = TrackpadWatch(.departed) { [weak self] in self?.forgetTrackpads() }
+        departures = TrackpadWatch(.departed) { [weak self] in self?.trackpadLeft() }
         if departures == nil { notice(.departuresUnwatched) }
         return true
     }
@@ -78,10 +78,12 @@ public final class TrackpadSensor {
         notice(.tapReenabled)
     }
 
-    /// A departure, and a stop: forgets everything and says so. Any departure clears them all: it
-    /// cannot be tied to an `NSTouch.device`, and a trackpad in use re-announces itself, at the
-    /// cost of one retapped tap. The touches go too: the departed trackpad's never report their
-    /// lift.
+    /// A trackpad left the registry, which one unknown. Drops no touch: macOS ends a remaining
+    /// trackpad's touches as the other goes, and dropping them first would read as a tap.
+    func trackpadLeft() {
+        notice(.trackpadLeft)
+    }
+
     func forgetTrackpads() {
         sampling.forgetAll()
         notice(.trackpadsForgotten)

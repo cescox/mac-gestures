@@ -102,8 +102,10 @@ public final class TrackpadLog {
         let line = switch notice {
         case .tapReenabled:
             "the system switched the tap off — switched back on, and every touch forgotten"
+        case .trackpadLeft:
+            "a trackpad left the registry — what it held goes once the others have reported"
         case .trackpadsForgotten:
-            "a trackpad left the registry — trackpad and touch numbers dropped"
+            "listening stopped — trackpad and touch numbers dropped"
         case .departuresUnwatched:
             "could not watch for departures — trackpads will never be forgotten"
         }

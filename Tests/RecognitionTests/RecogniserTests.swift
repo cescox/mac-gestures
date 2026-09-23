@@ -1190,6 +1190,70 @@ import Recognition
         #expect(recogniser.everythingStillOwed().isEmpty)
     }
 
+    // MARK: - The numbers dropped
+
+    /// What the glass holds is keyed on numbers the stream has dropped, so it goes unjudged.
+    @Test func forgettingTheGlassDropsEveryStrokeWithoutJudgingOne() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2), at: 0)
+        recogniser.forgetTheGlass()
+
+        #expect(recogniser.glass.isEmpty)
+        #expect(recogniser.nextRead == nil)
+        #expect(recogniser.read([], at: 1).isEmpty)
+    }
+
+    /// A lift under a number the glass never had carries no landing; read as a contact, it would
+    /// land and lift at once and be a tap of every resting finger.
+    @Test func aLiftOfATouchTheGlassNeverHadIsNotATap() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+
+        let reissued = recogniser.read([up(1), up(2), up(3)], at: 0)
+        let resting = recogniser.read([down(1), down(2), down(3)], at: 0.002)
+        let later = recogniser.read([], at: 1)
+
+        #expect((reissued + resting + later).taps.isEmpty)
+        #expect(recogniser.glass.flatMap(\.contacts).count == 3)
+    }
+
+    // MARK: - A trackpad leaving
+
+    /// macOS reports the resting fingers once more, then ends them: a rest that long was never a
+    /// tap.
+    @Test func aHandRestingWhenAnotherTrackpadLeavesIsNotATap() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
+        recogniser.trackpadLeft(at: 5)
+        let reported = recogniser.read(stream.lands(1, 2, 3), at: 5.004)
+        let ended = recogniser.read(stream.lifts(1, 2, 3), at: 5.014)
+        let later = recogniser.read([], at: 6)
+
+        #expect((reported + ended + later).taps.isEmpty)
+    }
+
+    /// macOS does not say which trackpad left: the one silent for a dropout interval is it, and
+    /// what it held goes unjudged.
+    @Test func whatTheTrackpadThatLeftWasHoldingIsForgottenUnjudged() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+
+        _ = recogniser.read(stream.lands(1, 2), at: 0)
+        _ = recogniser.read(stream.lands(3, on: 2), at: 0.95)
+        recogniser.trackpadLeft(at: 1)
+        _ = recogniser.read([down(1), down(2)], at: 1.005)
+
+        let sweep = Instant(1) + Recogniser.dropoutInterval
+        #expect(recogniser.nextRead == sweep)
+        let settled = recogniser.read([], at: sweep)
+
+        #expect(settled.taps.isEmpty)
+        #expect(recogniser.glass.flatMap(\.contacts).map(\.trackpad.value) == [1, 1])
+    }
+
     // MARK: - Time, and thresholds
 
     /// A machine that sleeps in the timer's window fires it late with an instant already behind

@@ -64,6 +64,20 @@ public struct Recogniser {
         trackpads.thresholds = thresholds
     }
 
+    /// Told that a trackpad left at `time`, without being told which. The glass waits a dropout
+    /// interval for the others to report, then forgets what the silent one held; `nextRead` names
+    /// that moment.
+    public mutating func trackpadLeft(at time: Instant) {
+        trackpads.trackpadLeft(at: latest.map { max($0, time) } ?? time)
+    }
+
+    /// Drops every stroke on the glass without judging one, for when the numbers it is keyed on
+    /// have been dropped: judging would read a resting hand as a clean tap. The gesture being
+    /// counted is kept.
+    public mutating func forgetTheGlass() {
+        trackpads = Glass(thresholds: thresholds)
+    }
+
     // MARK: - The readings
 
     /// Every stroke the engine has not concluded has left, grouped by landing, each with the

@@ -6,11 +6,14 @@ public enum Notice: Equatable, Sendable {
     /// and back on, and a lift during the gap was never reported.
     case tapReenabled
 
-    /// Every trackpad's number was dropped, and every contact's with it. Stated as the fact, not
-    /// its cause: a trackpad left, or the sensor stopped, and both need the same answer.
+    /// No number was dropped: a trackpad left the registry, and which one is not known. The one
+    /// that left says nothing more, so whatever a reader holds for it waits for nothing.
+    case trackpadLeft
+
+    /// The sensor was stopped: every trackpad's number was dropped, and every contact's with it.
     case trackpadsForgotten
 
-    /// No number was dropped: a departing trackpad keeps its number. Stopping the sensor still
+    /// No departure will be announced: departures could not be watched. Stopping the sensor still
     /// forgets everything, so the notice above can still arrive.
     case departuresUnwatched
 }

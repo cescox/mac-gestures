@@ -3,10 +3,10 @@ import Foundation
 import Observation
 import Recognition
 
-/// The live path, whole: it holds the sensor, the engine, the timer and the event filter, and is
-/// the one object a page takes. The sensor and filter are built here: the sensor's report closure
-/// calls this object, and the filter judges by the touch count the sensor last saw. A notice is
-/// silence and gets no answer: never synthesise the lifts it left unreported.
+/// The live path, whole: the sensor, engine, timer and event filter, and the one object a page
+/// takes. The sensor's report closure calls this object, so it is built here rather than handed in.
+/// Never synthesise the lifts a notice leaves unreported: a hand resting when the stream died would
+/// read as a clean tap. Notices that end the stream's speech are told to the engine.
 @MainActor
 @Observable
 public final class TrackpadMonitor {
@@ -14,6 +14,7 @@ public final class TrackpadMonitor {
 
     @ObservationIgnored private let clock: Scheduling
     @ObservationIgnored private let report: (Outcome) -> Void
+    @ObservationIgnored private let notice: (Notice) -> Void
 
     /// The stream's clock read beside the reader's, at one read; kept while the two clocks agree
     /// with it.
@@ -41,6 +42,7 @@ public final class TrackpadMonitor {
         self.recogniser = Recogniser(thresholds: thresholds)
         self.clock = clock
         self.report = report
+        self.notice = notice
         let sensor = TrackpadSensor(
             report: { [weak self] readings, samples, time in
                 // Handed on before the engine reads, so a watcher is never behind what the engine
@@ -49,7 +51,7 @@ public final class TrackpadMonitor {
                 self?.read(samples, at: time)
                 self?.filter.followTheGlass()
             },
-            notice: notice
+            notice: { [weak self] in self?.heard($0) }
         )
         self.sensor = sensor
         // The sensor, not this: the filter asks for the count and holds nothing back.
@@ -111,6 +113,25 @@ public final class TrackpadMonitor {
         }
 
         for outcome in outcomes { report(outcome) }
+    }
+
+    /// Answers the two notices the engine has to hear, then passes every notice on. A departure is
+    /// placed on the stream's clock by converting now back through the anchor.
+    func heard(_ said: Notice) {
+        switch said {
+        case .trackpadsForgotten:
+            recogniser.forgetTheGlass()
+        case .trackpadLeft:
+            if let anchor {
+                let now = anchor.instant + Date().timeIntervalSince(anchor.date)
+                recogniser.trackpadLeft(at: now)
+                // An empty read at that instant arms the timer for when the wait runs out.
+                read([], at: now)
+            }
+        case .tapReenabled, .departuresUnwatched:
+            break
+        }
+        notice(said)
     }
 
     /// Replaces the thresholds the engine judges by, from the next decision onward. The engine is
