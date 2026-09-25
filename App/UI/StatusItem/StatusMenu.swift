@@ -4,9 +4,9 @@ import Recordings
 import Trackpads
 
 /// The menu the status item opens: what the app is doing and its switch, the way into the window
-/// and out of the app, and where a person is first told something is wrong.
-/// It is an `NSMenu` itself, so it can be its own delegate and be handed straight to the status
-/// item.
+/// and out of the app, and the first place a person is told something is wrong. It is an `NSMenu`
+/// itself, so it can be its own delegate and be handed straight to the status item. It reads
+/// top to bottom as state, remedy, then the ways out.
 @MainActor
 final class StatusMenu: NSMenu, NSMenuDelegate {
     private let listening: Listening
@@ -15,15 +15,11 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
     private let recording: Recording.Writer?
     /// Debug builds only; nil in a release build.
     private let summary: StatusMenuDebug?
-    /// What Settings… and the remedy button do. Closures, as `Listening` takes `start` and `stop`,
-    /// so what this type decides is testable without a window.
+    /// What Settings… does, as a closure so what this type decides is testable without a window.
     private let showSettings: @MainActor () -> Void
-    private let allowAccessibility: @MainActor () -> Void
 
-    /// The menu's first row, held rather than rebuilt: a switch replaced under a finger misses the
-    /// click.
-    /// Held as the item too, since `removeAllItems` only detaches it.
-    private let header: StatusMenuHeader
+    /// The menu's first row, the one item that outlives a rewrite. Held, not rebuilt: a switch
+    /// replaced under a finger misses the click, and `removeAllItems` only detaches an item.
     private let headerItem = NSMenuItem()
 
     init(
@@ -32,22 +28,16 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         settingsStore: SettingsStore,
         recording: Recording.Writer?,
         summary: StatusMenuDebug?,
-        showSettings: @escaping @MainActor () -> Void,
-        allowAccessibility: @escaping @MainActor () -> Void
+        showSettings: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
         self.permission = permission
         self.recording = recording
         self.summary = summary
         self.showSettings = showSettings
-        self.allowAccessibility = allowAccessibility
-        // Writes the store and nothing else, as the titlebar's switch does.
-        header = StatusMenuHeader(listening: listening, permission: permission) { isOn in
-            settingsStore.settings.isOn = isOn
-        }
         super.init(title: "")
 
-        headerItem.view = header
+        headerItem.view = StatusMenuHeader(listening: listening, settingsStore: settingsStore)
         delegate = self
         // Enabled state is written with the items: AppKit validates only as the menu opens, and
         // this menu is written again while open.
@@ -71,9 +61,6 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
     /// Keeping the items is the point: macOS reads the menu often while open, and refilling it
     /// makes a click already on its way land on an item in no menu.
     private func write(_ menu: NSMenu) {
-        // Whatever else happens, the switch shows what is true now; it is held across a rebuild.
-        header.refresh()
-
         let wanted = lines()
         guard Self.shape(of: menu.items) == Self.shape(of: wanted) else {
             menu.removeAllItems()
@@ -90,13 +77,9 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         // First: the only line in a release build that says whether the app is watching.
         var items = [headerItem]
 
-        // Directly under the state line, as its explanation. Gates on the permission, never the
-        // tap.
-        // Shown whatever the switch says: the icon's mark promises this menu explains it.
-        if !permission.isTrusted {
+        // What to do about the state line's trouble; read from the same state as the icon's badge.
+        if listening.state == .permissionMissing {
             items.append(.separator())
-            items.append(NSMenuItem(
-                title: AccessibilityPermission.trouble, action: nil, keyEquivalent: ""))
             let remedy = NSMenuItem(
                 title: AccessibilityPermission.remedy, action: #selector(allow), keyEquivalent: "")
             remedy.target = self
@@ -195,7 +178,7 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
 
     /// The selector's name is the menu item's accessibility identifier, as `openSettings` says.
     @objc private func allow() {
-        allowAccessibility()
+        permission.request()
     }
 
     @objc private func mark() {

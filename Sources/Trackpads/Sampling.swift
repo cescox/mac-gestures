@@ -7,8 +7,8 @@ import Recognition
 /// file gave it, however long the stream went quiet.
 public struct Sampling {
     /// A touch is one thing the stream tracks; a trackpad is one piece of hardware. A touch goes
-    /// stale on its own, which is why only its numbering expires: a trackpad's departure is
-    /// announced from outside, as a `forgetAll`.
+    /// stale on its own, which is why only its numbering expires: a trackpad number is dropped only
+    /// by `forgetAll`, when listening stops.
     private var touches = Numbering.Expiring()
     private var trackpads = Numbering()
 
@@ -51,6 +51,7 @@ public struct Sampling {
         touchesDown = 0
     }
 
+    /// For a stop, after which no report names any of them again.
     public mutating func forgetAll() {
         trackpads.forgetAll()
         forgetTouches()

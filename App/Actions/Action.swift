@@ -19,6 +19,24 @@ enum Action: Hashable, Sendable {
     /// A web address, in whatever the person has set as their browser.
     case openURL(URL)
 
+    /// Which kind of action it is, without what it holds. The raw values are the stored format:
+    /// renaming a case without keeping its raw value orphans everything bound as that kind.
+    enum Kind: String, CaseIterable, Hashable, Sendable {
+        case keyCombination, modifier, mediaKey, middleClick, runShortcut, openApp, openURL
+    }
+
+    var kind: Kind {
+        switch self {
+        case .keyCombination: .keyCombination
+        case .modifier: .modifier
+        case .mediaKey: .mediaKey
+        case .middleClick: .middleClick
+        case .runShortcut: .runShortcut
+        case .openApp: .openApp
+        case .openURL: .openURL
+        }
+    }
+
     /// A modifier key used alone as the whole action.
     ///
     /// Not a `KeyCombination` with no key: `NSEvent.modifierFlags` cannot say which Command it was,
@@ -101,6 +119,16 @@ enum Action: Hashable, Sendable {
                 String(localized: "Previous Track", comment: "Action: the skip-back key.")
             case .mute:
                 String(localized: "Mute", comment: "Action: the mute key.")
+            }
+        }
+
+        /// The glyph on the key, where macOS draws one. Mute's key carries no symbol of its own.
+        var symbol: String? {
+            switch self {
+            case .playPause: "⏯"
+            case .nextTrack: "⏭"
+            case .previousTrack: "⏮"
+            case .mute: nil
             }
         }
 

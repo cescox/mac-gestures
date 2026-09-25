@@ -1,72 +1,42 @@
 import AppKit
-import Clocks
 import Testing
 
 /// The line under the app's name in the status menu, and what the row does to its window.
 @MainActor
 @Suite struct StatusMenuHeaderTests {
-    @Test func switchedOffSaysSoAndSaysNothingAboutThePermission() {
-        let listening = listening(canStart: true, isOn: false)
-
-        #expect(StatusMenuHeader.words(listening: listening, permission: allowed()) == "Off")
+    @Test func switchedOffSaysSo() {
+        #expect(StatusMenuHeader.words(for: .switchedOff) == "Off")
     }
 
-    @Test func onAndListeningSaysWhatTheAppIsDoing() {
-        let listening = listening(canStart: true, isOn: true)
-
-        #expect(StatusMenuHeader.words(listening: listening, permission: allowed())
+    @Test func watchingSaysWhatTheAppIsDoing() {
+        #expect(StatusMenuHeader.words(for: .watching)
             == "Watching your trackpad")
     }
 
-    /// Answered before the tap: a denied launch creates no tap, so asking about it first would
-    /// report a start that was never attempted.
-    @Test func aDenialNamesThePermissionRatherThanTheTap() {
-        let listening = listening(canStart: false, isOn: true)
-
-        #expect(StatusMenuHeader.words(listening: listening, permission: denied())
+    /// The app creates no tap without the permission, so a tap line would report a start never
+    /// made.
+    @Test func aMissingPermissionNamesThePermissionRatherThanTheTap() {
+        #expect(StatusMenuHeader.words(for: .permissionMissing)
             == "Not seeing your trackpad")
     }
 
-    @Test func allowedButUnstartedSaysTheTapDidNotStart() {
-        let listening = listening(canStart: false, isOn: true)
-
-        #expect(StatusMenuHeader.words(listening: listening, permission: allowed())
-            == "Not started")
+    @Test func notStartedSaysTheTapDidNotStart() {
+        #expect(StatusMenuHeader.words(for: .notStarted) == "Not started")
     }
 
     // MARK: - What the row does to its window
 
     /// A menu's window is never key, so the switch would draw grey; the row tells it otherwise.
     @Test func theRowTellsTheWindowItLandsInThatItIsKey() {
-        let header = StatusMenuHeader(
-            listening: listening(canStart: true, isOn: true),
-            permission: allowed(),
-            whenToggled: { _ in }
-        )
+        let app = AppParts()
+        defer { app.remove() }
+        let header = StatusMenuHeader(listening: app.listening, settingsStore: app.settingsStore)
         let window = RecordingWindow(
             contentRect: .zero, styleMask: [], backing: .buffered, defer: true)
 
         header.viewWillMove(toWindow: window)
 
         #expect(window.wasToldItIsKey)
-    }
-
-    // MARK: - The two under test
-
-    /// Attempted, as the app attempts it: `isListening` is false until something tries.
-    private func listening(canStart: Bool, isOn: Bool) -> Listening {
-        let listening = Listening(
-            start: { canStart }, stop: {}, clock: HandWoundClock(), isOn: isOn)
-        listening.attempt()
-        return listening
-    }
-
-    private func allowed() -> AccessibilityPermission {
-        AccessibilityPermission(isTrusted: true, ask: { true }, clock: HandWoundClock())
-    }
-
-    private func denied() -> AccessibilityPermission {
-        AccessibilityPermission(isTrusted: false, ask: { false }, clock: HandWoundClock())
     }
 }
 

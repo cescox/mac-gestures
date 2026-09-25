@@ -5,10 +5,9 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// The one permission the app asks for: whether macOS trusts this process.
-///
-/// A process reads it honestly only once, at launch; afterwards the answer is fixed, so later reads
-/// go to `ask`, answered from a fresh child. Never read `CGPreflightPostEventAccess`: it repeats.
+/// Whether macOS allows this process, and what a person is told while it does not. Asked with
+/// `CGRequestPostEventAccess`, which alone raises the dialog and lists the app. Never read
+/// `CGPreflightPostEventAccess`: it repeats its first answer for the life of the process.
 @MainActor
 @Observable
 final class AccessibilityPermission {
@@ -23,33 +22,61 @@ final class AccessibilityPermission {
     static let refusalVariable = "REFUSE_ACCESSIBILITY"
     #endif
 
+    /// Whether this launch answers no to every permission question, which only a debug build can.
+    /// A property rather than a `false` written in place: a branch on a literal warns as dead code.
+    private static var refusesEverything: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.environment[refusalVariable] != nil
+        #else
+        false
+        #endif
+    }
+
     /// How often a refusal is asked about again, while not allowed.
     private static let asksEvery: TimeInterval = 3
 
     private let ask: () async -> Bool?
+    private let openThePane: @MainActor () async -> Void
+    private let requestAccess: @MainActor () -> Void
     private let clock: Scheduling
-
-    /// Told when the permission arrives. Set after construction: `Listening` asks this object, so
-    /// it is built after it and cannot be named here; `Assembly` closes the loop.
-    var whenGranted: @MainActor () -> Void = {}
 
     /// Takes the launch answer and watches nothing: `askAgain()` is the caller's to make once the
     /// graph that reacts to a grant exists. `ask` answers nil when it could not ask at all.
-    init(isTrusted: Bool, ask: @escaping () async -> Bool?, clock: Scheduling) {
+    init(
+        isTrusted: Bool,
+        ask: @escaping () async -> Bool?,
+        openThePane: @escaping @MainActor () async -> Void,
+        requestAccess: @escaping @MainActor () -> Void,
+        clock: Scheduling
+    ) {
         self.isTrusted = isTrusted
         self.ask = ask
+        self.openThePane = openThePane
+        self.requestAccess = requestAccess
         self.clock = clock
     }
 
-    /// Asks again, whenever a person could be seeing the answer and whenever the clock comes round.
-    /// Announces only the arrival. An ask that could not be made leaves everything as it was, clock
-    /// included.
+    /// The permission as the app holds it. A debug build can be told to answer no on every read: a
+    /// refusal a later read contradicted would clear itself.
+    static func live() -> AccessibilityPermission {
+        let refused = refusesEverything
+        return AccessibilityPermission(
+            isTrusted: refused ? false : readTheSystem(),
+            ask: {
+                if refused { return false }
+                return await PermissionChecker.check()
+            },
+            openThePane: { await open(pane) },
+            requestAccess: { _ = CGRequestPostEventAccess() },
+            clock: Clock()
+        )
+    }
+
+    /// Asks again, and moves only `isTrusted`. An ask that could not be made leaves everything as
+    /// it was, clock included.
     func askAgain() async {
         guard let answer = await ask() else { return }
-        if answer != isTrusted {
-            isTrusted = answer
-            if answer { whenGranted() }
-        }
+        if answer != isTrusted { isTrusted = answer }
 
         if answer {
             clock.cancel()
@@ -60,52 +87,41 @@ final class AccessibilityPermission {
         }
     }
 
-    /// Whether the missing permission is stopping anything now. `isTrusted` is the other question,
-    /// asked by the banner: somebody who turned the app off is owed no report.
-    func isDenied(whileOn listening: Listening) -> Bool {
-        listening.isOn && !isTrusted
-    }
-
-    /// What is wrong, in a person's words: the status menu, its icon and every page's banner show
-    /// it.
+    /// What is wrong, in a person's words: the banner and onboarding's heading, not the status
+    /// menu.
     static var trouble: String {
         String(
             localized: "\(Bundle.main.name) can't see your trackpad",
             comment: """
-                Shown while macOS is not allowing the app to watch the trackpad — in the status-bar \
-                menu, spoken as the menu bar icon's description, and as the banner across the \
-                settings window. True whether the app has never been allowed or was allowed and \
-                then turned off, so it says nothing about what the app can still do. %@ is the app's name.
+                Shown while macOS is not allowing the app to watch the trackpad — as the banner \
+                across the settings window, and as the heading of onboarding's permission step on \
+                any launch but the first. True whether the app has never been allowed or was allowed \
+                and then turned off, so it says nothing about what the app can still do. %@ is the app's name.
                 """
         )
     }
 
+    /// Names no pane, because the pane's name depends on the macOS.
     static var remedy: String {
         String(
-            localized: "Allow Accessibility…",
+            localized: "Allow Access…",
             comment: """
-                The button beside that line in the status-bar menu and the banner, and the default \
-                button on the sheet that asks for the permission. Named as System Settings names \
-                the permission, so it can be found there. The ellipsis is honest: pressing it \
-                raises the system's own dialog and opens System Settings.
+                The button in the banner beside that line, and the status-bar menu item under \
+                "Not seeing your trackpad". Names no System Settings pane on purpose: its name \
+                differs between macOS versions. The ellipsis is honest: pressing it opens System \
+                Settings and raises the system's own dialog.
                 """
         )
     }
 
-    /// What pressing the button does: asks macOS and opens the pane, so a button never does
-    /// nothing. The app never creates a tap to ask: that raises the Input Monitoring prompt.
-    static func allow(
-        asking ask: () -> Void = { AccessibilityPermission.request() },
-        openingThePane open: (URL) -> Void = { _ = NSWorkspace.shared.open($0) }
-    ) {
-        ask()
-        open(pane)
-    }
-
-    /// Returns without waiting: the dialog is the system's, and the answer arrives later through a
-    /// child.
-    private static func request() {
-        _ = CGRequestPostEventAccess()
+    /// Opens the pane, then asks macOS: asked while System Settings is still launching, the dialog
+    /// ends up behind it. Never creates a tap to ask, which would raise the *Input Monitoring*
+    /// prompt.
+    func request() {
+        Task {
+            await openThePane()
+            requestAccess()
+        }
     }
 
     /// The legacy preference-pane identifier, which macOS keeps wired to the modern pane and which
@@ -114,4 +130,36 @@ final class AccessibilityPermission {
     private static let pane = URL(
         string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
     )!
+
+    /// Opens `pane`, and returns once System Settings is in front with a window on screen, or once
+    /// `patience` has run out. The window, not the app: macOS reports System Settings in front
+    /// about a second before its window exists, and anything put on screen then is covered. Read by
+    /// owner and layer alone, which needs no permission.
+    private static func open(_ pane: URL) async {
+        NSWorkspace.shared.open(pane)
+        let deadline = Date.now.addingTimeInterval(patience)
+        while !isOnScreen, Date.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+    }
+
+    /// How long `open` waits for the window. A starting point, with room for a slow Mac.
+    private static let patience: TimeInterval = 5
+
+    /// System Settings' own identifier.
+    private static let bundleIdentifier = "com.apple.systempreferences"
+
+    /// Whether System Settings is the app in front and has an ordinary window on screen.
+    private static var isOnScreen: Bool {
+        guard
+            let front = NSWorkspace.shared.frontmostApplication,
+            front.bundleIdentifier == bundleIdentifier,
+            let windows = CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+        else { return false }
+        return windows.contains { window in
+            window[kCGWindowOwnerPID as String] as? pid_t == front.processIdentifier
+                && window[kCGWindowLayer as String] as? Int == 0
+        }
+    }
 }

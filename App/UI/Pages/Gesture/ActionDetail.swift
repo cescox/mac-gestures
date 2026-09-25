@@ -6,13 +6,13 @@ import SwiftUI
 /// never on a frame around it: a `maxWidth` frame pushes the control to one end of itself. A
 /// control just picked makes itself ready; one that appears because the window opened waits.
 struct ActionDetail: View {
-    let detail: OfferedActions.Detail
+    let asks: Action.Kind
     let action: Action?
 
     /// Which input somebody has just picked this control with, or nil for one they came back to. It
     /// decides where the keyboard ends up: a keyboard pick takes it and keeps it, a pointer pick
     /// leaves no focus behind, except the field, which takes it to be typed in either way.
-    let pickedWith: ActionPicker.Input?
+    let pickedWith: Input?
 
     let chosen: @MainActor (Action) -> Void
 
@@ -20,12 +20,14 @@ struct ActionDetail: View {
     @FocusState private var appButtonHasFocus: Bool
 
     var body: some View {
-        switch detail {
+        switch asks {
         case .keyCombination: recorder
         case .modifier: modifier
-        case .app: app
-        case .url: address
-        case .shortcutName: runShortcut
+        case .openApp: app
+        case .openURL: address
+        case .runShortcut: runShortcut
+        // Picking either is the whole answer, so no entry asks for them.
+        case .mediaKey, .middleClick: EmptyView()
         }
     }
 
@@ -167,7 +169,7 @@ struct ActionDetail: View {
 private struct ShortcutsPicker: View {
     @Environment(\.shortcuts) private var names
     let chosen: String?
-    let pickedWith: ActionPicker.Input?
+    let pickedWith: Input?
     let picked: @MainActor (String) -> Void
 
     var body: some View {

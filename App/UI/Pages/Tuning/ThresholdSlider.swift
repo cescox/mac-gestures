@@ -142,61 +142,65 @@ enum ThresholdSlider: CaseIterable {
         }
     }
 
-    /// Both ends named, so a slider says which way is which. Names the quantity rather than judging
-    /// it: a threshold is strict from one side, forgiving from the other.
-    /// Nil where the ends are a picture.
-    var ends: (low: String, high: String)? {
+    /// How a slider's two ends are named: words under the track, or a picture beside it.
+    enum Ends {
+        case words(low: String, high: String)
+        case symbols(low: String, high: String)
+    }
+
+    /// Names the quantity rather than judging it: a threshold is strict from one side, forgiving
+    /// from the other.
+    var ends: Ends {
         switch self {
         case .tapWindow:
-            (
-                String(localized: "Brief", comment: "The short end of Tuning's Tap length slider."),
-                String(localized: "Long", comment: "The long end of Tuning's Tap length slider.")
+            .words(
+                low: String(localized: "Brief", comment: "The short end of Tuning's Tap length slider."),
+                high: String(localized: "Long", comment: "The long end of Tuning's Tap length slider.")
             )
-        // The page's row draws a tortoise and a hare at its ends.
         case .multiTapInterval:
-            nil
+            .symbols(low: "tortoise.fill", high: "hare.fill")
         // Far is forgiving for a tap and strict for a swipe, so neither word fits.
         case .drift:
-            (
-                String(localized: "Near", comment: "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe."),
-                String(localized: "Far", comment: "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe.")
+            .words(
+                low: String(localized: "Near", comment: "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe."),
+                high: String(localized: "Far", comment: "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe.")
             )
         case .togetherInterval:
-            (
-                String(localized: "Strict", comment: "The unforgiving end of Tuning's Finger timing slider."),
-                String(localized: "Forgiving", comment: "The tolerant end of Tuning's Finger timing slider.")
+            .words(
+                low: String(localized: "Strict", comment: "The unforgiving end of Tuning's Finger timing slider."),
+                high: String(localized: "Forgiving", comment: "The tolerant end of Tuning's Finger timing slider.")
             )
         case .palmGuardWidth:
-            (
-                String(localized: "Narrow", comment: "The end of Tuning's Ignored border slider where the border along the trackpad's edges is thinnest."),
-                String(localized: "Wide", comment: "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.")
+            .words(
+                low: String(localized: "Narrow", comment: "The end of Tuning's Ignored border slider where the border along the trackpad's edges is thinnest."),
+                high: String(localized: "Wide", comment: "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.")
             )
         }
     }
 
-    /// The widest reading is always the top of the scale, which is what the column beside the
-    /// sliders is sized on.
+    /// Formatted before it is worded, so the separator is the reader's.
     func reading(_ value: Double) -> String {
         switch self {
         case .drift:
-            String(
-                localized: "\(value.formatted(.number.precision(.fractionLength(1)))) mm",
-                comment: """
-                    The drift's live value on Tuning, in millimetres — for example \
-                    "2.5 mm". Formatted before it is interpolated, so the decimal separator is \
-                    the reader's own.
-                    """
-            )
+            Self.millimetres(value.formatted(.number.precision(.fractionLength(1))))
+        case .palmGuardWidth:
+            Self.millimetres(value.formatted(.number.precision(.fractionLength(0))))
         case .tapWindow, .togetherInterval, .multiTapInterval:
             String(
                 localized: "\(Int(value.rounded())) ms",
                 comment: "A duration threshold's live value on Tuning, in milliseconds — for example \"80 ms\"."
             )
-        case .palmGuardWidth:
-            String(
-                localized: "\(Int(value.rounded())) mm",
-                comment: "The Ignored border's live value on Tuning, in whole millimetres — for example \"7 mm\"."
-            )
         }
+    }
+
+    private static func millimetres(_ formatted: String) -> String {
+        String(
+            localized: "\(formatted) mm",
+            comment: """
+                A distance threshold's live value on Tuning, in millimetres — for example "2.5 mm" \
+                for Finger drift or "7 mm" for Ignored border. The number arrives already \
+                formatted, so its decimal separator is the reader's own.
+                """
+        )
     }
 }

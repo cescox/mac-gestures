@@ -19,26 +19,26 @@ import Testing
     /// combination no entry names is the only thing that can show it.
     @Test func theEntryBeingPickedOutranksWhatIsStored() throws {
         let unusual = try #require(KeyCombination("k", [.control, .option, .command]))
-        let shown = ActionRow.offer(bound: .keyCombination(unusual), picking: "keyCombination")
+        let shown = ActionRow.offer(bound: .keyCombination(unusual), picking: Action.Kind.keyCombination.rawValue)
 
-        #expect(shown?.id == "keyCombination")
-        #expect(shown?.detail == .keyCombination)
+        #expect(shown?.id == Action.Kind.keyCombination.rawValue)
+        #expect(shown?.asks == .keyCombination)
     }
 
     /// An entry that names what was recorded takes over at once: ⌘C pressed into the recorder shows
     /// *Copy* immediately.
     @Test func aRecordingAnEntryNamesOutrightShowsThatEntryAtOnce() throws {
         let copy = try #require(KeyCombination("c", .command))
-        let shown = ActionRow.offer(bound: .keyCombination(copy), picking: "keyCombination")
+        let shown = ActionRow.offer(bound: .keyCombination(copy), picking: Action.Kind.keyCombination.rawValue)
 
         #expect(shown?.id == "copy")
-        #expect(shown?.detail == nil)
+        #expect(shown?.asks == nil)
     }
 
     /// Picked and not yet filled in is not the empty row: the control that will fill it must stay
     /// on screen.
     @Test func anEntryPickedButNotFilledInStillShows() {
-        #expect(ActionRow.offer(bound: nil, picking: "openApp")?.detail == .app)
+        #expect(ActionRow.offer(bound: nil, picking: Action.Kind.openApp.rawValue)?.asks == .openApp)
     }
 
     /// Run Shortcut… is greyed only while the list is known to be empty: unread is not empty, and
@@ -46,7 +46,7 @@ import Testing
     @Test func runShortcutIsGreyedOnlyWhileThereAreKnownToBeNoShortcuts() throws {
         func enabled(shortcuts: [String]?) throws -> Bool {
             let entries = ActionRow.groups(shortcuts: shortcuts).flatMap(\.entries)
-            return try #require(entries.first { $0.id == "runShortcut" }).isEnabled
+            return try #require(entries.first { $0.id == Action.Kind.runShortcut.rawValue }).isEnabled
         }
 
         let none = try enabled(shortcuts: [])
@@ -59,7 +59,7 @@ import Testing
     }
 
     @Test func noOtherEntryFollowsTheShortcutsLibrary() {
-        let others = ActionRow.groups(shortcuts: []).flatMap(\.entries).filter { $0.id != "runShortcut" }
+        let others = ActionRow.groups(shortcuts: []).flatMap(\.entries).filter { $0.id != Action.Kind.runShortcut.rawValue }
         #expect(others.allSatisfy { $0.isEnabled })
     }
 
@@ -74,7 +74,7 @@ import Testing
     }
 
     @Test func pickingADifferentEntryThatNeedsFillingInClearsWhatWasThere() throws {
-        let modifier = try #require(OfferedActions.offer(id: "modifierKey"))
+        let modifier = try #require(OfferedActions.offer(id: Action.Kind.modifier.rawValue))
         let firefox = Action.openApp(URL(fileURLWithPath: "/Applications/Firefox.app"))
 
         #expect(ActionRow.action(picking: modifier, over: Self.openApp, holding: firefox) == nil)
@@ -92,5 +92,5 @@ import Testing
         #expect(ActionRow.action(picking: Self.openApp, over: Self.openApp, holding: nil) == nil)
     }
 
-    private static let openApp = OfferedActions.offer(id: "openApp")!
+    private static let openApp = OfferedActions.offer(id: Action.Kind.openApp.rawValue)!
 }

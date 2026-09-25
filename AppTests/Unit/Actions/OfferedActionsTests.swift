@@ -11,8 +11,8 @@ import Testing
 
     @Test func everyEntryEitherBindsSomethingOrAsksForSomething() {
         for offer in OfferedActions.all {
-            #expect(offer.action != nil || offer.detail != nil, "\(offer.id) does neither")
-            #expect(offer.action == nil || offer.detail == nil, "\(offer.id) does both")
+            #expect(offer.action != nil || offer.asks != nil, "\(offer.id) does neither")
+            #expect(offer.action == nil || offer.asks == nil, "\(offer.id) does both")
         }
     }
 
@@ -32,6 +32,7 @@ import Testing
         ]
         kinds += Action.MediaKey.allCases.map { .mediaKey($0) }
         kinds += Action.ModifierKey.allCases.map { .modifier($0) }
+        #expect(Set(kinds.map(\.kind)) == Set(Action.Kind.allCases), "a kind is missing from this list")
 
         for action in kinds {
             #expect(OfferedActions.offer(for: action) != nil, "\(action) is named by no entry")
@@ -66,20 +67,20 @@ import Testing
         let unusual = KeyCombination(key: 40, modifiers: [.control, .option, .command])
         let offer = try #require(OfferedActions.offer(for: .keyCombination(unusual)))
 
-        #expect(offer.detail == .keyCombination)
-        #expect(offer.id == "keyCombination")
+        #expect(offer.asks == .keyCombination)
+        #expect(offer.id == Action.Kind.keyCombination.rawValue)
     }
 
     @Test(arguments: [
-        (Action.modifier(.rightOption), OfferedActions.Detail.modifier),
-        (.runShortcut(name: "Start Recording"), .shortcutName),
-        (.openApp(URL(fileURLWithPath: "/Applications/Calculator.app")), .app),
-        (.openURL(URL(string: "https://example.com")!), .url),
+        (Action.modifier(.rightOption), Action.Kind.modifier),
+        (.runShortcut(name: "Start Recording"), .runShortcut),
+        (.openApp(URL(fileURLWithPath: "/Applications/Calculator.app")), .openApp),
+        (.openURL(URL(string: "https://example.com")!), .openURL),
     ])
     func anActionThatWasFilledInReadsBackAsTheEntryThatFillsIt(
-        action: Action, detail: OfferedActions.Detail
+        action: Action, kind: Action.Kind
     ) {
-        #expect(OfferedActions.offer(for: action)?.detail == detail)
+        #expect(OfferedActions.offer(for: action)?.asks == kind)
     }
 
     @Test func onlyTheEntriesThatSendKeysCarryAKeycap() throws {
@@ -87,7 +88,7 @@ import Testing
         #expect(try #require(OfferedActions.offer(id: "escape")).combination == "⎋")
         #expect(try #require(OfferedActions.offer(id: "playPause")).combination == "⏯")
         #expect(try #require(OfferedActions.offer(id: "middleClick")).combination == nil)
-        #expect(try #require(OfferedActions.offer(id: "keyCombination")).combination == nil)
+        #expect(try #require(OfferedActions.offer(id: Action.Kind.keyCombination.rawValue)).combination == nil)
         #expect(OfferedActions.all.allSatisfy { $0.combination != "" })
     }
 
@@ -103,10 +104,11 @@ import Testing
     @Test func theFirstGroupIsExactlyTheEntriesThatAskForSomething() {
         let asking = try! #require(OfferedActions.groups.first)
 
-        #expect(asking.offers.map(\.id) == ["keyCombination", "modifierKey", "openApp", "openURL", "runShortcut"])
+        #expect(asking.offers.map(\.asks) == [.keyCombination, .modifier, .openApp, .openURL, .runShortcut])
+        #expect(asking.offers.allSatisfy { $0.id == $0.asks?.rawValue })
         #expect(asking.offers.allSatisfy { $0.name.hasSuffix("…") })
-        #expect(asking.offers.allSatisfy { $0.detail != nil })
-        #expect(OfferedActions.all.filter { $0.detail != nil }.count == asking.offers.count)
+        #expect(asking.offers.allSatisfy { $0.asks != nil })
+        #expect(OfferedActions.all.filter { $0.asks != nil }.count == asking.offers.count)
     }
 
     /// Middle Click is a mouse button, so it sits before the keystroke groups.

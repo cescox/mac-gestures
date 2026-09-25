@@ -1,9 +1,27 @@
 import AppKit
 
+enum PickerFixture {
+    static let groups = [
+        ActionPicker.Group(header: "Editing", entries: [
+            ActionPicker.Entry(id: "copy", name: "Copy", combination: "⌘C"),
+            ActionPicker.Entry(id: "paste-text", name: "Paste as Text", combination: "⌥⇧⌘V"),
+        ]),
+        ActionPicker.Group(header: "Media", entries: [
+            ActionPicker.Entry(id: "mute", name: "Mute", combination: nil),
+        ]),
+    ]
+
+    /// Light, whatever the machine is set to: two drawings compared must be made under the same
+    /// colours.
+    @MainActor static let aqua = NSAppearance(named: .aqua)!
+}
+
+@MainActor
 extension NSAttributedString {
-    /// The keycap's pixels under a chosen appearance: the one AppKit would use is not under a
-    /// test's control.
-    func keycapPixels(drawnUnder appearance: NSAppearance = NSAppearance(named: .aqua)!) -> Data? {
+    /// Drawn under a chosen appearance, because the one AppKit would use is not under a test's
+    /// control.
+    func keycapBitmap(drawnUnder appearance: NSAppearance = PickerFixture.aqua,
+                      over ground: NSColor? = nil) -> NSBitmapImageRep? {
         guard let image = keycapImage else { return nil }
         let pixels = NSBitmapImageRep(
             bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
@@ -12,10 +30,18 @@ extension NSAttributedString {
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: pixels)
         appearance.performAsCurrentDrawingAppearance {
+            if let ground {
+                ground.setFill()
+                NSRect(origin: .zero, size: image.size).fill()
+            }
             image.draw(in: NSRect(origin: .zero, size: image.size))
         }
         NSGraphicsContext.restoreGraphicsState()
-        return pixels.tiffRepresentation
+        return pixels
+    }
+
+    func keycapPixels(drawnUnder appearance: NSAppearance = PickerFixture.aqua) -> Data? {
+        keycapBitmap(drawnUnder: appearance)?.tiffRepresentation
     }
 
     var keycapImage: NSImage? {

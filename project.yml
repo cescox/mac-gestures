@@ -73,8 +73,6 @@ targets:
       - package: Engine
         product: Trackpads
       - package: Engine
-        product: Logging
-      - package: Engine
         product: Recordings
     settings:
       base:

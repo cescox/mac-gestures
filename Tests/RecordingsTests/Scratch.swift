@@ -87,3 +87,21 @@ struct Scratch {
         try? FileManager.default.removeItem(at: directory)
     }
 }
+
+/// The reading half of the wire, here because nothing in the product reads a recording back.
+extension Line {
+    private static let decoder = JSONDecoder()
+
+    static func from(_ data: Data) throws -> Line {
+        if let mark = try? decoder.decode(Mark.self, from: data) { return .mark(mark) }
+        if let trackpad = try? decoder.decode(Trackpad.self, from: data) { return .trackpad(trackpad) }
+        return .report(try decoder.decode(Report.self, from: data))
+    }
+
+    /// The phase a word spells, `raw-<value>` included, or nil.
+    static func phase(from word: String) -> NSTouch.Phase? {
+        if let known = words.first(where: { $0.word == word })?.phase { return known }
+        guard word.hasPrefix("raw-"), let raw = UInt(word.dropFirst(4)) else { return nil }
+        return NSTouch.Phase(rawValue: raw)
+    }
+}

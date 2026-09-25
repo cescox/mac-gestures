@@ -7,22 +7,17 @@ import Trackpads
 /// The pad and readout are pinned and the controls scroll, so a verdict stays visible while a
 /// threshold moves.
 struct TuningPage: View {
-    let monitor: TrackpadMonitor
-    let reported: Reported
-    let listening: Listening
-    let settingsStore: SettingsStore
+    @Environment(SettingsStore.self) private var settingsStore
 
     var body: some View {
         PageLayout {
             VStack {
-                LivePad(
-                    monitor: monitor, reported: reported,
-                    thresholds: settingsStore.settings.thresholds)
-                Readout(monitor: monitor, reported: reported, listening: listening)
+                LivePad(palmGuard: settingsStore.settings.thresholds.palmGuard)
+                Readout()
                     .frame(width: Pad.Glass.full.width, alignment: .center)
             }
         } content: {
-            ThresholdControls(settingsStore: settingsStore)
+            ThresholdControls()
         }
     }
 }

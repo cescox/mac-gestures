@@ -7,7 +7,8 @@ public enum Notice: Equatable, Sendable {
     case tapReenabled
 
     /// No number was dropped: a trackpad left the registry, and which one is not known. The one
-    /// that left says nothing more, so whatever a reader holds for it waits for nothing.
+    /// that left says nothing more, so the monitor gives the others a dropout interval to report,
+    /// then forgets every contact that stayed silent through it.
     case trackpadLeft
 
     /// The sensor was stopped: every trackpad's number was dropped, and every contact's with it.

@@ -22,7 +22,7 @@ public extension Recording {
         private var trackpads = Numbering.Permanent()
         /// Every trackpad this writer has seen and how big it is, keyed on the wire's number. Kept
         /// so each file can restate them as it opens.
-        private var sizes: [Int: (width: Double, height: Double)] = [:]
+        private var sizes: [Int: Size] = [:]
         /// The last instant the stream mentioned, where a manual mark lands, and the clock's
         /// reading when it arrived, which a mark's delay is measured from.
         private var lastSeen: (instant: Instant, arrived: TimeInterval)?
@@ -105,9 +105,7 @@ public extension Recording {
             var written: [Int: [Line.Report.Touch]] = [:]
             for reading in readings {
                 let trackpad = trackpads.number(for: reading.trackpad)
-                if sizes[trackpad] == nil {
-                    sizes[trackpad] = (reading.size.width, reading.size.height)
-                }
+                if sizes[trackpad] == nil { sizes[trackpad] = reading.size }
                 written[trackpad, default: []].append(Line.Report.Touch(
                     identity: touches.number(for: reading.identity),
                     phase: Line.word(for: reading.phase),
@@ -129,25 +127,17 @@ public extension Recording {
         public func mark(_ outcome: Outcome) {
             switch outcome {
             case let .accepted(tap, at):
-                append(Line.Mark(
-                    at: at.value, mark: "tap", after: nil, reason: nil, fingers: tap.fingers,
-                    taps: nil, direction: nil
-                ))
+                append(Line.Mark(at: at.value, mark: "tap", fingers: tap.fingers))
             case let .refused(stroke, at):
                 append(Line.Mark(
-                    at: at.value, mark: "travelled", after: nil,
-                    reason: String(format: "%.1f mm", stroke.travel.value), fingers: nil, taps: nil,
-                    direction: nil
+                    at: at.value, mark: "travelled",
+                    reason: String(format: "%.1f mm", stroke.travel.value)
                 ))
             case let .fired(.taps(fingers, count), at):
-                append(Line.Mark(
-                    at: at.value, mark: "gesture", after: nil, reason: nil, fingers: fingers,
-                    taps: count, direction: nil
-                ))
+                append(Line.Mark(at: at.value, mark: "gesture", fingers: fingers, taps: count))
             case let .fired(.swipe(fingers, direction), at):
                 append(Line.Mark(
-                    at: at.value, mark: "gesture", after: nil, reason: nil, fingers: fingers,
-                    taps: nil, direction: direction.rawValue
+                    at: at.value, mark: "gesture", fingers: fingers, direction: direction.rawValue
                 ))
             }
         }
@@ -159,8 +149,7 @@ public extension Recording {
             let now = clock()
             guard let (time, arrived) = lock.withLock({ lastSeen }) else { return }
             append(Line.Mark(
-                at: time.value, mark: "marked", after: ((now - arrived) * 1000).rounded() / 1000,
-                reason: nil, fingers: nil, taps: nil, direction: nil
+                at: time.value, mark: "marked", after: ((now - arrived) * 1000).rounded() / 1000
             ))
         }
 
@@ -206,7 +195,7 @@ public extension Recording {
 
         private func write(
             _ batch: [Line], from first: Instant,
-            declaring known: [Int: (width: Double, height: Double)]
+            declaring known: [Int: Size]
         ) {
             if handle == nil { openFile(from: first) }
             guard let handle, let origin else { return }

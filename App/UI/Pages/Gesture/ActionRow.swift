@@ -20,13 +20,13 @@ struct ActionRow: View {
     /// decides the circle's size.
     @State private var buttonWidth: CGFloat = 0
 
-    @State private var addedWith = ActionPicker.Input.pointer
+    @State private var addedWith = Input.pointer
 
     /// An entry picked and not yet filled in. The count makes each asking a different value, so
     /// picking the entry already in force asks again.
     private struct Asking: Equatable, Hashable {
         let id: String
-        let input: ActionPicker.Input
+        let input: Input
         let count: Int
     }
 
@@ -35,8 +35,8 @@ struct ActionRow: View {
     /// width instead (`fixedSize`).
     var body: some View {
         HStack(spacing: Self.gap) {
-            if let detail = shown?.detail {
-                ActionDetail(detail: detail, action: bound, pickedWith: asking?.input) {
+            if let asks = shown?.asks {
+                ActionDetail(asks: asks, action: bound, pickedWith: asking?.input) {
                     boundActions[gesture] = $0
                 }
                 .id(asking)
@@ -82,7 +82,7 @@ struct ActionRow: View {
     /// with a `@MainActor` method crashes the compiler.
     static func offer(bound: Action?, picking: String?) -> OfferedActions.Offer? {
         let stored = OfferedActions.offer(for: bound)
-        if let stored, stored.detail == nil { return stored }
+        if let stored, stored.asks == nil { return stored }
         if let picking, let picked = OfferedActions.offer(id: picking) { return picked }
         return stored
     }
@@ -93,7 +93,7 @@ struct ActionRow: View {
         guard let offer = OfferedActions.offer(id: pick.id) else { return }
         let input = shown == nil ? addedWith : pick.input
         boundActions[gesture] = Self.action(picking: offer, over: shown, holding: bound)
-        asking = offer.detail == nil
+        asking = offer.asks == nil
             ? nil
             : Asking(id: pick.id, input: input, count: (asking?.count ?? 0) + 1)
     }
@@ -126,7 +126,7 @@ struct ActionRow: View {
         return OfferedActions.groups.map { group in
             ActionPicker.Group(header: group.header, entries: group.offers.map { offer in
                 var entry = ActionPicker.Entry(id: offer.id, name: offer.name, combination: offer.combination)
-                entry.isEnabled = !(offer.detail == .shortcutName && noShortcuts)
+                entry.isEnabled = !(offer.asks == .runShortcut && noShortcuts)
                 return entry
             })
         }

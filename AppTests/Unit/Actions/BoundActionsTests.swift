@@ -3,9 +3,6 @@ import Testing
 import enum Recognition.Direction
 import enum Recognition.Gesture
 
-/// The store: what is bound to each gesture, what the app will act on, and what survives a
-/// relaunch. Each test uses a `Domains` of its own, never `UserDefaults.standard`: it would rebind
-/// the installed app.
 @MainActor
 @Suite struct BoundActionsTests {
     private static let gesture = Gesture.taps(fingers: 3, count: 2)
@@ -50,6 +47,32 @@ import enum Recognition.Gesture
 
         #expect(store.status(of: Self.gesture) == .withheld(by: .lookUp))
         #expect(store[Self.gesture] == .middleClick)
+    }
+
+    /// The engine fires a count of one while the switch is off, so the row never runs.
+    @Test func aBindingOnARowTheMultipleTapsSwitchHidesIsHidden() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.store(isMultiTapOn: false)
+        let single = Gesture.taps(fingers: 3, count: 1)
+        store[Self.gesture] = .middleClick
+        store[single] = .middleClick
+
+        #expect(store.status(of: Self.gesture) == .hidden)
+        #expect(store.status(of: single) == .running(.middleClick))
+
+        store.isMultiTapOn = true
+        #expect(store.status(of: Self.gesture) == .running(.middleClick))
+    }
+
+    @Test func aHiddenRowMacOSAlsoHasIsHidden() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.turnOn(.lookUp)
+        let store = domains.store(isMultiTapOn: false)
+        store[Self.gesture] = .middleClick
+
+        #expect(store.status(of: Self.gesture) == .hidden)
     }
 
     // MARK: - What is claimed

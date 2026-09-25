@@ -3,7 +3,7 @@ import Recognition
 import Testing
 
 /// Which gestures macOS has, read from the settings System Settings writes and kept current by
-/// watching them. A `Domains` of its own per test, never the real trackpad or Dock domain.
+/// watching them.
 @MainActor
 @Suite struct SystemGesturesTests {
     /// The value System Settings writes for *Tap with Three Fingers*, spelled here from the pane's
@@ -31,7 +31,7 @@ import Testing
 
         suite.defaults.set(Self.tapWithThreeFingers, forKey: Self.key)
 
-        #expect(await settles { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) != nil })
+        #expect(await eventually { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) != nil })
         for taps in OfferedGestures.tapCounts {
             let owner = gestures.owner(of: Gesture.taps(fingers: 3, count: taps))
             #expect(owner?.name == SystemGesture.lookUp.name)
@@ -158,7 +158,7 @@ import Testing
 
         suite.defaults.set(stored, forKey: Self.key)
 
-        #expect(await settles { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) == nil })
+        #expect(await eventually { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) == nil })
     }
 
     /// A bool is not the number one, though both are stored as numbers. Each read is at
@@ -188,7 +188,7 @@ import Testing
 
         suite.defaults.removeObject(forKey: Self.key)
 
-        #expect(await settles { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) == nil })
+        #expect(await eventually { gestures.owner(of: Gesture.taps(fingers: 3, count: 1)) == nil })
     }
 
     /// The vertical key is on while either option is, so the Dock's switch says which. Written off,
@@ -251,18 +251,6 @@ import Testing
 
         domains.dock.defaults.set(false, forKey: Self.appExposeSwitch)
 
-        #expect(await settles { gestures.owner(of: Gesture.swipe(fingers: 3, .down)) == nil })
-    }
-
-    // MARK: -
-
-    /// Whether `condition` comes true within the time a change takes to arrive: the watch answers
-    /// on the next main-actor turn, not inside the write.
-    private func settles(_ condition: @MainActor () -> Bool) async -> Bool {
-        for _ in 0..<50 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-        return condition()
+        #expect(await eventually { gestures.owner(of: Gesture.swipe(fingers: 3, .down)) == nil })
     }
 }

@@ -1,3 +1,4 @@
+import Foundation
 import enum Recognition.Direction
 import enum Recognition.Gesture
 
@@ -79,6 +80,19 @@ enum SystemGesture: CaseIterable, Sendable {
     }
 
     // MARK: - The pane's words
+
+    /// The Trackpad pane, as deep as a link goes. The old preference-pane identifier, which macOS
+    /// keeps wired to the modern pane and which reaches back to the oldest macOS supported.
+    /// Force-unwrapped: a literal that will not parse fails on first use, in testing.
+    static let trackpadSettings = URL(string: "x-apple.systempreferences:com.apple.preference.trackpad")!
+
+    static let openTrackpadSettings = String(
+        localized: "Open Trackpad Settings…",
+        comment: """
+            Button that opens System Settings at the Trackpad pane — on the sheet behind a gesture \
+            page's note, and under the steps on onboarding's four-finger middle-click offer. The \
+            ellipsis says another window follows.
+            """)
 
     var name: String {
         switch self {

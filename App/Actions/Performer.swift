@@ -26,7 +26,7 @@ final class Performer {
     func heard(_ outcome: Outcome) {
         guard case let .fired(gesture, at) = outcome else { return }
         switch boundActions.status(of: gesture) {
-        case nil: return
+        case nil, .hidden: return
         case let .withheld(by: owner): withheld(gesture, owner, at)
         case let .running(action): perform(action)
         }

@@ -1,3 +1,5 @@
+import Foundation
+import Recognition
 import Trackpads
 
 
@@ -67,6 +69,26 @@ extension Trackpad {
         case Transport.usb: "USB"
         default: nil
         }
+    }
+
+    /// Connection and size, whichever there are.
+    var caption: String? {
+        let parts = [connection, measurement].compactMap { $0 }
+        guard let first = parts.first else { return nil }
+        guard let second = parts.dropFirst().first else { return first }
+        return Display.joined(first, second)
+    }
+
+    /// Whole millimetres: the registry measures the sensor, which runs wider than the trackpad.
+    private var measurement: String? {
+        guard let millimetres else { return nil }
+        return String(
+            localized: "\(Int(millimetres.wide.value.rounded())) × \(Int(millimetres.high.value.rounded())) mm",
+            comment: """
+                A trackpad's size on its card in General, as "156 × 110 mm". Both values are whole \
+                millimetres, width first.
+                """
+        )
     }
 
     /// Whether this is the machine's own trackpad.

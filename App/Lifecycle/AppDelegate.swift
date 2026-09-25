@@ -22,8 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsStore: assembly.settingsStore,
             recording: assembly.recording,
             summary: assembly.summary,
-            showSettings: { [assembly] in assembly.showSettings() },
-            allowAccessibility: { [assembly] in assembly.allow() }
+            showSettings: { [assembly] in assembly.showSettings() }
         )
     }
 

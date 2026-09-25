@@ -9,13 +9,9 @@ import SwiftUI
 /// Only Debug Logging and Debug Recording are stored; the rest is the system's own fact, read
 /// fresh each time the page is seen, so a copy cannot go stale.
 struct GeneralPage: View {
-    @Bindable var settingsStore: SettingsStore
+    @Environment(SettingsStore.self) private var settingsStore
     /// Nil in a release build, and where Application Support cannot be reached; nil draws no row.
-    let recording: Recording.Writer?
-
-    /// Read fresh on appearing, whenever the app comes forward, and after every toggle: Login Items
-    /// can change it while the app is not running, and a registration can fail.
-    @State private var isRegistered = LoginItem.isRegistered
+    @Environment(\.recording) private var recording
 
     /// The trackpad list, held here because a view with nothing to draw contributes nothing to a
     /// `Form`, so the cards could not hang their own first reading. SwiftUI may evaluate this
@@ -31,13 +27,7 @@ struct GeneralPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 Form {
                     Section {
-                        Toggle(
-                            String(
-                                localized: "Launch at Login",
-                                comment: "General's toggle: start %@ automatically when you log in."
-                            ),
-                            isOn: launchAtLogin
-                        )
+                        OpenAtLoginSwitch()
                         debugLogging
                         recordingTouches
                     }
@@ -48,7 +38,6 @@ struct GeneralPage: View {
             }
         }
         .onAppearOrActivate {
-            isRegistered = LoginItem.isRegistered
             attached.read()
             bytes = recording?.bytes() ?? 0
         }
@@ -84,7 +73,7 @@ struct GeneralPage: View {
                     localized: "Debug Logging",
                     comment: "General's toggle: whether %@ records what it sees in the system log."
                 ),
-                isOn: $settingsStore.settings.isLogging
+                isOn: Bindable(settingsStore).settings.isLogging
             )
             Text(
                 "Records what \(Bundle.main.name) sees in the system log. Open Console and search for \(Bundle.main.name) to read it.",
@@ -105,7 +94,7 @@ struct GeneralPage: View {
     @ViewBuilder private var recordingTouches: some View {
         if let recording {
             VStack(alignment: .leading) {
-                Toggle(isOn: $settingsStore.settings.isRecording) {
+                Toggle(isOn: Bindable(settingsStore).settings.isRecording) {
                     Text(verbatim: "Debug Recording")
                 }
                 Text(verbatim: """
@@ -146,13 +135,5 @@ struct GeneralPage: View {
     /// Disk as the system writes it, as Finder and Storage do.
     private func kept(_ count: Int) -> String {
         ByteCountFormatter.string(fromByteCount: Int64(count), countStyle: .file)
-    }
-
-    private var launchAtLogin: Binding<Bool> {
-        Binding(
-            get: { isRegistered },
-            // `LoginItem` answers with what the system says afterwards, never what was asked for.
-            set: { isRegistered = LoginItem.setRegistered($0) }
-        )
     }
 }

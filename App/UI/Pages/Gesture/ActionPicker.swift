@@ -31,12 +31,6 @@ struct ActionPicker: View {
         let input: Input
     }
 
-    /// What a pick was made with. The pointer never gives a pop-up the focus, so the picker being
-    /// first responder means the keyboard.
-    enum Input {
-        case pointer, keyboard
-    }
-
     let groups: [Group]
     let selection: String
     let picked: (Pick) -> Void

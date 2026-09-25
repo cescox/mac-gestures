@@ -213,8 +213,6 @@ private func reading(
         #expect(before.first?.trackpad != after.first?.trackpad)
     }
 
-    /// A lift on a departing trackpad is never reported, so the number must leave with the
-    /// trackpads.
     @Test func forgettingEverythingForgetsTheTouchesToo() {
         var sampling = Sampling()
         let landed = sampling.samples(from: [reading(touch: 1, on: 5)], at: 0)

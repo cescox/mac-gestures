@@ -5,30 +5,19 @@ import Testing
 /// is driven in `LabelOnlyPopUpTests`. The first two are invisible on screen, and each first showed
 /// up as some other bug.
 @MainActor @Suite struct ActionPickerTests {
-    private nonisolated static let groups = [
-        ActionPicker.Group(header: "Editing", entries: [
-            ActionPicker.Entry(id: "copy", name: "Copy", combination: "⌘C"),
-            ActionPicker.Entry(id: "paste-text", name: "Paste as Text", combination: "⌥⇧⌘V"),
-        ]),
-        ActionPicker.Group(header: "Media", entries: [
-            ActionPicker.Entry(id: "mute", name: "Mute", combination: nil),
-        ]),
-    ]
-
-    private static let aqua = NSAppearance(named: .aqua)!
     private static let darkAqua = NSAppearance(named: .darkAqua)!
 
     /// An entry is found by `representedObject`, never `title`: once an item has an
     /// `attributedTitle`, AppKit synthesises `title` from the drawn string, so reading it finds
     /// nothing.
     @Test func everyEntryCarriesItsIdentityWhereItCanBeRead() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         let ids = menu.items.compactMap { $0.representedObject as? String }
         #expect(ids == ["copy", "paste-text", "mute"])
     }
 
     @Test func titleIsNotTheNameOnceAnEntryIsDrawn() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         let copy = menu.items.first { ($0.representedObject as? String) == "copy" }
         #expect(copy?.title != "Copy")
     }
@@ -36,13 +25,13 @@ import Testing
     /// Setting a key equivalent to show ⌘C also binds it, firing the entry whenever ⌘C is pressed
     /// in the window.
     @Test func noEntryBindsTheCombinationItDisplays() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         #expect(menu.items.allSatisfy { $0.keyEquivalent.isEmpty })
     }
 
     /// A heading is AppKit's own section header, not a disabled item dressed as one.
     @Test func headingsAreSectionHeaders() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         let headings = menu.items.filter(\.isSectionHeader)
 
         #expect(headings.map(\.title) == ["Editing", "Media"])
@@ -50,18 +39,18 @@ import Testing
     }
 
     @Test func aLineSeparatesEachGroupFromTheOneBefore() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
 
-        #expect(menu.items.filter(\.isSeparatorItem).count == Self.groups.count - 1)
+        #expect(menu.items.filter(\.isSeparatorItem).count == PickerFixture.groups.count - 1)
         #expect(menu.items.first?.isSectionHeader == true)
     }
 
     @Test func aGroupWithNoHeadingDrawsItsLineAndNoHeading() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups + [
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups + [
             ActionPicker.Group(header: nil, entries: [
                 ActionPicker.Entry(id: "nothing", name: "Nothing", combination: nil),
             ]),
-        ], under: Self.aqua)
+        ], under: PickerFixture.aqua)
 
         #expect(menu.items.filter(\.isSectionHeader).map(\.title) == ["Editing", "Media"])
         #expect(menu.items.filter(\.isSeparatorItem).count == 2)
@@ -69,13 +58,13 @@ import Testing
     }
 
     @Test func anEntryWithNoCombinationDrawsOnlyItsName() {
-        let mute = Self.groups[1].entries[0]
-        #expect(ActionPicker.label(for: mute, under: Self.aqua).string == "Mute")
+        let mute = PickerFixture.groups[1].entries[0]
+        #expect(ActionPicker.label(for: mute, under: PickerFixture.aqua).string == "Mute")
     }
 
     @Test func anEntryWithACombinationDrawsOneKeycap() {
-        let copy = Self.groups[0].entries[0]
-        let label = ActionPicker.label(for: copy, under: Self.aqua)
+        let copy = PickerFixture.groups[0].entries[0]
+        let label = ActionPicker.label(for: copy, under: PickerFixture.aqua)
         var keycaps = 0
         label.enumerateAttribute(.attachment, in: NSRange(location: 0, length: label.length)) { value, _, _ in
             if value != nil { keycaps += 1 }
@@ -88,9 +77,9 @@ import Testing
     /// it.
     @Test func everyChipClearsItsOwnNameByTheGap() {
         let font = NSFont.menuFont(ofSize: 0)
-        let stop = ActionPicker.columnStop(for: Self.groups)
+        let stop = ActionPicker.columnStop(for: PickerFixture.groups)
 
-        for entry in Self.groups.flatMap(\.entries) {
+        for entry in PickerFixture.groups.flatMap(\.entries) {
             guard let combination = entry.combination else { continue }
             let name = (entry.name as NSString).size(withAttributes: [.font: font]).width
             #expect(stop - ActionPicker.chipWidth(for: combination) - name >= ActionPicker.gap)
@@ -100,7 +89,7 @@ import Testing
     /// A menu item is announced from its accessibility title and the button's value from its label.
     /// With only the label set, VoiceOver read the drawn title, keycap attachment and all.
     @Test func everyEntryIsAnnouncedWithItsCombination() {
-        let menu = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let menu = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         let copy = menu.items.first { ($0.representedObject as? String) == "copy" }
 
         #expect(copy?.accessibilityTitle() == "Copy, ⌘C")
@@ -110,12 +99,12 @@ import Testing
     /// The keycap is an image, so the combination is said after the name rather than left to the
     /// drawing.
     @Test func anEntryIsSpokenAsItsNameThenItsCombination() {
-        #expect(Self.groups[0].entries[0].spoken == "Copy, ⌘C")
-        #expect(Self.groups[1].entries[0].spoken == "Mute")
+        #expect(PickerFixture.groups[0].entries[0].spoken == "Copy, ⌘C")
+        #expect(PickerFixture.groups[1].entries[0].spoken == "Mute")
     }
 
     @Test func anEmptyListDrawsNoEntries() {
-        let empty = ActionPicker.entriesMenu(for: [], under: Self.aqua)
+        let empty = ActionPicker.entriesMenu(for: [], under: PickerFixture.aqua)
         #expect(empty.items.isEmpty)
         #expect(ActionPicker.columnStop(for: []) == ActionPicker.gap)
     }
@@ -126,7 +115,7 @@ import Testing
         var shortcut = ActionPicker.Entry(id: "runShortcut", name: "Run Shortcut…", combination: nil)
         shortcut.isEnabled = false
         let menu = ActionPicker.entriesMenu(for: [ActionPicker.Group(header: nil, entries: [shortcut])],
-                                            under: Self.aqua)
+                                            under: PickerFixture.aqua)
         let item = try #require(menu.items.first)
 
         #expect(item.isEnabled == false)
@@ -136,20 +125,20 @@ import Testing
 
     /// AppKit greys the name it draws but leaves the chip, an image, at full strength.
     @Test func aDisabledEntryDimsItsKeycapWithItsName() {
-        var copy = Self.groups[0].entries[0]
-        let plain = ActionPicker.entryTitle(for: copy, column: .default, highlighted: false, under: Self.aqua)
+        var copy = PickerFixture.groups[0].entries[0]
+        let plain = ActionPicker.entryTitle(for: copy, column: .default, highlighted: false, under: PickerFixture.aqua)
         copy.isEnabled = false
-        let greyed = ActionPicker.entryTitle(for: copy, column: .default, highlighted: false, under: Self.aqua)
+        let greyed = ActionPicker.entryTitle(for: copy, column: .default, highlighted: false, under: PickerFixture.aqua)
 
         #expect(plain.keycapPixels() != greyed.keycapPixels())
     }
 
     @Test func aLitRowIsNotDrawnLikeAPlainOne() {
-        let entry = Self.groups[0].entries[0]
+        let entry = PickerFixture.groups[0].entries[0]
         let column = NSParagraphStyle.default
 
-        let plain = ActionPicker.entryTitle(for: entry, column: column, highlighted: false, under: Self.aqua)
-        let lit = ActionPicker.entryTitle(for: entry, column: column, highlighted: true, under: Self.aqua)
+        let plain = ActionPicker.entryTitle(for: entry, column: column, highlighted: false, under: PickerFixture.aqua)
+        let lit = ActionPicker.entryTitle(for: entry, column: column, highlighted: true, under: PickerFixture.aqua)
 
         #expect(plain.string == lit.string)
         #expect(plain.keycapPixels() != lit.keycapPixels())
@@ -158,8 +147,8 @@ import Testing
     /// On the lit row the ink is white, so the chip's tile has to darken the highlight: a lighter
     /// tile would nearly meet the glyph.
     @Test func theLitChipDarkensTheHighlightUnderIt() {
-        let entry = Self.groups[0].entries[0]
-        let lit = ActionPicker.entryTitle(for: entry, column: .default, highlighted: true, under: Self.aqua)
+        let entry = PickerFixture.groups[0].entries[0]
+        let lit = ActionPicker.entryTitle(for: entry, column: .default, highlighted: true, under: PickerFixture.aqua)
         let highlight = NSColor.systemBlue
 
         let tile = try! #require(Self.tile(of: lit, over: highlight))
@@ -168,19 +157,7 @@ import Testing
     }
 
     private static func tile(of text: NSAttributedString, over ground: NSColor) -> NSColor? {
-        guard let image = text.keycapImage else { return nil }
-        let pixels = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: pixels)
-        aqua.performAsCurrentDrawingAppearance {
-            ground.setFill()
-            NSRect(origin: .zero, size: image.size).fill()
-            image.draw(in: NSRect(origin: .zero, size: image.size))
-        }
-        NSGraphicsContext.restoreGraphicsState()
+        guard let pixels = text.keycapBitmap(over: ground) else { return nil }
         return pixels.colorAt(x: 2, y: pixels.pixelsHigh / 2)
     }
 
@@ -192,13 +169,13 @@ import Testing
     /// commit, where the current appearance may be stale, so the appearance is an input to the
     /// label.
     @Test func aKeycapIsColouredForTheAppearanceItWasBuiltUnder() {
-        let entry = Self.groups[0].entries[0]
+        let entry = PickerFixture.groups[0].entries[0]
 
-        let light = ActionPicker.label(for: entry, under: Self.aqua)
+        let light = ActionPicker.label(for: entry, under: PickerFixture.aqua)
         let dark = ActionPicker.label(for: entry, under: Self.darkAqua)
 
-        #expect(light.keycapPixels(drawnUnder: Self.darkAqua) == light.keycapPixels(drawnUnder: Self.aqua))
-        #expect(light.keycapPixels(drawnUnder: Self.aqua) != dark.keycapPixels(drawnUnder: Self.aqua))
+        #expect(light.keycapPixels(drawnUnder: Self.darkAqua) == light.keycapPixels(drawnUnder: PickerFixture.aqua))
+        #expect(light.keycapPixels(drawnUnder: PickerFixture.aqua) != dark.keycapPixels(drawnUnder: PickerFixture.aqua))
     }
 
     /// A name the product does not choose needs a ceiling: a long Shortcut name would squeeze the
@@ -212,10 +189,10 @@ import Testing
     /// AppKit draws an ellipsis only when told to truncate; a label with no ceiling is never
     /// narrower than itself.
     @Test func onlyACappedLabelIsDrawnToTruncate() {
-        let entry = Self.groups[0].entries[0]
+        let entry = PickerFixture.groups[0].entries[0]
 
-        #expect(Self.truncation(in: ActionPicker.label(for: entry, capped: true, under: Self.aqua)) == .byTruncatingTail)
-        #expect(Self.truncation(in: ActionPicker.label(for: entry, capped: false, under: Self.aqua)) == nil)
+        #expect(Self.truncation(in: ActionPicker.label(for: entry, capped: true, under: PickerFixture.aqua)) == .byTruncatingTail)
+        #expect(Self.truncation(in: ActionPicker.label(for: entry, capped: false, under: PickerFixture.aqua)) == nil)
     }
 
     private static func truncation(in text: NSAttributedString) -> NSLineBreakMode? {

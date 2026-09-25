@@ -1,8 +1,7 @@
 import Foundation
 import Recognition
 import Testing
-@testable import Trackpads
-@testable import Logging
+import Trackpads
 
 /// What the log decides to say, read off a collector rather than out of `os_log`.
 @Suite @MainActor struct TrackpadLogTests {
@@ -80,9 +79,10 @@ import Testing
         #expect(lines.filter { $0.contains("first seen") }.count == 1)
     }
 
-    // MARK: - What a departure invalidates
+    // MARK: - What a stop invalidates
 
-    /// Keyed on trackpad numbers that are never reissued: a stale shape would meet new hardware.
+    /// What it remembers is keyed on trackpad numbers the sensor never reissues, so a shape left
+    /// standing would be compared against different hardware.
     @Test func trackpadsForgottenClearsWhatWasRemembered() {
         let (log, lines) = collecting()
         log.report([down(1)], at: 0)
@@ -179,16 +179,54 @@ import Testing
         #expect(lines[0].contains("t=14.000"))
     }
 
-    // MARK: - The registry, worded elsewhere
+    // MARK: - The registry
 
-    /// Lines, not trackpads: this module cannot see a `Trackpad`.
-    @Test func registryLinesAreWrittenAsTheyCome() {
+    @Test func anEmptyRegistryIsReportedRatherThanPassedOver() {
         let (log, lines) = collecting()
 
-        log.report(registry: ["trackpad 1  Magic Trackpad", "trackpad 2  Built-in"])
+        log.report([Trackpad]())
+
+        #expect(lines.count == 1)
+        #expect(lines[0].contains("no trackpads"))
+    }
+
+    @Test func aTrackpadIsLoggedWithWhatTheRegistryKnowsAboutIt() throws {
+        let (log, lines) = collecting()
+        let trackpad = try #require(Trackpad(properties: [
+            "Multitouch ID": NSNumber(value: 42),
+            "Product": "Magic Trackpad",
+            "Transport": "Bluetooth",
+            "SerialNumber": "aa-bb-cc",
+        ]))
+
+        log.report([trackpad])
+
+        #expect(lines.count == 1)
+        for known in ["42", "Magic Trackpad", "Bluetooth", "aa-bb-cc"] {
+            #expect(lines[0].contains(known), "\(known) is missing from \"\(lines[0])\"")
+        }
+    }
+
+    /// A line that left out a missing serial would read as a shorter trackpad, not a quieter one.
+    @Test func aFieldTheRegistryOmitsIsNamedRatherThanDropped() throws {
+        let (log, lines) = collecting()
+        let bare = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 7)]))
+
+        log.report([bare])
+
+        for absence in ["(no product name)", "(no transport)", "(no serial)"] {
+            #expect(lines[0].contains(absence), "\(absence) is missing from \"\(lines[0])\"")
+        }
+    }
+
+    @Test func everyAttachedTrackpadGetsItsOwnLine() throws {
+        let (log, lines) = collecting()
+        let one = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 1)]))
+        let two = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 2)]))
+
+        log.report([one, two])
 
         #expect(lines.count == 2)
-        #expect(lines[0].contains("Magic Trackpad"))
     }
 
     // MARK: - Switched off
@@ -201,7 +239,7 @@ import Testing
         log.report([down(1)], at: 0)
         log.report(.fired(Gesture.taps(fingers: 1, count: 1), at: 0.1))
         log.report(Notice.tapReenabled)
-        log.report(registry: ["trackpad 1"])
+        log.report([Trackpad]())
         log.report(withheld: Gesture.taps(fingers: 3, count: 1), by: "Look up & data detectors", at: 0)
 
         #expect(lines.isEmpty)

@@ -4,8 +4,7 @@ import XCTest
 @MainActor
 final class AccessibilityTests: UITestCase {
     /// Every page in turn, then the status item's menu, in one launch.
-    /// The permission sheet is not audited here: a test may not revoke a permission this machine
-    /// has granted.
+    /// Onboarding's permission step is audited below, in a launch that cannot work.
     func testWhatTheAppPutsOnScreenPassesApplesAudit() throws {
         let app = XCUIApplication.launched()
         let window = app.openSettings()
@@ -44,7 +43,7 @@ final class AccessibilityTests: UITestCase {
         }
     }
 
-    /// The permission sheet and the banner a refused permission puts up, in a launch of its own.
+    /// The permission step and the banner a refused permission puts up, in a launch of its own.
     func testWhatTheAppShowsWhenItCannotWorkPassesApplesAudit() throws {
         let app = XCUIApplication.launched(refusingAccessibility: true)
         let window = app.windows.firstMatch
@@ -54,18 +53,49 @@ final class AccessibilityTests: UITestCase {
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "nothing came up to say the permission is missing")
         // No contrast under a sheet: macOS dims the inactive window behind it.
-        try XCTContext.runActivity(named: "permission sheet") { _ in
+        try XCTContext.runActivity(named: "onboarding's permission step") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
 
-        sheet.buttons["Not Now"].click()
+        sheet.buttons["Set Up Later"].click()
         try XCTContext.runActivity(named: "banner") { _ in
             try app.performAccessibilityAudit(accepting)
         }
     }
 
+    /// Every step of a first launch's onboarding. Add Middle Click and Choose Gestures are never
+    /// pressed: they would change the installed app's preferences.
+    func testEveryStepOfOnboardingPassesApplesAudit() throws {
+        let app = XCUIApplication.launched(
+            hasFinishedOnboarding: false, refusingAccessibility: true,
+            trackpad: [.threeFingerTap: TrackpadKey.on])
+        let window = app.windows.firstMatch
+        XCTAssertTrue(window.isThere(), "a first launch put no window on screen")
+        let accepting = Self.accepting(theSystemsOwn: window)
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.isThere(), "a first launch showed no onboarding")
+
+        try XCTContext.runActivity(named: "permission step") { _ in
+            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+        }
+
+        sheet.buttons["Set Up Later"].click()
+        XCTAssertTrue(sheet.staticTexts["Middle click on four fingers"].isThere())
+        sheet.buttons["Use three fingers instead…"].click()
+        XCTAssertTrue(sheet.buttons["Open Trackpad Settings…"].isThere(), "the fold did not open")
+        try XCTContext.runActivity(named: "middle-click step") { _ in
+            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+        }
+
+        sheet.buttons["Skip"].click()
+        XCTAssertTrue(sheet.staticTexts["One thing left"].isThere())
+        XCTAssertTrue(sheet.buttons["Choose Gestures"].exists, "onboarding offers no way into the window")
+        try XCTContext.runActivity(named: "finish step") { _ in
+            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+        }
+    }
+
     /// A row macOS is using, and the sheet behind its ⓘ.
-    /// A launch of its own: the configuration is fixed for the life of the process.
     func testARowMacOSIsUsingAndItsSheetPassApplesAudit() throws {
         let app = XCUIApplication.launched(trackpad: [.threeFingerTap: TrackpadKey.on])
         let window = app.openSettings()
@@ -75,19 +105,18 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(accepting)
         }
 
-        window.buttons["More Info…"].firstMatch.click()
+        window.buttons[SystemGestureControl.moreInfo].firstMatch.click()
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")
         try XCTContext.runActivity(named: "system gesture sheet") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
-        sheet.buttons["Not Now"].click()
+        sheet.buttons[SystemGestureControl.notNow].click()
     }
 
-    /// The findings accepted because macOS draws the element, not the app: contrast the audit
-    /// misreads or macOS dims, missing descriptions on its own views, its titlebar buttons'
-    /// parent/child, and a click action on a disabled control.
-    /// Keyed to *disabled*, never to one control: a reachable one with no action still fails.
+    /// The findings accepted: contrast the audit misreads or macOS dims, words over the warning
+    /// tint down to 3:1, rows off screen, missing descriptions on macOS's own views, a titlebar
+    /// button's parent/child mismatch, and a missing click action on a disabled control.
     private static func accepting(
         theSystemsOwn window: XCUIElement
     ) -> (XCUIAccessibilityAuditIssue) -> Bool {

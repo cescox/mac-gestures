@@ -8,7 +8,7 @@ It sits in the menu bar with no Dock icon, and it is set up in one window shaped
 
 ## One permission, and nothing leaves your Mac
 
-Gestures asks for Accessibility, the permission any app needs to send a keystroke, and for nothing else. It reads the trackpad through the public touch API inside the App Sandbox, with no Input Monitoring, no private framework, no kernel extension and no background helper. It has no network code, no account and no server.
+Gestures asks for Accessibility (called Device Control and Data Access from macOS 27), the permission any app needs to send a keystroke, and for nothing else. It reads the trackpad through the public touch API inside the App Sandbox, with no Input Monitoring, no private framework, no kernel extension and no background helper. It has no network code, no account and no server.
 
 ## Building
 

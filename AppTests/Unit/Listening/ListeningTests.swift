@@ -2,7 +2,7 @@ import Clocks
 import Foundation
 import Testing
 
-@testable import Trackpads
+import Trackpads
 
 /// A sensor that starts only when told it may, and remembers being stopped.
 @MainActor
@@ -18,31 +18,59 @@ final class FakeSensor {
     func stop() { stops += 1 }
 }
 
-/// Whether the app may create a tap at all, as a value a test can move.
+/// The permission as a switch a test can move: `move(to:)` moves it and makes the ask that hears
+/// it. Each move gets a turn of the main actor first: two moves in one turn would reach a watcher
+/// as none.
 @MainActor
-final class Allowed {
-    var isAllowed: Bool
+final class PermissionSwitch {
+    let permission: AccessibilityPermission
+    private let answer: Answer
 
-    init(_ isAllowed: Bool) { self.isAllowed = isAllowed }
+    /// A box of its own, because the permission's closure is made before `self` is whole.
+    private final class Answer {
+        var next: Bool
+        init(_ next: Bool) { self.next = next }
+    }
+
+    init(trusted: Bool) {
+        let answer = Answer(trusted)
+        self.answer = answer
+        permission = AccessibilityPermission(
+            isTrusted: trusted, ask: { answer.next }, openThePane: {}, requestAccess: {},
+            clock: HandWoundClock())
+    }
+
+    func move(to trusted: Bool) async {
+        answer.next = trusted
+        await permission.askAgain()
+        await Task.yield()
+    }
 }
 
 @MainActor
 @Suite struct ListeningTests {
     /// Builds the trio under test and makes the first attempt, as the app does.
     private func listening(
-        canStart: Bool
-    ) -> (listening: Listening, sensor: FakeSensor, clock: HandWoundClock) {
+        canStart: Bool, trusted: Bool = true
+    ) -> (listening: Listening, sensor: FakeSensor, clock: HandWoundClock, switch: PermissionSwitch) {
         let sensor = FakeSensor(canStart: canStart)
         let retry = HandWoundClock()
-        let listening = Listening(start: { sensor.start() }, stop: { sensor.stop() }, clock: retry)
+        let permission = PermissionSwitch(trusted: trusted)
+        let listening = Listening(
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: retry,
+            permission: permission.permission)
         listening.attempt()
-        return (listening, sensor, retry)
+        return (listening, sensor, retry, permission)
+    }
+
+    private func granted() -> AccessibilityPermission {
+        PermissionSwitch(trusted: true).permission
     }
 
     // MARK: - Starting, and retrying until it can
 
     @Test func aSourceThatStartsIsListeningAndSchedulesNothing() {
-        let (listening, _, retry) = listening(canStart: true)
+        let (listening, _, retry, _) = listening(canStart: true)
 
         #expect(listening.isListening)
         #expect(retry.seconds == nil)
@@ -53,7 +81,8 @@ final class Allowed {
         let sensor = FakeSensor(canStart: true)
 
         let listening = Listening(
-            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock())
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
+            permission: granted())
 
         #expect(!listening.isListening)
     }
@@ -61,14 +90,14 @@ final class Allowed {
     /// A tap that will not start is not a permission problem: this retry is for a start that
     /// failed.
     @Test func aSourceThatCannotStartIsRetried() {
-        let (listening, _, retry) = listening(canStart: false)
+        let (listening, _, retry, _) = listening(canStart: false)
 
         #expect(!listening.isListening)
         #expect(retry.seconds == 1)
     }
 
     @Test func aSourceThatStartsOnALaterAttemptIsListening() async {
-        let (listening, sensor, retry) = listening(canStart: false)
+        let (listening, sensor, retry, _) = listening(canStart: false)
 
         sensor.canStart = true
         await retry.fire()
@@ -82,7 +111,8 @@ final class Allowed {
         let retry = HandWoundClock()
 
         let listening = Listening(
-            start: { sensor.start() }, stop: { sensor.stop() }, clock: retry, isOn: false)
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: retry, isOn: false,
+            permission: granted())
         listening.attempt()
 
         #expect(!listening.isListening)
@@ -92,9 +122,9 @@ final class Allowed {
     // MARK: - The switch, which is off on purpose rather than failing
 
     @Test func switchingOffStopsTheSource() {
-        let (listening, sensor, _) = listening(canStart: true)
+        let (listening, sensor, _, _) = listening(canStart: true)
 
-        listening.isOn = false
+        listening.switchOff()
 
         #expect(!listening.isListening)
         #expect(sensor.stops == 1)
@@ -102,9 +132,9 @@ final class Allowed {
 
     /// Left running, the retry would start the sensor again: off has to mean off.
     @Test func switchingOffWhileRetryingStopsTheRetryToo() async {
-        let (listening, sensor, retry) = listening(canStart: false)
+        let (listening, sensor, retry, _) = listening(canStart: false)
 
-        listening.isOn = false
+        listening.switchOff()
         sensor.canStart = true
         await retry.fire()
 
@@ -115,8 +145,8 @@ final class Allowed {
     /// The menu asks on every opening; on a deliberately-off app that must do nothing, or the menu
     /// is a second on-switch nobody chose.
     @Test func attemptingWhileOffDoesNothing() {
-        let (listening, _, retry) = listening(canStart: true)
-        listening.isOn = false
+        let (listening, _, retry, _) = listening(canStart: true)
+        listening.switchOff()
 
         listening.attempt()
 
@@ -125,21 +155,30 @@ final class Allowed {
     }
 
     @Test func switchingBackOnStartsListeningAgain() {
-        let (listening, _, _) = listening(canStart: true)
-        listening.isOn = false
+        let (listening, _, _, _) = listening(canStart: true)
+        listening.switchOff()
 
-        listening.isOn = true
+        listening.switchOn()
 
         #expect(listening.isListening)
     }
 
-    @Test func settingTheSwitchToWhatItAlreadyIsChangesNothing() {
-        let (listening, sensor, _) = listening(canStart: true)
+    @Test func switchingOnWhileOnChangesNothing() {
+        let (listening, sensor, _, _) = listening(canStart: true)
 
-        listening.isOn = true
+        listening.switchOn()
 
         #expect(listening.isListening)
         #expect(sensor.stops == 0)
+    }
+
+    @Test func switchingOffWhileOffChangesNothing() {
+        let (listening, sensor, _, _) = listening(canStart: true)
+        listening.switchOff()
+
+        listening.switchOff()
+
+        #expect(sensor.stops == 1)
     }
 
     // MARK: - A tap the app may not create
@@ -147,12 +186,7 @@ final class Allowed {
     /// Creating a tap in a process macOS has granted nothing raises the Input Monitoring prompt,
     /// which the app never asks for.
     @Test func anAppThatMayNotStartCreatesNoTap() {
-        let sensor = FakeSensor(canStart: true)
-        let listening = Listening(
-            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
-            isAllowed: { false })
-
-        listening.attempt()
+        let (listening, _, _, _) = listening(canStart: true, trusted: false)
 
         #expect(!listening.isListening)
     }
@@ -160,11 +194,7 @@ final class Allowed {
     /// A refusal is not a failure: a clock would ask every second for something that cannot happen
     /// until somebody moves a switch.
     @Test func aTapThatMayNotStartIsNotRetried() {
-        let retry = HandWoundClock()
-        let listening = Listening(
-            start: { true }, stop: {}, clock: retry, isAllowed: { false })
-
-        listening.attempt()
+        let (_, _, retry, _) = listening(canStart: true, trusted: false)
 
         #expect(retry.seconds == nil)
     }
@@ -174,61 +204,81 @@ final class Allowed {
         let sensor = FakeSensor(canStart: true)
         let listening = Listening(
             start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
-            isOn: false, isAllowed: { false })
+            isOn: false, permission: PermissionSwitch(trusted: false).permission)
 
-        listening.isOn = true
+        listening.switchOn()
 
         #expect(!listening.isListening)
     }
 
     @Test func aRetryStopsIfThePermissionGoesWhileItIsRunning() async {
-        let allowed = Allowed(true)
-        let retry = HandWoundClock()
-        let listening = Listening(
-            start: { false }, stop: {}, clock: retry, isAllowed: { allowed.isAllowed })
-        listening.attempt()
+        let (listening, _, retry, permission) = listening(canStart: false)
         #expect(retry.seconds == 1)
 
-        allowed.isAllowed = false
+        await permission.move(to: false)
         await retry.fire()
 
         #expect(retry.seconds == nil)
+        #expect(!listening.isListening)
     }
 
-    @Test func aGrantStartsTheTapThatWasRefused() {
-        let allowed = Allowed(false)
-        let sensor = FakeSensor(canStart: true)
-        let listening = Listening(
-            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
-            isAllowed: { allowed.isAllowed })
-        listening.attempt()
+    @Test func aGrantStartsTheTapThatWasRefused() async {
+        let (listening, sensor, _, permission) = listening(canStart: true, trusted: false)
 
-        allowed.isAllowed = true
-        listening.permissionGranted()
+        await permission.move(to: true)
 
-        #expect(listening.isListening)
+        #expect(await eventually { listening.isListening })
         #expect(sensor.stops == 0, "there was no tap to replace")
     }
 
     // MARK: - A tap keeps the permission it was created under
 
     /// A tap keeps the permission it was created under, so hearing of a grant means building a new
-    /// one.
-    @Test func aGrantReplacesTheTap() {
-        let (listening, sensor, _) = listening(canStart: true)
+    /// one. Revoked and granted again, since a tap can only run under a permission already held.
+    @Test func aGrantReplacesTheTap() async {
+        let (listening, sensor, _, permission) = listening(canStart: true)
 
-        listening.permissionGranted()
+        await permission.move(to: false)
+        await permission.move(to: true)
 
-        #expect(sensor.stops == 1)
+        #expect(await eventually { sensor.stops == 1 })
         #expect(listening.isListening)
     }
 
-    @Test func aGrantWhileSwitchedOffStartsNothing() {
-        let (listening, sensor, _) = listening(canStart: true)
-        listening.isOn = false
+    @Test func everyGrantReplacesTheTap() async {
+        let (listening, sensor, _, permission) = listening(canStart: true)
+
+        await permission.move(to: false)
+        await permission.move(to: true)
+        #expect(await eventually { sensor.stops == 1 })
+        await permission.move(to: false)
+        await permission.move(to: true)
+
+        #expect(await eventually { sensor.stops == 2 })
+        #expect(listening.isListening)
+    }
+
+    /// The permission is asked on every activation and menu opening; rebuilding the tap on a read
+    /// would drop contacts each time.
+    @Test func anAnswerThatHasNotMovedReplacesNothing() async throws {
+        let (listening, sensor, _, permission) = listening(canStart: true)
+
+        await permission.move(to: true)
+        await permission.move(to: true)
+        // Long enough for a watcher acting on the next turn to have acted.
+        try await Task.sleep(for: .milliseconds(50))
+
+        #expect(sensor.stops == 0)
+        #expect(listening.isListening)
+    }
+
+    @Test func aGrantWhileSwitchedOffStartsNothing() async throws {
+        let (listening, sensor, _, permission) = listening(canStart: true, trusted: false)
+        listening.switchOff()
         let stopsBefore = sensor.stops
 
-        listening.permissionGranted()
+        await permission.move(to: true)
+        try await Task.sleep(for: .milliseconds(50))
 
         #expect(!listening.isListening)
         #expect(sensor.stops == stopsBefore)
@@ -236,23 +286,48 @@ final class Allowed {
 
     /// A first launch with the permission missing leaves the tap uncreated, so the grant is the
     /// only thing that will ever start it.
-    @Test func aGrantStartsATapThatWasNeverAttempted() {
+    @Test func aGrantStartsATapThatWasNeverAttempted() async {
         let sensor = FakeSensor(canStart: true)
+        let permission = PermissionSwitch(trusted: false)
         let listening = Listening(
-            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock())
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
+            permission: permission.permission)
 
-        listening.permissionGranted()
+        await permission.move(to: true)
 
-        #expect(listening.isListening)
+        #expect(await eventually { listening.isListening })
         #expect(sensor.stops == 0, "there was no tap to replace")
     }
 
-    @Test func aGrantWhileRetryingReplacesNothing() {
-        let (listening, sensor, retry) = listening(canStart: false)
+    @Test func aGrantWhileRetryingReplacesNothing() async throws {
+        let (listening, sensor, retry, permission) = listening(canStart: false)
 
-        listening.permissionGranted()
+        await permission.move(to: false)
+        await permission.move(to: true)
+        try await Task.sleep(for: .milliseconds(50))
 
         #expect(sensor.stops == 0)
         #expect(retry.seconds == 1)
+        #expect(!listening.isListening)
+    }
+
+    // MARK: - What the app reports
+
+    @Test(arguments: [
+        (isOn: true, trusted: true, canStart: true, state: Listening.State.watching),
+        (isOn: true, trusted: true, canStart: false, state: .notStarted),
+        (isOn: false, trusted: true, canStart: true, state: .switchedOff),
+        (isOn: true, trusted: false, canStart: true, state: .permissionMissing),
+        (isOn: false, trusted: false, canStart: true, state: .permissionMissing),
+    ])
+    func theState(
+        _ row: (isOn: Bool, trusted: Bool, canStart: Bool, state: Listening.State)
+    ) {
+        let listening = Listening(
+            start: { row.canStart }, stop: {}, clock: HandWoundClock(), isOn: row.isOn,
+            permission: PermissionSwitch(trusted: row.trusted).permission)
+        listening.attempt()
+
+        #expect(listening.state == row.state)
     }
 }

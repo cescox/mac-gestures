@@ -17,23 +17,23 @@ import enum Recognition.Gesture
         let domains = Domains()
         defer { domains.remove() }
         let store = store(domains)
-        let actions = Sidebar.Actions(on: 3, in: store, isMultiTapOn: true)
+        let actions = Sidebar.Actions(on: 3, in: store)
 
         #expect(actions == Sidebar.Actions(bound: 3, usedByMacOS: 0))
         #expect(actions.running == 3)
-        #expect(Sidebar.Actions(on: 5, in: store, isMultiTapOn: true) == Sidebar.Actions(bound: 0, usedByMacOS: 0))
+        #expect(Sidebar.Actions(on: 5, in: store) == Sidebar.Actions(bound: 0, usedByMacOS: 0))
     }
 
     @Test func aBoundGestureMacOSIsUsingIsSetAndNotRunning() {
         let domains = Domains()
         defer { domains.remove() }
         domains.turnOn(.missionControlWithThreeFingers)
-        let oneTaken = Sidebar.Actions(on: 3, in: store(domains), isMultiTapOn: true)
+        let oneTaken = Sidebar.Actions(on: 3, in: store(domains))
         #expect(oneTaken == Sidebar.Actions(bound: 3, usedByMacOS: 1))
         #expect(oneTaken.running == 2)
 
         domains.turnOn(.lookUp)
-        let allTaken = Sidebar.Actions(on: 3, in: store(domains), isMultiTapOn: true)
+        let allTaken = Sidebar.Actions(on: 3, in: store(domains))
         #expect(allTaken.running == 0)
     }
 
@@ -42,8 +42,9 @@ import enum Recognition.Gesture
     @Test func aBindingOnARowTheMultipleTapsSwitchHidesIsNotCounted() {
         let domains = Domains()
         defer { domains.remove() }
-        let actions = Sidebar.Actions(on: 3, in: store(domains), isMultiTapOn: false)
+        let store = store(domains)
+        store.isMultiTapOn = false
 
-        #expect(actions == Sidebar.Actions(bound: 2, usedByMacOS: 0))
+        #expect(Sidebar.Actions(on: 3, in: store) == Sidebar.Actions(bound: 2, usedByMacOS: 0))
     }
 }

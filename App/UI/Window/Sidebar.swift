@@ -3,8 +3,6 @@ import SwiftUI
 
 /// The pages, hosted inside the window's sidebar item: gestures first, then utilities.
 struct Sidebar: View {
-    let settingsStore: SettingsStore
-
     @Environment(Selection.self) private var selection
 
     /// What VoiceOver calls the sidebar. Put on the pane by `Window`, not on this view:
@@ -37,7 +35,7 @@ struct Sidebar: View {
 
     private func rows(_ pages: [Page]) -> some View {
         ForEach(pages, id: \.self) { page in
-            Row(page: page, isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
+            Row(page: page)
         }
     }
 }
@@ -46,7 +44,6 @@ struct Sidebar: View {
 /// mark is one bit at a fixed trailing offset; a name would overrun the row at this width.
 private struct Row: View {
     let page: Page
-    let isMultiTapOn: Bool
 
     /// Observed, not copied, so the row stays in step with the store.
     @Environment(BoundActions.self) private var boundActions
@@ -71,7 +68,7 @@ private struct Row: View {
 
     private var actions: Sidebar.Actions {
         guard case let .gesture(fingers) = page else { return Sidebar.Actions(bound: 0, usedByMacOS: 0) }
-        return Sidebar.Actions(on: fingers, in: boundActions, isMultiTapOn: isMultiTapOn)
+        return Sidebar.Actions(on: fingers, in: boundActions)
     }
 
     /// Says the counts outright, set and running, which the mark cannot both draw.
@@ -107,8 +104,8 @@ private struct Row: View {
 }
 
 extension Sidebar {
-    /// How many of a page's rows have an action, and how many of those macOS is using. A row the
-    /// Multiple taps switch hides counts as neither.
+    /// How many of a page's rows have an action, and how many of those macOS is using. A hidden row
+    /// counts as neither.
     struct Actions: Equatable {
         let bound: Int
         let usedByMacOS: Int
@@ -119,13 +116,13 @@ extension Sidebar {
             self.usedByMacOS = usedByMacOS
         }
 
-        /// Counted from the store's answers, the same ones the performer acts on, so the mark and
-        /// the firing cannot disagree.
+        /// Counted from the store's answers, the same ones the performer and onboarding read, so
+        /// the mark, the firing and the sentence cannot disagree.
         @MainActor
-        init(on fingers: Int, in boundActions: BoundActions, isMultiTapOn: Bool) {
-            let answers = OfferedGestures.boxes(fingers: fingers)
-                .flatMap { $0.shown(isMultiTapOn: isMultiTapOn) }
+        init(on fingers: Int, in boundActions: BoundActions) {
+            let answers = OfferedGestures.gestures(fingers: fingers)
                 .compactMap { boundActions.status(of: $0) }
+                .filter { $0 != .hidden }
             bound = answers.count
             usedByMacOS = answers.count(where: \.isWithheld)
         }

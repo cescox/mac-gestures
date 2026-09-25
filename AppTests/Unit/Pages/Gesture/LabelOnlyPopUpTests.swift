@@ -4,24 +4,13 @@ import Testing
 /// The pop-up that draws the label and pops the entries by hand, as the rules it must not break.
 /// The keyboard and VoiceOver rules are invisible to anyone using a mouse.
 @MainActor @Suite struct LabelOnlyPopUpTests {
-    private nonisolated static let groups = [
-        ActionPicker.Group(header: "Editing", entries: [
-            ActionPicker.Entry(id: "copy", name: "Copy", combination: "⌘C"),
-            ActionPicker.Entry(id: "paste-text", name: "Paste as Text", combination: "⌥⇧⌘V"),
-        ]),
-        ActionPicker.Group(header: "Media", entries: [
-            ActionPicker.Entry(id: "mute", name: "Mute", combination: nil),
-        ]),
-    ]
-    private static let aqua = NSAppearance(named: .aqua)!
-
     /// Space, Return and VoiceOver's press arrive at `performClick`, not `mouseDown`, and a pop-up
     /// answers them with its own one-item menu.
     @Test func keyboardActivationPresentsTheEntriesOnTheShownEntry() {
         let button = LabelOnlyPopUp()
-        let entries = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let entries = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         button.entries = entries
-        button.entryFor = { id in Self.groups.flatMap(\.entries).first { $0.id == id } }
+        button.entryFor = { id in PickerFixture.groups.flatMap(\.entries).first { $0.id == id } }
         button.show("paste-text")
 
         var presented: (menu: NSMenu, anchor: NSMenuItem?)?
@@ -36,9 +25,9 @@ import Testing
     /// one item is the label, so each has to be sent to the entries by hand.
     @Test func theArrowKeysPresentTheEntriesRatherThanTheLabel() {
         let button = LabelOnlyPopUp()
-        let entries = ActionPicker.entriesMenu(for: Self.groups, under: Self.aqua)
+        let entries = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
         button.entries = entries
-        button.entryFor = { id in Self.groups.flatMap(\.entries).first { $0.id == id } }
+        button.entryFor = { id in PickerFixture.groups.flatMap(\.entries).first { $0.id == id } }
         button.show("copy")
 
         var presented: NSMenu?
@@ -178,9 +167,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(50))
         #expect(opened == 0, "opened with no window to open in")
 
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 40),
-                              styleMask: [], backing: .buffered, defer: false)
-        window.contentView?.addSubview(button)
+        let window = NSWindow.parking(button)
         try await Task.sleep(for: .milliseconds(50))
         #expect(opened == 1, "the ask made before the window was lost")
 
@@ -188,6 +175,7 @@ import Testing
         button.openOnce()
         try await Task.sleep(for: .milliseconds(50))
         #expect(opened == 1)
+        withExtendedLifetime(window) {}
     }
 
     /// The ask comes during the render that makes the control, before any window. A render after
@@ -197,9 +185,7 @@ import Testing
         button.focusOnce()
         try await Task.sleep(for: .milliseconds(50))
 
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 40),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView?.addSubview(button)
+        let window = NSWindow.parking(button)
         try await Task.sleep(for: .milliseconds(50))
         #expect(window.firstResponder === button, "the ask made before the window was lost")
 
@@ -215,9 +201,7 @@ import Testing
         let button = Self.button()
         var opened = 0
         button.present = { _, _, _, _ in opened += 1 }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 40),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView?.addSubview(button)
+        let window = NSWindow.parking(button)
 
         button.focusOnce()
         try await Task.sleep(for: .milliseconds(50))
@@ -240,9 +224,7 @@ import Testing
         try await Task.sleep(for: .milliseconds(50))
         #expect(opened == 0, "opened with no window to open in")
 
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 40),
-                              styleMask: [], backing: .buffered, defer: false)
-        window.contentView?.addSubview(button)
+        let window = NSWindow.parking(button)
         button.isHidden = true
 
         button.open(pressedWith: .pointer)
@@ -250,6 +232,7 @@ import Testing
         button.open(pressedWith: .pointer)
         try await Task.sleep(for: .milliseconds(50))
         #expect(opened == 2)
+        withExtendedLifetime(window) {}
     }
 
     /// AppKit greys the title it draws but not the keycap, an image inside it, so the keycap has to
@@ -283,9 +266,7 @@ import Testing
         button.show("")
         var anchors: [String?] = []
         button.present = { _, anchor, _, _ in anchors.append(anchor?.representedObject as? String) }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 40),
-                              styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView?.addSubview(button)
+        let window = NSWindow.parking(button)
 
         button.performClick(nil)
         try #require(window.makeFirstResponder(button))
@@ -305,9 +286,7 @@ import Testing
         let button = Self.button()
         var picks: [ActionPicker.Pick] = []
         button.onPick = { picks.append($0) }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 240, height: 40),
-                              styleMask: [], backing: .buffered, defer: false)
-        window.contentView?.addSubview(button)
+        let window = NSWindow.parking(button)
         let mute = try #require(button.entries?.items.first { ($0.representedObject as? String) == "mute" })
 
         button.picked(mute)
@@ -368,7 +347,7 @@ import Testing
     /// menu has nothing ticked.
     @Test func theTickSurvivesTheRebuildAnAppearanceChangeCauses() {
         let button = Self.button()
-        button.buildEntries = { ActionPicker.entriesMenu(for: Self.groups, under: $0) }
+        button.buildEntries = { ActionPicker.entriesMenu(for: PickerFixture.groups, under: $0) }
         button.show("mute")
 
         button.viewDidChangeEffectiveAppearance()
@@ -381,9 +360,9 @@ import Testing
     /// a redrawn keycap is coloured for the control's, and must match the entries'.
     private static func button() -> LabelOnlyPopUp {
         let button = LabelOnlyPopUp()
-        button.appearance = aqua
-        button.entries = ActionPicker.entriesMenu(for: groups, under: aqua)
-        button.entryFor = { id in groups.flatMap(\.entries).first { $0.id == id } }
+        button.appearance = PickerFixture.aqua
+        button.entries = ActionPicker.entriesMenu(for: PickerFixture.groups, under: PickerFixture.aqua)
+        button.entryFor = { id in PickerFixture.groups.flatMap(\.entries).first { $0.id == id } }
         button.show("copy")
         return button
     }

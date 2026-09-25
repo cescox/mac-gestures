@@ -22,7 +22,7 @@ public final class TrackpadMonitor {
 
     /// How far the two clocks may read apart before the pair is re-read. Wider than a report's
     /// latency, far narrower than a sleep. Not private, so a test can pin the line.
-    static let drift: TimeInterval = 0.05
+    static let anchorTolerance: TimeInterval = 0.05
 
     /// Implicitly unwrapped: their closures capture this object, which has to be whole first.
     @ObservationIgnored private var sensor: TrackpadSensor!
@@ -90,13 +90,18 @@ public final class TrackpadMonitor {
         return anchor.date.addingTimeInterval(instant - anchor.instant)
     }
 
+    /// `date(of:)` run backwards through the same pair. Nil before the first read.
+    private func instant(of date: Date) -> Instant? {
+        anchor.map { $0.instant + date.timeIntervalSince($0.date) }
+    }
+
     // MARK: - The one door
 
     /// Feeds the engine what the stream reported at `time`, rearms the timer, and passes on what
     /// settled. An empty read is time passing, which is what the timer calls.
     public func read(_ samples: [Sample], at time: Instant) {
         let now = Date()
-        if anchor == nil || abs(now.timeIntervalSince(date(of: time))) > Self.drift {
+        if anchor == nil || abs(now.timeIntervalSince(date(of: time))) > Self.anchorTolerance {
             anchor = (time, now)
         }
         let outcomes = recogniser.read(samples, at: time)
@@ -122,8 +127,7 @@ public final class TrackpadMonitor {
         case .trackpadsForgotten:
             recogniser.forgetTheGlass()
         case .trackpadLeft:
-            if let anchor {
-                let now = anchor.instant + Date().timeIntervalSince(anchor.date)
+            if let now = instant(of: Date()) {
                 recogniser.trackpadLeft(at: now)
                 // An empty read at that instant arms the timer for when the wait runs out.
                 read([], at: now)

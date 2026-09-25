@@ -11,7 +11,9 @@ enum OfferedActions {
         let name: String
         /// What picking it binds; nil where a detail control has to be filled in first.
         let action: Action?
-        let detail: Detail?
+        /// The kind of action it asks for: the control the row shows beside it once picked. Nil if
+        /// none.
+        let asks: Action.Kind?
 
         /// The keycap drawn beside the name; nil rather than empty, so the row leaves no gap.
         @MainActor
@@ -22,11 +24,6 @@ enum OfferedActions {
             default: nil
             }
         }
-    }
-
-    /// What a picked entry still needs before it can fire.
-    enum Detail: Hashable {
-        case keyCombination, modifier, app, url, shortcutName
     }
 
     /// Entries under one heading; nil where there is none. A missing entry is dropped, not offered
@@ -57,26 +54,16 @@ enum OfferedActions {
         [
             // First: these are what the app does. An empty row pops the list from its top.
             Group(header: nil, offers: [
-                Offer(id: "keyCombination",
-                      name: String(localized: "Key Combination…", comment: "Action: any key combination the person presses. The ellipsis says a recorder follows."),
-                      action: nil, detail: .keyCombination),
-                Offer(id: "modifierKey",
-                      name: String(localized: "Modifier Key…", comment: "Action: a modifier key on its own, such as Right Option. The ellipsis says a choice follows."),
-                      action: nil, detail: .modifier),
-                Offer(id: "openApp",
-                      name: String(localized: "Open App…", comment: "Action: launches an application. Named as the Shortcuts app names its own action. The ellipsis says a choice follows."),
-                      action: nil, detail: .app),
-                Offer(id: "openURL",
-                      name: String(localized: "Open URL…", comment: "Action: opens a web address. Named as the Shortcuts app names its own action, singular because one address is opened. The ellipsis says a choice follows."),
-                      action: nil, detail: .url),
-                Offer(id: "runShortcut",
-                      name: String(localized: "Run Shortcut…", comment: "Action: runs one of the person's own Shortcuts. Named as the Shortcuts app names its own action. The ellipsis says a choice follows."),
-                      action: nil, detail: .shortcutName),
+                asking(.keyCombination, name: String(localized: "Key Combination…", comment: "Action: any key combination the person presses. The ellipsis says a recorder follows.")),
+                asking(.modifier, name: String(localized: "Modifier Key…", comment: "Action: a modifier key on its own, such as Right Option. The ellipsis says a choice follows.")),
+                asking(.openApp, name: String(localized: "Open App…", comment: "Action: launches an application. Named as the Shortcuts app names its own action. The ellipsis says a choice follows.")),
+                asking(.openURL, name: String(localized: "Open URL…", comment: "Action: opens a web address. Named as the Shortcuts app names its own action, singular because one address is opened. The ellipsis says a choice follows.")),
+                asking(.runShortcut, name: String(localized: "Run Shortcut…", comment: "Action: runs one of the person's own Shortcuts. Named as the Shortcuts app names its own action. The ellipsis says a choice follows.")),
             ]),
             Group(header: String(localized: "Pointer", comment: "Heading over the mouse-button actions in the action picker."), offers: [
                 Offer(id: "middleClick",
                       name: String(localized: "Middle Click", comment: "Action: the middle mouse button, which no trackpad has."),
-                      action: .middleClick, detail: nil),
+                      action: .middleClick, asks: nil),
             ]),
             Group(header: String(localized: "Edit", comment: "Heading over the clipboard actions in the action picker."), offers: [
                 combination("copy", name: String(localized: "Copy", comment: "Action: sends ⌘C."), "c", .command),
@@ -115,18 +102,7 @@ enum OfferedActions {
     static func offer(for action: Action?) -> Offer? {
         guard let action else { return nil }
         let offers = all
-        if let named = offers.first(where: { $0.action == action }) { return named }
-
-        let detail: Detail? = switch action {
-        case .keyCombination: .keyCombination
-        case .modifier: .modifier
-        case .runShortcut: .shortcutName
-        case .openApp: .app
-        case .openURL: .url
-        case .mediaKey, .middleClick: nil
-        }
-        guard let detail else { return nil }
-        return offers.first { $0.detail == detail }
+        return offers.first { $0.action == action } ?? offers.first { $0.asks == action.kind }
     }
 
     static func offer(id: String) -> Offer? {
@@ -149,33 +125,24 @@ enum OfferedActions {
         }
     }
 
-    // MARK: - Writing the list
+
+    private static func asking(_ kind: Action.Kind, name: String) -> Offer {
+        Offer(id: kind.rawValue, name: name, action: nil, asks: kind)
+    }
 
     /// Dropped where the character has no key on this keyboard.
     private static func combination(
         _ id: String, name: String, _ character: String, _ modifiers: KeyCombination.Modifiers
     ) -> Offer? {
         KeyCombination(character, modifiers)
-            .map { Offer(id: id, name: name, action: .keyCombination($0), detail: nil) }
+            .map { Offer(id: id, name: name, action: .keyCombination($0), asks: nil) }
     }
 
     private static func key(_ id: String, name: String, _ keycode: CGKeyCode) -> Offer {
-        Offer(id: id, name: name, action: .keyCombination(KeyCombination(key: keycode)), detail: nil)
+        Offer(id: id, name: name, action: .keyCombination(KeyCombination(key: keycode)), asks: nil)
     }
 
     private static func media(_ mediaKey: Action.MediaKey) -> Offer {
-        Offer(id: mediaKey.rawValue, name: mediaKey.name, action: .mediaKey(mediaKey), detail: nil)
-    }
-}
-
-extension Action.MediaKey {
-    /// The glyph on the key, where macOS draws one. Mute's key carries none.
-    var symbol: String? {
-        switch self {
-        case .playPause: "⏯"
-        case .nextTrack: "⏭"
-        case .previousTrack: "⏮"
-        case .mute: nil
-        }
+        Offer(id: mediaKey.rawValue, name: mediaKey.name, action: .mediaKey(mediaKey), asks: nil)
     }
 }

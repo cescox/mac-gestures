@@ -18,9 +18,10 @@ struct DemoPad: View {
     /// every row; each ask restarts the wait, so the hand changes once, when the pointer settles.
     private static let pointerSettles: TimeInterval = 0.25
 
-    /// The glass a demonstration is drawn on: smaller than the live pad, dots the same size. The
-    /// hand and a swipe's reach must fit it together, since the pad clips at its edge.
-    private static let glass = Pad.Glass(width: 280)
+    /// The glass a demonstration is drawn on. A swipe carries the hand `reach` of the width and the
+    /// pad clips at its edge, so the hand, a dot and that reach must all fit inside it. Not
+    /// `private`: a live pad drawn beside a demonstration reads it.
+    static let glass = Pad.Glass(width: 280)
 
     /// How far a swipe carries the fingers, as a share of the glass's width. A starting point.
     private static let reach: CGFloat = 0.2

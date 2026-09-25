@@ -27,6 +27,9 @@ final class SettingsStore {
 
     private let defaults: UserDefaults
     private let pushThresholds: (Thresholds) -> Void
+    /// Told when the Multiple taps switch moves, which decides whether a deeper-tap binding runs.
+    /// The engine hears it inside the thresholds; the bindings hear it alone.
+    private let pushMultiTap: (Bool) -> Void
     /// Told when `isOn` moves, which starts and stops the sensor. Both switches write only this
     /// store, so neither has to know about `Listening`.
     private let pushOn: (Bool) -> Void
@@ -42,6 +45,9 @@ final class SettingsStore {
             store(settings, changedFrom: oldValue)
             if settings.thresholds != oldValue.thresholds {
                 pushThresholds(settings.thresholds)
+            }
+            if settings.thresholds.isMultiTapOn != oldValue.thresholds.isMultiTapOn {
+                pushMultiTap(settings.thresholds.isMultiTapOn)
             }
             if settings.isOn != oldValue.isOn {
                 pushOn(settings.isOn)
@@ -61,12 +67,14 @@ final class SettingsStore {
         defaults: UserDefaults,
         loaded: Settings,
         pushThresholds: @escaping (Thresholds) -> Void,
+        pushMultiTap: @escaping (Bool) -> Void,
         pushOn: @escaping (Bool) -> Void,
         pushLogging: @escaping (Bool) -> Void,
         pushRecording: @escaping (Bool) -> Void
     ) {
         self.defaults = defaults
         self.pushThresholds = pushThresholds
+        self.pushMultiTap = pushMultiTap
         self.pushOn = pushOn
         self.pushLogging = pushLogging
         self.pushRecording = pushRecording

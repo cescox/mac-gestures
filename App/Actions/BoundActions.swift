@@ -1,4 +1,3 @@
-import CoreGraphics
 import Foundation
 import Observation
 import enum Recognition.Direction
@@ -15,9 +14,14 @@ final class BoundActions {
     private let systemGestures: SystemGestures
     private var actions: [Gesture: Action]
 
-    init(defaults: UserDefaults, systemGestures: SystemGestures) {
+    /// Told by the settings store whenever it moves. With the switch off the engine fires a count
+    /// of one, so a binding on a deeper tap is kept and never runs.
+    var isMultiTapOn: Bool
+
+    init(defaults: UserDefaults, systemGestures: SystemGestures, isMultiTapOn: Bool) {
         self.defaults = defaults
         self.systemGestures = systemGestures
+        self.isMultiTapOn = isMultiTapOn
         actions = Self.load(from: defaults)
     }
 
@@ -27,19 +31,36 @@ final class BoundActions {
         case running(Action)
         /// Something is bound but macOS has the gesture, through this option, so nothing runs.
         case withheld(by: SystemGesture)
+        /// Something is bound on a row the Multiple taps switch has taken off the page. Kept, and
+        /// running again once the switch is back on.
+        case hidden
+
+        var isRunning: Bool {
+            if case .running = self { true } else { false }
+        }
 
         var isWithheld: Bool {
             if case .withheld = self { true } else { false }
         }
     }
 
-    /// The answer for a gesture: running, withheld, or nil for nothing bound.
+    /// The answer for a gesture, or nil for nothing bound. Hidden before withheld: a gesture the
+    /// engine never fires is withheld from nobody.
     func status(of gesture: Gesture) -> Status? {
         guard let action = actions[gesture] else { return nil }
+        if isHidden(gesture) { return .hidden }
         if let owner = systemGestures.owner(of: gesture) {
             return .withheld(by: owner)
         }
         return .running(action)
+    }
+
+    /// Whether the switch has taken the gesture's row off its page, read from the same boxes the
+    /// page draws.
+    private func isHidden(_ gesture: Gesture) -> Bool {
+        OfferedGestures.boxes(fingers: gesture.fingers).contains {
+            $0.gestures.contains(gesture) && !$0.shown(isMultiTapOn: isMultiTapOn).contains(gesture)
+        }
     }
 
     /// What is bound to a gesture, and how it is changed.
@@ -87,76 +108,5 @@ final class BoundActions {
             }
         }
         return loaded
-    }
-
-    // MARK: - The stored shape
-
-    private enum Field {
-        static let kind = "kind"
-        static let key = "key"
-        static let modifiers = "modifiers"
-        static let modifier = "modifier"
-        static let mediaKey = "mediaKey"
-        static let name = "name"
-        static let url = "url"
-    }
-
-    private enum Kind {
-        static let keyCombination = "keyCombination"
-        static let modifier = "modifier"
-        static let mediaKey = "mediaKey"
-        static let middleClick = "middleClick"
-        static let runShortcut = "runShortcut"
-        static let openApp = "openApp"
-        static let openURL = "openURL"
-    }
-
-    static func stored(_ action: Action) -> [String: Any] {
-        switch action {
-        case let .keyCombination(combination):
-            [Field.kind: Kind.keyCombination,
-             Field.key: Int(combination.key),
-             Field.modifiers: combination.modifiers.rawValue]
-        case let .modifier(modifier):
-            [Field.kind: Kind.modifier, Field.modifier: modifier.rawValue]
-        case let .mediaKey(mediaKey):
-            [Field.kind: Kind.mediaKey, Field.mediaKey: mediaKey.rawValue]
-        case .middleClick:
-            [Field.kind: Kind.middleClick]
-        case let .runShortcut(name):
-            [Field.kind: Kind.runShortcut, Field.name: name]
-        case let .openApp(url):
-            [Field.kind: Kind.openApp, Field.url: url.absoluteString]
-        case let .openURL(url):
-            [Field.kind: Kind.openURL, Field.url: url.absoluteString]
-        }
-    }
-
-    /// Anything that does not read back whole is nothing bound, and leaves its neighbours alone.
-    static func action(from stored: [String: Any]) -> Action? {
-        switch stored[Field.kind] as? String {
-        case Kind.keyCombination:
-            guard let key = stored[Field.key] as? Int, let modifiers = stored[Field.modifiers] as? Int
-            else { return nil }
-            return .keyCombination(KeyCombination(
-                key: CGKeyCode(truncatingIfNeeded: key),
-                modifiers: KeyCombination.Modifiers(rawValue: modifiers)))
-        case Kind.modifier:
-            return (stored[Field.modifier] as? String)
-                .flatMap(Action.ModifierKey.init(rawValue:)).map(Action.modifier)
-        case Kind.mediaKey:
-            return (stored[Field.mediaKey] as? String)
-                .flatMap(Action.MediaKey.init(rawValue:)).map(Action.mediaKey)
-        case Kind.middleClick:
-            return .middleClick
-        case Kind.runShortcut:
-            return (stored[Field.name] as? String).map(Action.runShortcut)
-        case Kind.openApp:
-            return (stored[Field.url] as? String).flatMap(URL.init(string:)).map(Action.openApp)
-        case Kind.openURL:
-            return (stored[Field.url] as? String).flatMap(URL.init(string:)).map(Action.openURL)
-        default:
-            return nil
-        }
     }
 }

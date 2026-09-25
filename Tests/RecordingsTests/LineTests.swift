@@ -38,9 +38,7 @@ import Testing
     @Test func aLineIsToldApartByAKeyItHasAndTheOthersDoNot() throws {
         let trackpad = try Line.data(of: Line.Trackpad(at: 1, height: 110, trackpad: 1, width: 156))
         let report = try Line.data(of: Line.Report(at: 1, trackpad: 1, touches: []))
-        let mark = try Line.data(of: Line.Mark(
-            at: 1, mark: "marked", after: 0.2, reason: nil, fingers: nil, taps: nil, direction: nil
-        ))
+        let mark = try Line.data(of: Line.Mark(at: 1, mark: "marked", after: 0.2))
 
         #expect(isTrackpad(try Line.from(trackpad)))
         #expect(isReport(try Line.from(report)))
@@ -67,23 +65,19 @@ import Testing
         {"at":1.5,"touches":[{"identity":2,"phase":"began","x":0.5,"y":0.25}],"trackpad":1}
         """#)
 
-        let mark = try Line.data(of: Line.Mark(
-            at: 2, mark: "gesture", after: nil, reason: nil, fingers: 3, taps: 2, direction: nil
-        ))
+        let mark = try Line.data(of: Line.Mark(at: 2, mark: "gesture", fingers: 3, taps: 2))
         #expect(String(decoding: mark, as: UTF8.self) == #"""
         {"at":2,"fingers":3,"mark":"gesture","taps":2}
         """#)
 
         let swipe = try Line.data(of: Line.Mark(
-            at: 2.5, mark: "gesture", after: nil, reason: nil, fingers: 3, taps: nil, direction: "left"
+            at: 2.5, mark: "gesture", fingers: 3, direction: "left"
         ))
         #expect(String(decoding: swipe, as: UTF8.self) == #"""
         {"at":2.5,"direction":"left","fingers":3,"mark":"gesture"}
         """#)
 
-        let marked = try Line.data(of: Line.Mark(
-            at: 3, mark: "marked", after: 0.43, reason: nil, fingers: nil, taps: nil, direction: nil
-        ))
+        let marked = try Line.data(of: Line.Mark(at: 3, mark: "marked", after: 0.43))
         #expect(String(decoding: marked, as: UTF8.self) == #"""
         {"after":0.43,"at":3,"mark":"marked"}
         """#)

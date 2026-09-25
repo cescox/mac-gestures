@@ -72,9 +72,7 @@ import struct Recognition.Thresholds
     @Test func aChangeIsSavedAndLoadsBackUnchanged() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        let store = SettingsStore(
-            defaults: suite.defaults, loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
-            pushLogging: { _ in }, pushRecording: { _ in })
+        let store = SettingsStore(on: suite.defaults)
 
         var changed = Settings()
         changed.thresholds.togetherInterval = 0.1
@@ -95,9 +93,7 @@ import struct Recognition.Thresholds
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
-        _ = SettingsStore(
-            defaults: suite.defaults, loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
-            pushLogging: { _ in }, pushRecording: { _ in })
+        _ = SettingsStore(on: suite.defaults)
 
         #expect(suite.stored.isEmpty)
     }
@@ -110,13 +106,8 @@ import struct Recognition.Thresholds
         var thresholdPushes = 0
         var loggingPushes: [Bool] = []
         let store = SettingsStore(
-            defaults: suite.defaults,
-            loaded: Settings(),
-            pushThresholds: { _ in thresholdPushes += 1 },
-            pushOn: { _ in },
-            pushLogging: { loggingPushes.append($0) },
-            pushRecording: { _ in }
-        )
+            on: suite.defaults, pushThresholds: { _ in thresholdPushes += 1 },
+            pushLogging: { loggingPushes.append($0) })
 
         var changed = Settings()
         changed.thresholds.multiTapInterval = 0.5
@@ -138,13 +129,8 @@ import struct Recognition.Thresholds
         var loggingPushes = 0
         var recordingPushes: [Bool] = []
         let store = SettingsStore(
-            defaults: suite.defaults,
-            loaded: Settings(),
-            pushThresholds: { _ in },
-            pushOn: { _ in },
-            pushLogging: { _ in loggingPushes += 1 },
-            pushRecording: { recordingPushes.append($0) }
-        )
+            on: suite.defaults, pushLogging: { _ in loggingPushes += 1 },
+            pushRecording: { recordingPushes.append($0) })
 
         var changed = Settings()
         changed.isRecording = true
@@ -168,14 +154,7 @@ import struct Recognition.Thresholds
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var pushed: Thresholds?
-        let store = SettingsStore(
-            defaults: suite.defaults,
-            loaded: Settings(),
-            pushThresholds: { pushed = $0 },
-            pushOn: { _ in },
-            pushLogging: { _ in },
-            pushRecording: { _ in }
-        )
+        let store = SettingsStore(on: suite.defaults, pushThresholds: { pushed = $0 })
 
         var changed = Settings()
         changed.thresholds.multiTapInterval = 0.5
@@ -188,14 +167,7 @@ import struct Recognition.Thresholds
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var pushed: Thresholds?
-        let store = SettingsStore(
-            defaults: suite.defaults,
-            loaded: Settings(),
-            pushThresholds: { pushed = $0 },
-            pushOn: { _ in },
-            pushLogging: { _ in },
-            pushRecording: { _ in }
-        )
+        let store = SettingsStore(on: suite.defaults, pushThresholds: { pushed = $0 })
 
         var changed = Settings()
         changed.thresholds.isMultiTapOn = false
@@ -205,19 +177,30 @@ import struct Recognition.Thresholds
         #expect(suite.stored.keys.sorted() == ["isMultiTapOn"])
     }
 
+    @Test func switchingMultipleTapsTellsTheBindingsOnlyWhenItMoves() {
+        let suite = DefaultsSuite.fresh()
+        defer { suite.remove() }
+        var multiTapPushes: [Bool] = []
+        let store = SettingsStore(on: suite.defaults, pushMultiTap: { multiTapPushes.append($0) })
+
+        var changed = Settings()
+        changed.thresholds.multiTapInterval = 0.5
+        store.settings = changed
+        #expect(multiTapPushes.isEmpty)
+
+        changed.thresholds.isMultiTapOn = false
+        store.settings = changed
+        #expect(multiTapPushes == [false])
+    }
+
     @Test func switchingTheAppOffTellsOnlyListening() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var thresholdPushes = 0
         var onPushes: [Bool] = []
         let store = SettingsStore(
-            defaults: suite.defaults,
-            loaded: Settings(),
-            pushThresholds: { _ in thresholdPushes += 1 },
-            pushOn: { onPushes.append($0) },
-            pushLogging: { _ in },
-            pushRecording: { _ in }
-        )
+            on: suite.defaults, pushThresholds: { _ in thresholdPushes += 1 },
+            pushOn: { onPushes.append($0) })
 
         var changed = Settings()
         changed.isOn = false
@@ -232,9 +215,7 @@ import struct Recognition.Thresholds
     @Test func onlyTheChangedKeyIsWritten() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        let store = SettingsStore(
-            defaults: suite.defaults, loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
-            pushLogging: { _ in }, pushRecording: { _ in })
+        let store = SettingsStore(on: suite.defaults)
 
         var changed = Settings()
         changed.thresholds.multiTapInterval = 0.5
@@ -248,14 +229,7 @@ import struct Recognition.Thresholds
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         var pushed = false
-        let store = SettingsStore(
-            defaults: suite.defaults,
-            loaded: Settings(),
-            pushThresholds: { _ in pushed = true },
-            pushOn: { _ in },
-            pushLogging: { _ in },
-            pushRecording: { _ in }
-        )
+        let store = SettingsStore(on: suite.defaults, pushThresholds: { _ in pushed = true })
 
         store.settings = Settings()
 

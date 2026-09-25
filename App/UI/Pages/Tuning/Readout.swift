@@ -8,26 +8,27 @@ import SwiftUI
 /// flight is left standing: the stream drops it without a report, and the next recognition replaces
 /// it.
 struct Readout: View {
-    let monitor: TrackpadMonitor
-    let reported: Reported
-    let listening: Listening
+    @Environment(TrackpadMonitor.self) private var monitor
+    @Environment(Reported.self) private var reported
+    @Environment(Listening.self) private var listening
 
-    /// What the line is saying. Replaced by each recognition, by `idleTimeout`, and by `listening`
-    /// switching: a verdict left standing would read as current when it is not.
-    @State private var statement: Statement
+    /// Nil only until the line first appears. Replaced by each recognition, `idleTimeout` and
+    /// `listening`.
+    @State private var told: Statement?
 
-    /// Quick enough that the two are never both legible: a crossfade a reader can read through is a
-    /// double image.
-    private static let crossfades: TimeInterval = 0.12
-    private static let idleTimeout: Duration = .seconds(3)
+    /// Short enough that the two statements are never both legible. Shared with onboarding.
+    static let crossfades: TimeInterval = 0.12
+    static let idleTimeout: Duration = .seconds(3)
 
-    /// Starts already disabled if `listening` is: a launch with the app off must not flash the
-    /// invitation first.
-    init(monitor: TrackpadMonitor, reported: Reported, listening: Listening) {
-        self.monitor = monitor
-        self.reported = reported
-        self.listening = listening
-        _statement = State(initialValue: listening.isListening ? .invitation : Self.disabled())
+    private var statement: Statement {
+        told ?? opening
+    }
+
+    /// Pinned as the line appears; a later switch then crossfades instead of rewriting in place.
+    private var opening: Statement {
+        Statement(
+            said: .distantPast, heard: .distantPast,
+            reading: listening.isListening ? .invitation : .disabled)
     }
 
     var body: some View {
@@ -40,6 +41,7 @@ struct Readout: View {
         }
         .frame(maxWidth: .infinity, alignment: .center)
         .animation(.easeInOut(duration: Self.crossfades), value: statement.said)
+        .onAppear { told = told ?? opening }
         .onChange(of: reported.count) { _, _ in
             if let outcome = reported.latest { heard(outcome) }
         }
@@ -48,12 +50,12 @@ struct Readout: View {
             guard !statement.reading.isStanding else { return }
             try? await Task.sleep(for: Self.idleTimeout)
             // Asked again inside: cancellation may lose the race with the switch.
-            if !Task.isCancelled, listening.isListening { statement = .invitation }
+            if !Task.isCancelled, listening.isListening { told = .invitation }
         }
         // Overrides whatever the line was showing: once nothing can arrive, a stale verdict would
         // never be replaced. Re-enabling starts at the invitation.
         .onChange(of: listening.isListening) { _, isListening in
-            statement = isListening ? .invitation : Self.disabled()
+            told = isListening ? .invitation : Self.disabled()
         }
     }
 
@@ -64,7 +66,7 @@ struct Readout: View {
 
     /// The count so far comes from the monitor: the multi-tap rule is the engine's.
     func heard(_ outcome: Outcome) {
-        statement = statement.after(outcome, pending: monitor.pending?.gesture, at: Date())
+        told = statement.after(outcome, pending: monitor.pending?.gesture, at: Date())
     }
 
     /// Not `private`, so a render test can check its height and one-line rules.

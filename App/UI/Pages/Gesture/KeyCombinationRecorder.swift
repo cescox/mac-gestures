@@ -10,28 +10,19 @@ struct KeyCombinationRecorder: NSViewRepresentable {
 
     /// Which input picked it, if it should take the keyboard on appearing; also where the keyboard
     /// goes after.
-    let pickedWith: ActionPicker.Input?
+    let pickedWith: Input?
 
     let recorded: @MainActor (KeyCombination) -> Void
 
     func makeNSView(context: Context) -> RecordingField {
-        let field = RecordingField()
-        field.recorded = { context.coordinator.recorded?($0) }
-        return field
+        RecordingField()
     }
 
+    /// Handed over on every render, or the field would call a stale closure.
     func updateNSView(_ field: RecordingField, context: Context) {
-        context.coordinator.recorded = recorded
+        field.recorded = recorded
         field.combination = combination
         field.pickedWith = pickedWith
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    /// Holds the closure apart from the view: the struct is rebuilt on every render, so a captured
-    /// one would keep calling the render it was made in.
-    @MainActor final class Coordinator {
-        var recorded: (@MainActor (KeyCombination) -> Void)?
     }
 
     static let waiting = String(
@@ -109,11 +100,14 @@ final class RecordingField: NSTextField {
         return resigned
     }
 
-    var pickedWith: ActionPicker.Input?
+    /// Set on every render; taking the keyboard once keeps the next render from re-arming.
+    var pickedWith: Input? {
+        get { focus.asked }
+        set { focus.asked = newValue }
+    }
 
-    /// Once: arming again would take the keyboard back from where the person moved on, and the
-    /// render after a recording would hide the combination just taken behind *Press keys…*.
-    private var hasArmed = false
+    /// The keyboard's whenever focus arrives, until a click or an arming says otherwise.
+    private var focus = Focus()
 
     /// Accepting also puts it on Tab's path; disabled, it is off the path and refuses a click.
     override var acceptsFirstResponder: Bool { isEnabled }
@@ -130,7 +124,6 @@ final class RecordingField: NSTextField {
         NSBezierPath(roundedRect: bounds, xRadius: Self.corner, yRadius: Self.corner).fill()
     }
 
-    /// Armed on landing in a window: a render is too early to be first responder in.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         if let pickedWith { arm(pickedWith: pickedWith) }
@@ -147,9 +140,9 @@ final class RecordingField: NSTextField {
         super.viewWillMove(toWindow: newWindow)
     }
 
-    func arm(pickedWith input: ActionPicker.Input) {
-        guard !hasArmed, let window else { return }
-        hasArmed = true
+    func arm(pickedWith input: Input) {
+        focus.asked = input
+        guard let window, let input = focus.take() else { return }
         listen(in: window, focusArrivingWith: input)
     }
 
@@ -157,25 +150,21 @@ final class RecordingField: NSTextField {
     /// keys typed elsewhere would be taken.
     override func mouseDown(with event: NSEvent) {
         guard window?.firstResponder === self else { return }
-        focusArrivedWith = .pointer
+        focus.arrivedWith = .pointer
         listening = true
     }
 
     /// Listening only once first responder: a window can refuse, and listening without it would
     /// take keys typed elsewhere.
-    private func listen(in window: NSWindow, focusArrivingWith input: ActionPicker.Input) {
+    private func listen(in window: NSWindow, focusArrivingWith input: Input) {
         if window.makeFirstResponder(self) {
-            focusArrivedWith = input
+            focus.arrivedWith = input
             listening = true
         }
     }
 
-    /// What the focus arrived with: how the keyboard arrived is how it is given back. A take after
-    /// a click hands the focus back; after the keyboard it keeps it, so Tab moves on.
-    private var focusArrivedWith = ActionPicker.Input.keyboard
-
     override func becomeFirstResponder() -> Bool {
-        focusArrivedWith = .keyboard
+        focus.arrivedWith = nil
         return super.becomeFirstResponder()
     }
 
@@ -203,7 +192,7 @@ final class RecordingField: NSTextField {
     /// Stops listening at once: while listening every combination is swallowed, ⌘Q included.
     private func take(_ event: NSEvent) {
         listening = false
-        if focusArrivedWith == .pointer { window?.makeFirstResponder(nil) }
+        if focus.givesTheKeyboardBack { window?.makeFirstResponder(nil) }
         recorded?(KeyCombination(key: event.keyCode, modifiers: .init(event.modifierFlags)))
     }
 }

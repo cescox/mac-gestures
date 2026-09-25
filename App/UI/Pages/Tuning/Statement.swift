@@ -65,7 +65,7 @@ struct Statement {
     var words: String {
         switch reading {
         case let .counting(gesture), let .fired(gesture):
-            Self.joined(Fingers.label(gesture.fingers), gesture.label)
+            gesture.name
         case .invitation:
             String(
                 localized: "Tap or swipe to try it out",
@@ -88,18 +88,6 @@ struct Statement {
         }
     }
 
-    private static func joined(_ fingers: String, _ did: String) -> String {
-        String(
-            localized: "\(fingers) · \(did)",
-            comment: """
-                Two halves of a gesture joined on one line, as "3 Fingers · 2 Taps" or "3 Fingers \
-                · Swipe Left" on Tuning's readout. Both values arrive already worded, so only \
-                the separator is yours. The key is the format itself, so anything else joining \
-                two values this way shares it.
-                """
-        )
-    }
-
     /// The engine reports this only where travel is the whole reason.
     private static func sentence(for distance: Millimetres) -> String {
         String(
@@ -107,7 +95,8 @@ struct Statement {
             comment: """
                 Tuning's readout when a tap was refused for moving too far, with how far the \
                 fingers actually went in millimetres — for example "Your fingers moved 18 mm — \
-                too far for a tap". Finger drift's caption echoes this wording.
+                too far for a tap". The limit they went past is Finger drift, the slider behind \
+                Advanced.
                 """
         )
     }

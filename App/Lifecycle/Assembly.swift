@@ -1,6 +1,5 @@
 import AppKit
 import Clocks
-import Logging
 import Recognition
 import Recordings
 import Trackpads
@@ -22,21 +21,13 @@ final class Assembly {
     let summary: StatusMenuDebug?
     /// Nil in a release build, and when Application Support cannot be reached.
     let recording: Recording.Writer?
+    let onboarding: Onboarding?
     /// The keys that mark the recording from anywhere; held only so the monitors stay installed.
     private var marker: Any?
 
     private let log: TrackpadLog
     /// Held because the monitor's outcome closure calls it; nothing else reaches it.
     private let performer: Performer
-    /// Whether the permission was stopping the app at launch. Read once: only `start()` judges by
-    /// it.
-    private let isDeniedAtLaunch: Bool
-    /// True once in the app's life on this Mac. Asked here because asking records the answer.
-    private let isFirstLaunch: Bool
-
-    /// Whether the permission sheet has been raised yet this run: owed once per run, not per
-    /// window.
-    private var permissionSheetShown = false
 
     /// The settings window while it is open, and nothing between times. Built on the first ask,
     /// since most launches of a login item never open it.
@@ -91,10 +82,11 @@ final class Assembly {
 
         // Which gestures macOS has, before the store that answers by it. The same object the window
         // gets, so a gesture withheld and a page saying why cannot disagree.
-        systemGestures = SystemGestures(
-            trackpad: SystemGestures.builtInTrackpadDomain, dock: SystemGestures.dockDomain)
+        systemGestures = SystemGestures()
         // Before the monitor, because its outcome closure is where a gesture is performed from.
-        boundActions = BoundActions(defaults: .standard, systemGestures: systemGestures)
+        boundActions = BoundActions(
+            defaults: .standard, systemGestures: systemGestures,
+            isMultiTapOn: loaded.thresholds.isMultiTapOn)
 
         // Captured as locals, here and below: a closure that captured `self` would be one the
         // monitor holds and this holds back.
@@ -132,36 +124,19 @@ final class Assembly {
             summary?.record(outcome)
         }
 
-        // First of the pair, because `Listening` below asks it whether it may start. The launch
-        // read is taken here and never again: it is honest only in a process that has just started.
-        // A debug build can be told to answer no, for every read, so a refusal is not contradicted
-        // by the next one.
-        #if DEBUG
-        let refused =
-            ProcessInfo.processInfo.environment[AccessibilityPermission.refusalVariable] != nil
-        #else
-        let refused = false
-        #endif
-        permission = AccessibilityPermission(
-            isTrusted: refused ? false : AccessibilityPermission.readTheSystem(),
-            ask: {
-                if refused { return false }
-                return await PermissionChecker.check()
-            },
-            clock: Clock()
-        )
+        // Before `Listening`, which reads it: the launch read is honest only in a just-started
+        // process.
+        permission = AccessibilityPermission.live()
 
         // `isOn` starts wherever the store says: a relaunch with the switch left off must not
-        // attempt the tap. `isAllowed` is asked at every attempt, so switching the app on while
-        // macOS has allowed nothing creates no tap either.
+        // attempt the tap.
         let monitor = trackpadMonitor
-        let permission = permission
         listening = Listening(
             start: { monitor.start() },
             stop: { monitor.stop() },
             clock: Clock(),
             isOn: loaded.isOn,
-            isAllowed: { permission.isTrusted }
+            permission: permission
         )
 
         // Built after `listening` so it can push into it: the store is what tells `Listening` when
@@ -171,25 +146,25 @@ final class Assembly {
             defaults: .standard,
             loaded: loaded,
             pushThresholds: { monitor.set(thresholds: $0) },
-            pushOn: { listening.isOn = $0 },
+            pushMultiTap: { boundActions.isMultiTapOn = $0 },
+            pushOn: { $0 ? listening.switchOn() : listening.switchOff() },
             pushLogging: { log.isOn = $0 },
             pushRecording: { recording?.isOn = $0 }
         )
 
-        // The second loop closed: `listening` asks the permission whether it may start, and this is
-        // how it hears that the answer turned yes.
-        permission.whenGranted = listening.permissionGranted
-
-        isDeniedAtLaunch = permission.isDenied(whileOn: listening)
-        isFirstLaunch = FirstLaunch.isThis(.standard)
+        // Decided once, here; a window opened later in the run shows the banner instead.
+        onboarding = Onboarding(
+            permission: permission, isOn: loaded.isOn, boundActions: boundActions,
+            systemGestures: systemGestures, defaults: .standard,
+            bringToFront: { NSApp.takeTheForeground() })
     }
 
-    /// Puts the tap in the run loop, and opens the window if this launch should. Last,
-    /// deliberately: the tap reaches the run loop only once everything it reports to has been
-    /// built. `Listening` refuses the tap without a grant. The claimed counts reach the monitor
-    /// before the tap, and when they move.
+    /// Puts the tap in the run loop, and opens the window if this launch owes an onboarding. Last:
+    /// the tap must reach the run loop only once everything its events arrive at has been built.
+    /// The tap is attempted unconditionally and `Listening` refuses it: a tap created without a
+    /// grant raises the Input Monitoring prompt.
     func start() {
-        if isFirstLaunch || isDeniedAtLaunch {
+        if onboarding != nil {
             showSettings()
         }
         onEveryChange(self) { assembly in
@@ -200,28 +175,16 @@ final class Assembly {
     }
 
     func showSettings() {
-        if settings == nil {
-            settings = Window(
-                listening: listening, permission: permission,
-                trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
-                boundActions: boundActions, systemGestures: systemGestures, recording: recording,
-                isPermissionSheetOwed: { [weak self] in self?.permissionSheetShown == false },
-                whenPermissionSheetShown: { [weak self] in self?.permissionSheetShown = true },
-                whenClosed: { [weak self] in
-                    self?.settings = nil
-                    // Back to the resting policy: the Dock icon belongs to the window, not the app.
-                    NSApp.setActivationPolicy(.accessory)
-                }
-            )
+        let window = settings ?? Window(
+            listening: listening, permission: permission,
+            trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
+            boundActions: boundActions, systemGestures: systemGestures, recording: recording,
+            whenClosed: { [weak self] in self?.settings = nil })
+        settings = window
+        window.show()
+        // After `show`, so the sheet arrives with the window, not under one still being built.
+        if let onboarding, onboarding.step != nil {
+            OnboardingSheet.raise(onboarding, over: window)
         }
-
-        // A real foreground app while the window is up: an accessory app owns neither the Dock icon
-        // nor the menu bar.
-        NSApp.setActivationPolicy(.regular)
-        settings?.show()
-    }
-
-    func allow() {
-        AccessibilityPermission.allow()
     }
 }

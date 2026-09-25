@@ -42,11 +42,9 @@ import Testing
     /// recording itself, and arming on that one would hide the combination just taken behind *Press
     /// keys…*.
     @Test func itTakesTheKeyboardWhenItLandsInAWindowAndNotAgainAfterRecording() {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false)
         let field = RecordingField()
         field.pickedWith = .pointer
+        let window = NSWindow.parking(NSView())
         #expect(window.firstResponder !== field, "nothing to be first responder in yet")
 
         window.contentView?.addSubview(field)
@@ -208,7 +206,7 @@ import Testing
     }
 
     @Test func aRecorderRemovedWhileListeningDropsTheFocus() {
-        for input in [ActionPicker.Input.pointer, .keyboard] {
+        for input in [Input.pointer, .keyboard] {
             let (window, field) = aFieldInAWindow()
             let next = NSTextField(string: "next")
             window.contentView?.addSubview(next)
@@ -378,13 +376,8 @@ import Testing
         field.mouseDown(with: click)
     }
 
-    /// A real window, because first responder is a window's to hand out. Never ordered on screen.
     private func aFieldInAWindow() -> (NSWindow, RecordingField) {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 100, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false)
         let field = RecordingField()
-        window.contentView?.addSubview(field)
-        return (window, field)
+        return (.parking(field), field)
     }
 }

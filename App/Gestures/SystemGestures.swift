@@ -3,16 +3,12 @@ import Observation
 import enum Recognition.Gesture
 
 /// Which of the app's gestures macOS is acting on right now: which option owns a gesture, or nil.
-/// Read from the setting System Settings writes and observed through the same `UserDefaults`, so
-/// what is watched and what is read cannot come apart. `owner(of:)` is a lookup, never a read:
-/// it runs for every gesture emitted and on every page redraw.
+/// Read from the settings System Settings writes, and observed through the same `UserDefaults`,
+/// so what is watched and what is read cannot come apart. The Dock's domain holds each vertical
+/// option's switch. `owner(of:)` is a lookup on held values, never a read.
 @MainActor
 @Observable
 final class SystemGestures {
-    /// The preference domain System Settings writes the built-in trackpad's options to.
-    static let builtInTrackpadDomain = "com.apple.AppleMultitouchTrackpad"
-    static let dockDomain = "com.apple.dock"
-
     private let entries: [SystemGesture]
     /// Absent for a key that is unset or holds anything else, so only an entry's own on-value
     /// matches.
@@ -24,7 +20,11 @@ final class SystemGestures {
     @ObservationIgnored private let dock: UserDefaults
     @ObservationIgnored private var watches: [Watch] = []
 
-    init(entries: [SystemGesture] = SystemGesture.allCases, trackpad: String, dock: String) {
+    init(
+        entries: [SystemGesture] = SystemGesture.allCases,
+        trackpad: String = "com.apple.AppleMultitouchTrackpad",
+        dock: String = "com.apple.dock"
+    ) {
         self.entries = entries
         self.trackpad = UserDefaults(suiteName: trackpad)!
         self.dock = UserDefaults(suiteName: dock)!

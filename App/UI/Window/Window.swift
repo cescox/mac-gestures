@@ -18,19 +18,16 @@ final class Window: NSWindowController {
         static let sidebarThickness: CGFloat = 215
     }
 
-    /// The frame is remembered across launches; the divider is not.
-    private static let frameName = NSWindow.FrameAutosaveName("Window")
-
+    // The objects every hosted view reads, put into the environment by `host(_:)`.
     private let listening: Listening
     private let permission: AccessibilityPermission
+    private let trackpadMonitor: TrackpadMonitor
+    private let reported: Reported
     private let settingsStore: SettingsStore
-    /// Asked rather than held: a run can have more than one window.
-    private let isPermissionSheetOwed: @MainActor () -> Bool
-    private let whenPermissionSheetShown: @MainActor () -> Void
-    /// The sheet while it is up. Dropping it ends the watch that took it down.
-    private var permissionSheet: PermissionSheet.Raised?
-    /// The on/off switch, held so it can follow `isOn`: the status menu may have written it.
-    private let onOff = SwitchItem()
+    private let boundActions: BoundActions
+    private let systemGestures: SystemGestures
+    private let recording: Recording.Writer?
+    private let onOff: SwitchItem
     private let split: NSSplitViewController
     private let selection: Selection
     private let whenClosed: @MainActor () -> Void
@@ -44,19 +41,19 @@ final class Window: NSWindowController {
         boundActions: BoundActions,
         systemGestures: SystemGestures,
         recording: Recording.Writer?,
-        isPermissionSheetOwed: @escaping @MainActor () -> Bool,
-        whenPermissionSheetShown: @escaping @MainActor () -> Void,
         whenClosed: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
         self.permission = permission
+        self.trackpadMonitor = trackpadMonitor
+        self.reported = reported
         self.settingsStore = settingsStore
-        self.isPermissionSheetOwed = isPermissionSheetOwed
-        self.whenPermissionSheetShown = whenPermissionSheetShown
+        self.boundActions = boundActions
+        self.systemGestures = systemGestures
+        self.recording = recording
         self.whenClosed = whenClosed
-        // A local too: the helper below captures it before `self` is whole.
-        let selection = Selection()
-        self.selection = selection
+        self.selection = Selection()
+        onOff = SwitchItem(OnOffSwitch(listening: listening, settingsStore: settingsStore))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
@@ -67,20 +64,16 @@ final class Window: NSWindowController {
             defer: false
         )
 
-        // Each pane is hosted with the shared objects in its environment. A hosting controller has
-        // an environment of its own, so what is set on one never reaches the other.
-        func host(_ pane: some View) -> NSHostingController<some View> {
-            let hosted = NSHostingController(
-                rootView: pane.environment(selection).environment(boundActions).environment(systemGestures))
-            // Or each controller's own preferred size outranks the window width and sidebar
-            // thickness.
-            hosted.sizingOptions = []
-            return hosted
-        }
-        let content = host(DetailPane(
-            trackpadMonitor: trackpadMonitor, reported: reported, listening: listening,
-            permission: permission, settingsStore: settingsStore, recording: recording))
-        let sidebar = host(Sidebar(settingsStore: settingsStore))
+        // No `autosaveName`: an autosave restores one stray drag over the thickness set below.
+        split = NSSplitViewController()
+
+        super.init(window: window)
+
+        let content = host(DetailPane())
+        let sidebar = host(Sidebar())
+        // Or each controller's own preferred size outranks the window width and sidebar thickness.
+        content.sizingOptions = []
+        sidebar.sizingOptions = []
         // On the panes, not the SwiftUI inside them: VoiceOver lands on the split item's wrapper.
         sidebar.view.setAccessibilityLabel(Sidebar.name)
 
@@ -92,8 +85,6 @@ final class Window: NSWindowController {
         sidebarItem.minimumThickness = Measured.sidebarThickness
         sidebarItem.maximumThickness = Measured.sidebarThickness
 
-        // No `autosaveName`: an autosave restores one stray drag over the thickness set below.
-        split = NSSplitViewController()
         split.addSplitViewItem(sidebarItem)
 
         split.addSplitViewItem(NSSplitViewItem(viewController: content))
@@ -111,8 +102,6 @@ final class Window: NSWindowController {
         // The width is fixed, so full screen would be this column with the display empty around it.
         window.collectionBehavior.insert(.fullScreenNone)
 
-        super.init(window: window)
-
         window.delegate = self
 
         let toolbar = NSToolbar(identifier: "Window")
@@ -121,12 +110,6 @@ final class Window: NSWindowController {
         toolbar.displayMode = .iconOnly
         window.toolbar = toolbar
 
-        // Mandatory: this window and the status menu each carry a switch, and the menu is rebuilt
-        // on every opening while this window stays open, so it must follow `isOn` as long as it
-        // exists.
-        onEveryChange(self) { window in
-            window.onOff.isOn = window.listening.isOn
-        }
         onEveryChange(self) { [content] window in
             let title = window.selection.page.title
             window.window?.title = title
@@ -139,67 +122,45 @@ final class Window: NSWindowController {
         // The default, kept explicit: the titlebar's material blurs a page scrolling under it.
         window.titlebarAppearsTransparent = false
 
-        // Centred first, so a launch with nothing remembered does not open in the corner.
-        window.center()
         shouldCascadeWindows = false
-        Self.forgetStaleTiling()
-        window.setFrameAutosaveName(Self.frameName)
-        window.setFrameUsingName(Self.frameName)
+        WindowFrame.restore(window)
         onOff.settle()
-    }
-
-    /// Drops the tiling macOS stores beside the frame once the frame shows a resize out of it: a
-    /// tiled window resized would still reopen in its tile. A frame shorter than the screen area it
-    /// was stored against has been resized; one at full height stays a tile. A value that is not
-    /// the frame's eight numbers is left alone.
-    static func forgetStaleTiling(in defaults: UserDefaults = .standard) {
-        let key = "NSWindow Frame \(frameName)"
-        guard let stored = defaults.string(forKey: key) else { return }
-        let fields = stored.split(separator: " ")
-        guard fields.count > 8 else { return }
-        let numbers = fields.prefix(8).compactMap { Double($0) }
-        // The frame's height against the height of the screen area it was stored against.
-        guard numbers.count == 8, numbers[3] < numbers[7] else { return }
-        defaults.set(fields.prefix(8).joined(separator: " "), forKey: key)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Raises the permission sheet, if this run still owes one.
-    ///
-    /// Marked shown when it goes up, not when dismissed: closing the window takes the sheet with
-    /// it. Only while the missing permission is stopping something.
-    private func presentThePermissionSheet() {
-        guard permissionSheet == nil, isPermissionSheetOwed(), let window else { return }
-
-        permissionSheet = PermissionSheet.Raised(
-            over: window, permission: permission, listening: listening,
-            whenEnded: { [weak self] in self?.permissionSheet = nil })
-        guard permissionSheet != nil else { return }
-        whenPermissionSheetShown()
+    /// Hosts `view` with every object a hosted view reads in its environment, which a hosting
+    /// controller does not inherit. Not `private`, so a sheet over the window is hosted here too.
+    func host(_ view: some View) -> NSHostingController<some View> {
+        NSHostingController(
+            rootView: view
+                .environment(selection)
+                .environment(listening)
+                .environment(permission)
+                .environment(trackpadMonitor)
+                .environment(reported)
+                .environment(settingsStore)
+                .environment(boundActions)
+                .environment(systemGestures)
+                .environment(\.recording, recording))
     }
 
-    /// Opens the window and brings it forward. Uses `ignoringOtherApps:` because
-    /// `NSApp.activate()` can leave it unfocused; it is not deprecated in any shipping release, and
-    /// `NSRunningApplication`'s equivalent has no effect. Nothing else may open the system's
-    /// permission dialog at launch: this window would come up in front of it.
+    /// Opens the window and brings it forward, taking activation for the reason
+    /// `takeTheForeground()` gives. Nothing else may open the system's permission dialog at launch:
+    /// this window would come up in front of it.
     func show() {
+        NSApp.setActivationPolicy(.regular)
         showWindow(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        presentThePermissionSheet()
-    }
-
-    /// Writes the store and nothing else: `SettingsStore` owns what "on" means, so this switch and
-    /// the status menu's agree.
-    @objc private func toggle(_ sender: NSSwitch) {
-        settingsStore.settings.isOn = sender.state == .on
+        NSApp.takeTheForeground()
     }
 }
 
 extension Window: NSWindowDelegate {
-    /// A close ends this object. The owner is told on the next run-loop turn: inline would free the
-    /// window while AppKit is still inside the close.
+    /// A close ends this object. Reported on the next run-loop turn, not inline, or it would be
+    /// freed while AppKit is still inside the close. The app returns to its resting policy: the
+    /// Dock icon belongs to the window.
     func windowWillClose(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
         DispatchQueue.main.async { [whenClosed] in whenClosed() }
     }
 }
@@ -221,8 +182,6 @@ extension Window: NSToolbarDelegate {
                 dividerIndex: 0
             )
         case .onOff:
-            onOff.switch.target = self
-            onOff.switch.action = #selector(toggle)
             let item = NSToolbarItem(itemIdentifier: identifier)
             item.view = onOff
             // No capsule behind it: a toolbar item draws one, and a switch already is one.
@@ -245,4 +204,10 @@ extension Window: NSToolbarDelegate {
 private extension NSToolbarItem.Identifier {
     static let trackingSeparator = NSToolbarItem.Identifier("trackingSeparator")
     static let onOff = NSToolbarItem.Identifier("onOff")
+}
+
+extension EnvironmentValues {
+    /// The recording General offers, or nil in a release build. An entry of its own: it is not
+    /// observable, so it cannot go in by type.
+    @Entry var recording: Recording.Writer?
 }

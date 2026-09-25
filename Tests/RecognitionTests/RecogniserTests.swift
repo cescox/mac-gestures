@@ -938,8 +938,8 @@ import Recognition
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
         let drift = Thresholds().drift.value
-        let atTheDrift = middleOfTheGlass.moved(by: way, times: drift)
-        let past = middleOfTheGlass.moved(by: way, times: drift + 0.5)
+        let atTheDrift = middleOfTheGlass + way * drift
+        let past = middleOfTheGlass + way * (drift + 0.5)
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         #expect(recogniser.read(stream.lands(1, 2, 3, at: atTheDrift), at: 0.030).isEmpty)
@@ -957,8 +957,8 @@ import Recognition
     @Test func aFingerThatLiftsBeforeTheCrossingIsStillOfTheSwipe() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
-        let partWay = middleOfTheGlass.moved(by: Displacement(dx: 0, dy: 2))
-        let past = middleOfTheGlass.moved(by: Displacement(dx: 0, dy: 10))
+        let partWay = middleOfTheGlass + Displacement(dx: 0, dy: 2)
+        let past = middleOfTheGlass + Displacement(dx: 0, dy: 10)
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         #expect(recogniser.read(stream.lands(1, 2, 3, at: partWay), at: 0.045).isEmpty)
@@ -975,7 +975,7 @@ import Recognition
     @Test func aFingerGoneLongerThanTheDropoutIntervalBeforeTheCrossingIsNotOfTheSwipe() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
-        let past = middleOfTheGlass.moved(by: Displacement(dx: 0, dy: 10))
+        let past = middleOfTheGlass + Displacement(dx: 0, dy: 10)
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         #expect(recogniser.read(stream.lifts(1), at: 0.060).isEmpty)
@@ -994,8 +994,8 @@ import Recognition
     @Test func aSwipeThatCrossesAsItsLastFingerLiftsStillFires() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
-        let partWay = middleOfTheGlass.moved(by: Displacement(dx: -2, dy: 0))
-        let past = middleOfTheGlass.moved(by: Displacement(dx: -10, dy: 0))
+        let partWay = middleOfTheGlass + Displacement(dx: -2, dy: 0)
+        let past = middleOfTheGlass + Displacement(dx: -10, dy: 0)
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         #expect(recogniser.read(stream.lands(1, 2, 3, at: partWay), at: 0.030).isEmpty)
@@ -1013,9 +1013,9 @@ import Recognition
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
         let thumb = Position(x: 30, y: 15)
-        let thumbAgain = thumb.moved(by: Displacement(dx: 0, dy: 12))
-        let past = middleOfTheGlass.moved(by: Displacement(dx: -10, dy: 0))
-        let further = past.moved(by: Displacement(dx: -10, dy: 0))
+        let thumbAgain = thumb + Displacement(dx: 0, dy: 12)
+        let past = middleOfTheGlass + Displacement(dx: -10, dy: 0)
+        let further = past + Displacement(dx: -10, dy: 0)
 
         _ = recogniser.read(stream.lands(9, at: thumb), at: 0)
         _ = recogniser.read(stream.lands(1, 2, 3) + stream.lifts(9), at: 1)
@@ -1035,20 +1035,20 @@ import Recognition
         var recogniser = Recogniser(thresholds: wide)
         var stream = Reporting()
         let thumb = Position(x: 30, y: 15)
-        let past = middleOfTheGlass.moved(by: Displacement(dx: -10, dy: 0))
+        let past = middleOfTheGlass + Displacement(dx: -10, dy: 0)
         var outcomes: [Outcome] = []
 
         _ = recogniser.read(stream.lands(9, at: thumb), at: 0)
         _ = recogniser.read(stream.lands(1, 2, 3) + stream.lifts(9), at: 1)
         _ = recogniser.read(stream.lands(1, 2, 3, at: past), at: 1.2)
         _ = recogniser.read(stream.lifts(1, 2, 3) + stream.lands(9, at: thumb), at: 1.3)
-        let drifted = recogniser.read(stream.lands(9, at: thumb.moved(by: Displacement(dx: 0, dy: 7))), at: 1.5)
+        let drifted = recogniser.read(stream.lands(9, at: thumb + Displacement(dx: 0, dy: 7)), at: 1.5)
         #expect(drifted.fired == [Gesture.swipe(fingers: 1, .up)])
 
         _ = recogniser.read(stream.lands(1, 2, 3) + stream.lifts(9), at: 2)
         _ = recogniser.read(stream.lands(1, 2, 3, at: past), at: 2.2)
-        outcomes += recogniser.read(stream.lifts(1, 2, 3) + stream.lands(9, at: thumb.moved(by: Displacement(dx: 0, dy: 3))), at: 2.3)
-        outcomes += recogniser.read(stream.lands(9, at: thumb.moved(by: Displacement(dx: 0, dy: 7))), at: 2.5)
+        outcomes += recogniser.read(stream.lifts(1, 2, 3) + stream.lands(9, at: thumb + Displacement(dx: 0, dy: 3)), at: 2.3)
+        outcomes += recogniser.read(stream.lands(9, at: thumb + Displacement(dx: 0, dy: 7)), at: 2.5)
         outcomes += recogniser.read(stream.lands(1, 2, 3) + stream.lifts(9), at: 2.6)
         outcomes += recogniser.read(stream.lifts(1, 2, 3, at: past), at: 2.9)
         outcomes += recogniser.everythingStillOwed()
@@ -1062,13 +1062,13 @@ import Recognition
         var stream = Reporting()
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
-        let mostlyRight = middleOfTheGlass.moved(by: Displacement(dx: 12, dy: 8))
+        let mostlyRight = middleOfTheGlass + Displacement(dx: 12, dy: 8)
         #expect(recogniser.read(stream.lands(1, 2, 3, at: mostlyRight), at: 0.050).fired
             == [Gesture.swipe(fingers: 3, .right)])
 
         _ = recogniser.read(stream.lifts(1, 2, 3), at: 0.080)
         _ = recogniser.read(stream.lands(4, 5, 6), at: 1)
-        let mostlyUp = middleOfTheGlass.moved(by: Displacement(dx: -8, dy: 12))
+        let mostlyUp = middleOfTheGlass + Displacement(dx: -8, dy: 12)
         #expect(recogniser.read(stream.lands(4, 5, 6, at: mostlyUp), at: 1.050).fired
             == [Gesture.swipe(fingers: 3, .up)])
     }
@@ -1080,14 +1080,14 @@ import Recognition
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         let swiped = recogniser.read(
-            stream.lands(1, 2, 3, at: middleOfTheGlass.moved(by: Displacement(dx: 15, dy: 0))), at: 0.050
+            stream.lands(1, 2, 3, at: middleOfTheGlass + Displacement(dx: 15, dy: 0)), at: 0.050
         )
         #expect(swiped.fired == [Gesture.swipe(fingers: 3, .right)])
 
-        let turned = middleOfTheGlass.moved(by: Displacement(dx: 15, dy: 40))
+        let turned = middleOfTheGlass + Displacement(dx: 15, dy: 40)
         #expect(recogniser.read(stream.lands(1, 2, 3, at: turned), at: 0.100).isEmpty)
         #expect(recogniser.read(stream.lifts(1), at: 0.120).isEmpty)
-        #expect(recogniser.read(stream.lands(2, 3, at: turned.moved(by: Displacement(dx: 0, dy: 20))), at: 0.150).isEmpty)
+        #expect(recogniser.read(stream.lands(2, 3, at: turned + Displacement(dx: 0, dy: 20)), at: 0.150).isEmpty)
         #expect(recogniser.read(stream.lifts(2, 3), at: 0.200).isEmpty)
         #expect(recogniser.everythingStillOwed().isEmpty)
     }
@@ -1095,7 +1095,7 @@ import Recognition
     @Test func aStrokeThatMovedTogetherExactlyTheDriftIsATap() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
-        let atTheDrift = middleOfTheGlass.moved(by: Displacement(dx: Thresholds().drift, dy: 0))
+        let atTheDrift = middleOfTheGlass + Displacement(dx: Thresholds().drift, dy: 0)
 
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         #expect(recogniser.read(stream.lands(1, 2, 3, at: atTheDrift), at: 0.030).isEmpty)
@@ -1118,7 +1118,7 @@ import Recognition
 
         _ = recogniser.read(stream.lands(4, 5, 6), at: 0.150)
         let swiped = recogniser.read(
-            stream.lands(4, 5, 6, at: middleOfTheGlass.moved(by: Displacement(dx: -15, dy: 0))), at: 0.200
+            stream.lands(4, 5, 6, at: middleOfTheGlass + Displacement(dx: -15, dy: 0)), at: 0.200
         )
         #expect(swiped.fired == [Gesture.swipe(fingers: 3, .left)])
         #expect(recogniser.pending == counted)
@@ -1140,7 +1140,7 @@ import Recognition
         _ = recogniser.read(stream.lands(4, at: Position(x: 20, y: 20)), at: 0.100)
         _ = recogniser.read(stream.lands(5), at: 0.200)
         let swiped = recogniser.read(
-            stream.lands(5, at: middleOfTheGlass.moved(by: Displacement(dx: -15, dy: 0))), at: 0.250
+            stream.lands(5, at: middleOfTheGlass + Displacement(dx: -15, dy: 0)), at: 0.250
         )
         #expect(swiped.fired == [Gesture.swipe(fingers: 1, .left)])
         _ = recogniser.read(stream.lifts(5), at: fires - Recogniser.dropoutInterval / 2)
@@ -1156,7 +1156,7 @@ import Recognition
         _ = recogniser.read(stream.lands(1, 2, 3), at: 0)
         #expect(recogniser.read(stream.lands(1, 2, 3), at: 0.500).isEmpty)
         let swiped = recogniser.read(
-            stream.lands(1, 2, 3, at: middleOfTheGlass.moved(by: Displacement(dx: 0, dy: -15))), at: 0.550
+            stream.lands(1, 2, 3, at: middleOfTheGlass + Displacement(dx: 0, dy: -15)), at: 0.550
         )
 
         #expect(swiped.fired == [Gesture.swipe(fingers: 3, .down)])
@@ -1170,7 +1170,7 @@ import Recognition
 
         _ = recogniser.read(stream.lands(1, 2), at: 0)
         let swiped = recogniser.read(
-            stream.lands(1, 2, at: middleOfTheGlass.moved(by: Displacement(dx: 0, dy: 15))), at: 0.050
+            stream.lands(1, 2, at: middleOfTheGlass + Displacement(dx: 0, dy: 15)), at: 0.050
         )
 
         #expect(swiped.fired == [Gesture.swipe(fingers: 2, .up)])
@@ -1182,7 +1182,7 @@ import Recognition
 
         _ = recogniser.read(stream.lands(1, at: Self.brush), at: 0)
         let slid = recogniser.read(
-            stream.lands(1, at: Self.brush.moved(by: Displacement(dx: 30, dy: 0))), at: 0.050
+            stream.lands(1, at: Self.brush + Displacement(dx: 30, dy: 0)), at: 0.050
         )
 
         #expect(slid.isEmpty)

@@ -2,22 +2,10 @@ import AppKit
 
 /// What the menu bar shows for the app: the picture, and the words behind it for anybody who cannot
 /// see it.
-/// Both read `situation`, so they stay in step and are testable with no status bar.
+/// Both are functions of `Listening.State`, so they stay in step and are testable with no status
+/// bar.
 @MainActor
 enum StatusIcon {
-    enum Situation {
-        case watching
-        case switchedOff
-        case denied
-    }
-
-    /// What the icon says. The permission outranks the switch: an app macOS is not allowing cannot
-    /// be fixed from here, and is worth the one mark.
-    static func situation(isOn: Bool, isTrusted: Bool) -> Situation {
-        guard isTrusted else { return .denied }
-        return isOn ? .watching : .switchedOff
-    }
-
     /// How faint the icon is drawn when the app is not watching.
     private static let faded: CGFloat = 0.40
 
@@ -59,17 +47,17 @@ enum StatusIcon {
 
     /// Three fingertips on a trackpad, faded when the app is not watching, under the mark that says
     /// why.
-    /// The outline is what makes it a trackpad rather than an ellipsis.
+    /// Full strength with no mark only when on and allowed; a tap not started yet counts.
     /// Drawn at one size whatever it says, so it never grows as its mark appears. A template image.
-    static func image(for situation: Situation) -> NSImage {
+    static func image(for state: Listening.State) -> NSImage {
         let image = NSImage(size: Self.size, flipped: false) { rect in
-            let ink = situation == .watching ? 1 : Self.faded
+            let ink = state == .switchedOff || state == .permissionMissing ? Self.faded : 1
             Self.trackpad(in: rect, ink: ink * Self.outlineInk)
             Self.fingertips(ink: ink)
-            switch situation {
-            case .watching: break
+            switch state {
+            case .watching, .notStarted: break
             case .switchedOff: Self.slash(in: rect)
-            case .denied: Self.badge(in: rect)
+            case .permissionMissing: Self.badge(in: rect)
             }
             return true
         }
@@ -125,20 +113,18 @@ enum StatusIcon {
     }
 
     /// What the icon says to somebody who cannot see it: the name while the app is working, the
-    /// name and the trouble while it is not.
-    /// It takes the switch and the permission, not a `Situation`: the mark says only that something
-    /// is wrong, the words say which.
-    static func spoken(isOn: Bool, isTrusted: Bool) -> String {
+    /// name and what is wrong while it is not.
+    /// The status menu's own state line, so the menu bar and the menu cannot word a state
+    /// differently.
+    static func spoken(for state: Listening.State) -> String {
         // The name alone: a string that is only the name has nothing to translate.
         let name = Bundle.main.name
-        let trouble: String? =
-            switch situation(isOn: isOn, isTrusted: isTrusted) {
-            case .watching: nil
-            case .switchedOff: StatusMenuHeader.switchedOff
-            case .denied: AccessibilityPermission.trouble
-            }
-        guard let trouble else { return name }
-        return Announcement.joined(name, trouble)
+        switch state {
+        case .watching, .notStarted:
+            return name
+        case .switchedOff, .permissionMissing:
+            return Announcement.joined(name, StatusMenuHeader.words(for: state))
+        }
     }
 
     /// Clears a channel through what is already drawn, then draws the mark into it. Mandatory: laid

@@ -9,7 +9,6 @@ import Trackpads
 @MainActor
 final class StatusItem {
     private let listening: Listening
-    private let permission: AccessibilityPermission
     /// Held because a menu does not keep its own delegate alive, and this menu is its own.
     private let menu: StatusMenu
 
@@ -21,19 +20,16 @@ final class StatusItem {
         settingsStore: SettingsStore,
         recording: Recording.Writer?,
         summary: StatusMenuDebug?,
-        showSettings: @escaping @MainActor () -> Void,
-        allowAccessibility: @escaping @MainActor () -> Void
+        showSettings: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
-        self.permission = permission
         menu = StatusMenu(
             listening: listening,
             permission: permission,
             settingsStore: settingsStore,
             recording: recording,
             summary: summary,
-            showSettings: showSettings,
-            allowAccessibility: allowAccessibility
+            showSettings: showSettings
         )
         item.menu = menu
 
@@ -41,14 +37,10 @@ final class StatusItem {
         onEveryChange(self) { statusItem in
             // The mark and the words together: one without the other reports trouble to half its
             // readers.
-            let image = StatusIcon.image(for: statusItem.situation)
-            image.accessibilityDescription = StatusIcon.spoken(
-                isOn: statusItem.listening.isOn, isTrusted: statusItem.permission.isTrusted)
+            let state = statusItem.listening.state
+            let image = StatusIcon.image(for: state)
+            image.accessibilityDescription = StatusIcon.spoken(for: state)
             statusItem.item.button?.image = image
         }
-    }
-
-    private var situation: StatusIcon.Situation {
-        StatusIcon.situation(isOn: listening.isOn, isTrusted: permission.isTrusted)
     }
 }

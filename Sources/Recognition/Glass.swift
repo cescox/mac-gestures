@@ -118,12 +118,12 @@ struct Glass {
     /// Marks and answers every stroke this report carried past the drift, once: the members
     /// remember it, so a finger lifting cannot regroup the rest. Grouped by landing alone, lifted
     /// members included. Landing time is not asked: fingers that rest past the tap window and then
-    /// move cross too. A palm-guard contact crosses nothing.
+    /// move cross too. A palm-guard stroke crosses nothing.
     private mutating func noteWhatSwiped(at now: Instant) -> [Stroke] {
         var swiped: [Stroke] = []
         for stroke in strokes(of: landingGroups)
         where (stroke.lifted == nil || stroke.lifted == now)
-            && !stroke.contacts.contains(where: landedInTheGuard)
+            && stroke.tapWindowCloses != nil
             && !stroke.contacts.contains(where: \.swiped)
             && stroke.displacement.distance > thresholds.drift {
             for index in contacts.indices
@@ -268,8 +268,7 @@ struct Glass {
         guard let landedAgain = contact.landedAgain, let lifted = contact.lifted,
             let lastLift = stroke.lifted
         else { return false }
-        return stroke.contacts.contains { abs($0.landed - landedAgain) <= thresholds.togetherInterval }
-            && abs(lifted - lastLift) <= thresholds.togetherInterval
+        return stroke.contacts.contains { together($0.landed, landedAgain) } && together(lifted, lastLift)
     }
 
     /// Whether a member of that ended stroke could yet be reported back as a dropout: a companion
@@ -328,14 +327,19 @@ struct Glass {
     /// its landings could span far more than the interval.
     private func ofOneStroke(_ a: Contact, _ b: Contact) -> Bool {
         guard let left = a.lifted, let right = b.lifted else { return false }
-        return landedTogether(a, b) && abs(left - right) <= thresholds.togetherInterval
+        return landedTogether(a, b) && together(left, right)
     }
 
     /// The landing half alone, for contacts that have not lifted. A contact that landed inside the
     /// palm guard is of no stroke: a brush arrives with the fingers and would be counted as one.
     private func landedTogether(_ a: Contact, _ b: Contact) -> Bool {
-        a.trackpad == b.trackpad && abs(a.landed - b.landed) <= thresholds.togetherInterval
+        a.trackpad == b.trackpad && together(a.landed, b.landed)
             && !landedInTheGuard(a) && !landedInTheGuard(b)
+    }
+
+    /// Whether two instants fall within the together interval of each other, either way round.
+    private func together(_ a: Instant, _ b: Instant) -> Bool {
+        abs(a - b) <= thresholds.togetherInterval
     }
 
     /// Returned in the order each group's first member appears, members in the order opened.

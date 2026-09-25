@@ -7,10 +7,11 @@ import Trackpads
 /// A draw cannot know when a tap stops being acknowledged, so this sleeps until then and looks
 /// again: one wake-up per tap.
 struct LivePad: View {
-    let monitor: TrackpadMonitor
-    let reported: Reported
-    /// What the engine is judging by, for the one part the pad draws: the palm guard.
-    let thresholds: Thresholds
+    let palmGuard: PalmGuard?
+    var glass: Pad.Glass = .full
+
+    @Environment(TrackpadMonitor.self) private var monitor
+    @Environment(Reported.self) private var reported
 
     /// When the pad last checked which taps had run out; only the wake-ups move it.
     @State private var now = Date()
@@ -21,7 +22,7 @@ struct LivePad: View {
 
         return Pad(
             dots: Self.dots(monitor.glass, acknowledged, date: monitor.date(of:)),
-            palmGuard: thresholds.palmGuard)
+            palmGuard: palmGuard, glass: glass)
             .task(id: acknowledged.map(\.at)) {
                 await lookAgain(
                     at: acknowledged.map { $0.at.addingTimeInterval(Pad.acknowledgement) })

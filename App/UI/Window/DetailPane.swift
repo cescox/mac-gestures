@@ -1,31 +1,23 @@
 import Recognition
-import Recordings
 import SwiftUI
-import Trackpads
 
 /// The window's detail pane: the page that is showing, and above it the banner while something is
 /// wrong.
 /// The banner sits outside the page's identity, so opening another page does not restart it.
 /// No `default:` case: a new `Page` must stop this compiling until its view exists.
 struct DetailPane: View {
-    let trackpadMonitor: TrackpadMonitor
-    let reported: Reported
-    let listening: Listening
-    let permission: AccessibilityPermission
-    let settingsStore: SettingsStore
-    /// General's alone, carried through here because this is the one view every page is opened
-    /// inside.
-    let recording: Recording.Writer?
-
     @Environment(Selection.self) private var selection
+    @Environment(AccessibilityPermission.self) private var permission
+    @Environment(Listening.self) private var listening
+    @Environment(SettingsStore.self) private var settingsStore
 
     var body: some View {
         // The stack's own gap is the whole distance from the strip to a page, whose first box is
         // flush.
         VStack {
-            // Shown whatever the switch says: a banner that left with the switch would hide the
-            // permission exactly when it is being read.
-            if !permission.isTrusted {
+            // The same state the menu bar reports, so the permission shows whatever the switch
+            // says.
+            if listening.state == .permissionMissing {
                 PermissionBanner()
             }
             opened
@@ -45,12 +37,9 @@ struct DetailPane: View {
                 multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
                 isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
         case .utility(.tuning):
-            TuningPage(
-                monitor: trackpadMonitor, reported: reported, listening: listening,
-                settingsStore: settingsStore
-            )
+            TuningPage()
         case .utility(.general):
-            GeneralPage(settingsStore: settingsStore, recording: recording)
+            GeneralPage()
         }
     }
 }

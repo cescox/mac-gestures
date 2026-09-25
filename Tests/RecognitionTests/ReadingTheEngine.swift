@@ -25,15 +25,7 @@ extension [Outcome] {
         compactMap { if case let .refused(stroke, _) = $0 { stroke } else { nil } }
     }
 
-    var instants: [Instant] {
-        map {
-            switch $0 {
-            case let .fired(_, at): at
-            case let .accepted(_, at): at
-            case let .refused(_, at): at
-            }
-        }
-    }
+    var instants: [Instant] { map(\.at) }
 
     /// Everything but one-finger swipes: a guarded contact is of no stroke but its own.
     var withoutLoneSwipes: [Outcome] {
@@ -57,9 +49,9 @@ let corpusSize = Size(millimetresWide: 156, high: 110)
 /// Well clear of the palm guard.
 let middleOfTheGlass = Position(x: 78, y: 55)
 
-extension Position {
-    func moved(by way: Displacement, times: Double = 1) -> Position {
-        Position(x: x + way.dx.value * times, y: y + way.dy.value * times)
+extension Displacement {
+    static func * (way: Self, times: Double) -> Self {
+        Self(dx: Millimetres(way.dx.value * times), dy: Millimetres(way.dy.value * times))
     }
 }
 

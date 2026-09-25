@@ -1,5 +1,4 @@
 import AppKit
-import Clocks
 import Foundation
 import Recordings
 import Testing
@@ -10,7 +9,6 @@ import Testing
 @MainActor @Suite struct StatusMenuTests {
     // MARK: - Order
 
-    /// The header alone says whether the app is watching, so it goes first; the rest are commands.
     @Test func theHeaderIsFirstAndCarriesTheSwitch() {
         let menu = filledMenu()
 
@@ -18,22 +16,21 @@ import Testing
         #expect(titles(of: menu).last == "Quit")
     }
 
-    @Test func aDenialIsReadDirectlyUnderTheHeader() throws {
+    /// The state line says what is wrong, and nothing repeats it.
+    @Test func aMissingPermissionIsRemediedDirectlyUnderTheHeader() throws {
         let titles = titles(of: filledMenu(isOn: true, isTrusted: false))
 
-        let denial = try #require(titles.firstIndex(of: AccessibilityPermission.trouble))
         let remedy = try #require(titles.firstIndex(of: AccessibilityPermission.remedy))
         let settings = try #require(titles.firstIndex(of: "Settings…"))
 
-        // Index 1 is the separator under the header, so the denial is the first thing after it.
-        #expect(denial == 2)
+        #expect(remedy == 2)
         #expect(remedy < settings)
+        #expect(!titles.contains(AccessibilityPermission.trouble))
     }
 
-    @Test func aDenialIsStillNamedWhileTheAppIsSwitchedOff() {
+    @Test func aMissingPermissionIsStillRemediedWhileTheAppIsSwitchedOff() {
         let titles = titles(of: filledMenu(isOn: false, isTrusted: false))
 
-        #expect(titles.contains(AccessibilityPermission.trouble))
         #expect(titles.contains(AccessibilityPermission.remedy))
     }
 
@@ -83,7 +80,9 @@ import Testing
     /// replaced between being found and being clicked takes the click to an item in no menu,
     /// silently.
     @Test func askingTwiceWithNothingChangedKeepsTheSameItems() {
-        let menu = statusMenu()
+        let app = AppParts()
+        defer { app.remove() }
+        let menu = app.statusMenu()
 
         menu.menuNeedsUpdate(menu)
         let first = menu.items
@@ -101,31 +100,11 @@ import Testing
         isOn: Bool = false,
         isTrusted: Bool = true
     ) -> NSMenu {
-        let menu = statusMenu(
-            recording: recording, summary: summary, isOn: isOn, isTrusted: isTrusted)
+        let app = AppParts(trusted: isTrusted, isOn: isOn)
+        defer { app.remove() }
+        let menu = app.statusMenu(recording: recording, summary: summary)
         menu.menuNeedsUpdate(menu)
         return menu
-    }
-
-    private func statusMenu(
-        recording: Recording.Writer? = nil,
-        summary: StatusMenuDebug? = nil,
-        isOn: Bool = false,
-        isTrusted: Bool = true
-    ) -> StatusMenu {
-        StatusMenu(
-            listening: Listening(start: { true }, stop: {}, clock: Clock(), isOn: isOn),
-            permission: AccessibilityPermission(isTrusted: isTrusted, ask: { isTrusted }, clock: Clock()),
-            settingsStore: SettingsStore(
-                defaults: UserDefaults(suiteName: "menu-\(UUID().uuidString)")!,
-                loaded: Settings(), pushThresholds: { _ in }, pushOn: { _ in },
-                pushLogging: { _ in }, pushRecording: { _ in }
-            ),
-            recording: recording,
-            summary: summary,
-            showSettings: {},
-            allowAccessibility: {}
-        )
     }
 
     private func titles(of menu: NSMenu) -> [String] { menu.items.map(\.title) }

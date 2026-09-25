@@ -85,6 +85,7 @@ private func tap(
         #expect(outcomes().isEmpty)
     }
 
+    /// Nothing else would wake the engine when the wait is over.
     @Test func aFingerOnATrackpadThatLeftGoesOnceTheOthersHaveReported() {
         let (monitor, timer, outcomes) = watching()
 
@@ -178,26 +179,6 @@ private func tap(
 
     // MARK: - The readings
 
-    @Test func theGlassFollowsWhatTheStreamReported() {
-        let (monitor, _, _) = watching()
-
-        monitor.read([down(1), down(2)], at: 0)
-
-        #expect(monitor.glass.flatMap(\.contacts).map(\.touch) == [Touch(value: 1), Touch(value: 2)])
-    }
-
-    /// Read once the dropout interval has closed: until then the engine would reopen the contact.
-    @Test func aContactGoneLongerThanTheDropoutIntervalIsNoLongerOnTheGlass() {
-        let (monitor, _, _) = watching()
-
-        monitor.read([down(1), down(2)], at: 0)
-        // A report lists every touch down, so leaving touch 2 out would state a lift.
-        monitor.read([up(1), down(2)], at: 0.05)
-        monitor.read([down(2)], at: Instant(0.05) + Recogniser.dropoutInterval)
-
-        #expect(monitor.glass.flatMap(\.contacts).map(\.touch) == [Touch(value: 2)])
-    }
-
     @Test func thePendingGestureFollowsTheTaps() {
         let (monitor, timer, _) = watching()
 
@@ -231,21 +212,21 @@ private func tap(
         #expect(monitor.date(of: 501) == first)
     }
 
-    /// The line is `drift`. Parted by moving the stream's clock, since a test cannot move the
+    /// The line is `anchorTolerance`. Parted by moving the stream's clock; a test cannot move the
     /// reader's.
-    @Test func thePairIsKeptUpToTheDriftAndReReadPastIt() {
+    @Test func thePairIsKeptUpToTheToleranceAndReReadPastIt() {
         let (monitor, _, _) = watching()
-        let drift = TrackpadMonitor.drift
+        let tolerance = TrackpadMonitor.anchorTolerance
 
         monitor.read([down(1)], at: 500)
         let first = monitor.date(of: 501)
 
-        monitor.read([down(1)], at: Instant(500) + drift / 2)
+        monitor.read([down(1)], at: Instant(500) + tolerance / 2)
         #expect(monitor.date(of: 501) == first)
 
-        monitor.read([down(1)], at: Instant(500) + drift * 2)
-        #expect(monitor.date(of: 501).timeIntervalSince(first) < -drift)
-        #expect(abs(monitor.date(of: 501).timeIntervalSinceNow - (1 - drift * 2)) < 0.01)
+        monitor.read([down(1)], at: Instant(500) + tolerance * 2)
+        #expect(monitor.date(of: 501).timeIntervalSince(first) < -tolerance)
+        #expect(abs(monitor.date(of: 501).timeIntervalSinceNow - (1 - tolerance * 2)) < 0.01)
     }
 
     @Test func anInstantBeforeAnyReadCrossesToNow() {

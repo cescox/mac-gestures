@@ -10,8 +10,14 @@ public struct Position: Equatable, Sendable {
     }
 
     public func distance(to other: Self) -> Millimetres {
-        let dx = x - other.x
-        let dy = y - other.y
-        return Millimetres((dx * dx + dy * dy).squareRoot())
+        (self - other).distance
+    }
+
+    public static func - (end: Self, start: Self) -> Displacement {
+        Displacement(dx: Millimetres(end.x - start.x), dy: Millimetres(end.y - start.y))
+    }
+
+    public static func + (start: Self, way: Displacement) -> Self {
+        Self(x: start.x + way.dx.value, y: start.y + way.dy.value)
     }
 }

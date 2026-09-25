@@ -46,7 +46,7 @@ private struct TrackpadCard: View {
             TrackpadGlyph(millimetres: trackpad.millimetres)
             VStack(spacing: 2) {
                 Text(TrackpadName(of: trackpad).text)
-                if let caption {
+                if let caption = trackpad.caption {
                     Text(caption)
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -59,32 +59,6 @@ private struct TrackpadCard: View {
         }
         // Top-aligned so the pictures line up across cards when a name wraps.
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-}
-
-extension TrackpadCard {
-    /// The line under the name: how the trackpad is attached and how big it is, whichever there
-    /// are.
-    fileprivate var caption: String? {
-        let parts = [trackpad.connection, measurement].compactMap { $0 }
-        guard let first = parts.first else { return nil }
-        guard let second = parts.dropFirst().first else { return first }
-
-        // Shares Tuning's catalog entry for joining two values rather than spelling a second
-        // separator.
-        return String(localized: "\(first) · \(second)")
-    }
-
-    /// Whole millimetres: the registry measures the sensor, which runs wider than the trackpad.
-    private var measurement: String? {
-        guard let millimetres = trackpad.millimetres else { return nil }
-        return String(
-            localized: "\(Int(millimetres.wide.value.rounded())) × \(Int(millimetres.high.value.rounded())) mm",
-            comment: """
-                A trackpad's size on its card in General, as "156 × 110 mm". Both values are whole \
-                millimetres, width first.
-                """
-        )
     }
 }
 

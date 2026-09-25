@@ -6,10 +6,23 @@ import enum Recognition.Gesture
 /// never a `count == 1` test: several languages have more than two forms. Neither can move into a
 /// package target: only Xcode compiles a String Catalog, and a package would return the key with
 /// the number substituted, "1 Taps".
-enum Fingers {
+extension Gesture {
+    /// The whole gesture on one line — *3 Fingers · 2 Taps*.
+    var name: String {
+        Display.joined(Self.fingers(fingers), label)
+    }
+
+    /// The half of a gesture that is not its finger count: *2 Taps*, *Swipe Left*.
+    var label: String {
+        switch self {
+        case let .taps(_, count): Self.taps(count)
+        case let .swipe(_, direction): Self.swipe(direction)
+        }
+    }
+
     /// Not the sidebar's spelling: `Page` has an entry per offered count, but the recogniser
     /// reports every count it sees.
-    static func label(_ count: Int) -> String {
+    private static func fingers(_ count: Int) -> String {
         String(
             localized: "\(count) Fingers",
             comment: """
@@ -17,16 +30,6 @@ enum Fingers {
                 "3 Fingers · 2 Taps". Every count the trackpad reports reaches this, one included.
                 """
         )
-    }
-}
-
-extension Gesture {
-    /// The half of a gesture that is not its finger count: *2 Taps*, *Swipe Left*.
-    var label: String {
-        switch self {
-        case let .taps(_, count): Self.taps(count)
-        case let .swipe(_, direction): Self.swipe(direction)
-        }
     }
 
     private static func taps(_ count: Int) -> String {

@@ -8,8 +8,6 @@ import struct Recognition.Thresholds
 struct RestoreDefaultsButton: View {
     let group: ThresholdGroup
     @Binding var thresholds: Thresholds
-    let question: Text
-    let message: Text
 
     @State private var confirming = false
 
@@ -31,14 +29,14 @@ struct RestoreDefaultsButton: View {
             Text(Self.title)
         }
         .disabled(group.allAreShipped(in: thresholds))
-        .confirmationDialog(question, isPresented: $confirming) {
+        .confirmationDialog(Text(group.restoreQuestion), isPresented: $confirming) {
             Button(role: .destructive) {
                 group.restoreDefaults(in: &thresholds)
             } label: {
                 Text(Self.title)
             }
         } message: {
-            message
+            Text(group.restoreMessage)
         }
     }
 }

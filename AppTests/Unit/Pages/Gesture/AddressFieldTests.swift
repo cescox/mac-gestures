@@ -31,7 +31,7 @@ import Testing
     }
 
     @Test func itTakesTheKeyboardWhenItLandsInAWindowIfAsked() {
-        for pick in [ActionPicker.Input.pointer, .keyboard, nil] {
+        for pick in [Input.pointer, .keyboard, nil] {
             let (window, field) = Self.aFieldInAWindow(pickedWith: pick)
             #expect(Self.isEditing(field, in: window) == (pick != nil), "picked with: \(String(describing: pick))")
         }
@@ -78,14 +78,10 @@ import Testing
 
     // MARK: -
 
-    private static func aFieldInAWindow(pickedWith: ActionPicker.Input?) -> (NSWindow, AddressTextField) {
-        let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 200, height: 100),
-            styleMask: [.titled], backing: .buffered, defer: false)
+    private static func aFieldInAWindow(pickedWith: Input?) -> (NSWindow, AddressTextField) {
         let field = AddressTextField()
         field.pickedWith = pickedWith
-        window.contentView?.addSubview(field)
-        return (window, field)
+        return (.parking(field), field)
     }
 
     private static func isEditing(_ field: NSTextField, in window: NSWindow) -> Bool {

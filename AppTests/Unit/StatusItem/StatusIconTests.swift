@@ -8,46 +8,28 @@ import Testing
 /// three pictures, the slash's direction, and the badge leaving the pad's top edge whole.
 @MainActor
 @Suite struct StatusIconTests {
-    @Test func onAndAllowedIsTheOnlySituationDrawnAtFullStrength() {
-        #expect(StatusIcon.situation(isOn: true, isTrusted: true) == .watching)
-    }
-
-    @Test func switchedOffWithNothingElseWrongWearsTheSlash() {
-        #expect(StatusIcon.situation(isOn: false, isTrusted: true) == .switchedOff)
-    }
-
-    @Test func aDenialOutranksTheSwitch() {
-        #expect(StatusIcon.situation(isOn: false, isTrusted: false) == .denied)
-        #expect(StatusIcon.situation(isOn: true, isTrusted: false) == .denied)
-    }
-
     // MARK: - What it says aloud
 
     /// `xctest`'s name rather than the app's, since this bundle is hosted by nothing.
     private static let name = Bundle.main.name
 
     @Test func aWorkingAppSaysOnlyItsName() {
-        #expect(StatusIcon.spoken(isOn: true, isTrusted: true) == Bundle.main.name)
+        #expect(StatusIcon.spoken(for: .watching) == Self.name)
     }
 
-    @Test func aDenialIsNamedRatherThanMerelyMarked() {
-        #expect(StatusIcon.spoken(isOn: true, isTrusted: false)
-            .contains(AccessibilityPermission.trouble))
+    /// The words are the status menu's own state line after the name, so there is one wording to
+    /// keep in step.
+    @Test func aMissingPermissionIsNamedRatherThanMerelyMarked() {
+        #expect(StatusIcon.spoken(for: .permissionMissing) == "\(Self.name), Not seeing your trackpad")
     }
 
-    @Test func noTwoStatesAreHeardTheSame() {
-        let heard = [
-            StatusIcon.spoken(isOn: true, isTrusted: true),
-            StatusIcon.spoken(isOn: false, isTrusted: true),
-            StatusIcon.spoken(isOn: true, isTrusted: false),
-        ]
+    @Test func aSwitchedOffAppSaysSo() {
+        #expect(StatusIcon.spoken(for: .switchedOff) == "\(Self.name), Off")
+    }
+
+    @Test func noTwoSituationsAreHeardTheSame() {
+        let heard = Self.situations.map(StatusIcon.spoken(for:))
         #expect(Set(heard).count == heard.count)
-    }
-
-    @Test func aDenialIsStillSpokenWhileTheAppIsSwitchedOff() {
-        #expect(
-            StatusIcon.spoken(isOn: false, isTrusted: false)
-                .contains(AccessibilityPermission.trouble))
     }
 
     // MARK: - What the drawing promises
@@ -115,11 +97,11 @@ import Testing
     /// The badge is drawn as large as it can be, and the ring cleared around it reaching the top
     /// border is what stops it growing. The span stops short of the corners, which round away.
     @Test func theBadgeLeavesTheTopEdgeUnbroken() throws {
-        let edge = try DrawnIcon(.denied).topEdge(between: 0.45...0.75)
+        let edge = try DrawnIcon(.permissionMissing).topEdge(between: 0.45...0.75)
         #expect(edge.faintest >= 0.95 * edge.strongest)
     }
 
-    private static let situations: [StatusIcon.Situation] = [.watching, .switchedOff, .denied]
+    private static let situations: [Listening.State] = [.watching, .switchedOff, .permissionMissing]
 }
 
 /// The alpha the icon drew, so a test can ask where the ink landed rather than what a constant
@@ -134,7 +116,7 @@ private struct DrawnIcon {
 
     private let pixels: NSBitmapImageRep
 
-    init(_ situation: StatusIcon.Situation) throws {
+    init(_ situation: Listening.State) throws {
         let drawn = try #require(StatusIcon.image(for: situation).tiffRepresentation)
         pixels = try #require(NSBitmapImageRep(data: drawn))
     }

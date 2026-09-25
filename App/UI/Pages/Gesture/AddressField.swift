@@ -8,27 +8,19 @@ import SwiftUI
 struct AddressField: NSViewRepresentable {
     let address: String
     /// Which input picked the field, if it should take the keyboard on appearing.
-    let pickedWith: ActionPicker.Input?
+    let pickedWith: Input?
     let typed: @MainActor (URL) -> Void
 
     func makeNSView(context: Context) -> AddressTextField {
         let field = AddressTextField()
         field.stringValue = address
         field.pickedWith = pickedWith
-        field.typed = { context.coordinator.typed?($0) }
         return field
     }
 
+    /// Handed over on every render, or the field would call a stale closure.
     func updateNSView(_ field: AddressTextField, context: Context) {
-        context.coordinator.typed = typed
-    }
-
-    func makeCoordinator() -> Coordinator { Coordinator() }
-
-    /// Held apart: the representable is rebuilt every render, so a closure the field captured
-    /// would call a stale one.
-    @MainActor final class Coordinator {
-        var typed: (@MainActor (URL) -> Void)?
+        field.typed = typed
     }
 
     /// An address is something with a scheme; binding a bare word would fire a URL that opens
@@ -40,16 +32,16 @@ struct AddressField: NSViewRepresentable {
 }
 
 final class AddressTextField: NSTextField, NSTextFieldDelegate {
-    var typed: ((URL) -> Void)?
+    var typed: (@MainActor (URL) -> Void)?
 
-    var pickedWith: ActionPicker.Input?
+    var pickedWith: Input? {
+        get { focus.asked }
+        set { focus.asked = newValue }
+    }
 
     /// Cleared when editing ends, so a field returned to is read afresh: a click after a
     /// keyboard session shows no ring, and Tab after a click does.
-    private var focusArrivedWith: ActionPicker.Input?
-
-    /// Once: taking the keyboard on a later render would pull it from wherever the person moved on.
-    private var hasTakenFocus = false
+    private var focus = Focus()
 
     init() {
         super.init(frame: .zero)
@@ -64,28 +56,24 @@ final class AddressTextField: NSTextField, NSTextFieldDelegate {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    /// Takes the keyboard on landing in a window: SwiftUI renders before placing, so a render is
-    /// too early.
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        guard let pickedWith, !hasTakenFocus, let window else { return }
-        hasTakenFocus = true
-        focusArrivedWith = pickedWith
+        guard let window, focus.take() != nil else { return }
         window.makeFirstResponder(self)
     }
 
     /// The ring is decided as focus arrives, and the field editor copies it. A click is read
     /// from the event being handled: the window focuses a clicked field before `mouseDown`.
     override func becomeFirstResponder() -> Bool {
-        if focusArrivedWith == nil, NSApp.currentEvent?.type == .leftMouseDown {
-            focusArrivedWith = .pointer
+        if focus.arrivedWith == nil, NSApp.currentEvent?.type == .leftMouseDown {
+            focus.arrivedWith = .pointer
         }
-        focusRingType = focusArrivedWith == .pointer ? .none : .default
+        focusRingType = focus.arrivedWith == .pointer ? .none : .default
         return super.becomeFirstResponder()
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
-        focusArrivedWith = nil
+        focus.arrivedWith = nil
     }
 
     func controlTextDidChange(_ notification: Notification) {
@@ -94,7 +82,7 @@ final class AddressTextField: NSTextField, NSTextFieldDelegate {
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         guard selector == #selector(insertNewline(_:)) || selector == #selector(cancelOperation(_:)),
-              focusArrivedWith == .pointer
+              focus.givesTheKeyboardBack
         else { return false }
         window?.makeFirstResponder(nil)
         return true

@@ -16,6 +16,20 @@ import struct Recognition.Thresholds
         #expect(switches.count == ThresholdSwitch.allCases.count)
     }
 
+    @Test func whatAGroupRestoresIsWhatItsBoxesDraw() {
+        let page = ThresholdGroup.onThePage
+        #expect(page.boxes.map(\.entries) == [
+            [.switch(.multiTap), .slider(.multiTapInterval)],
+            [.switch(.palmGuard)],
+        ])
+        #expect(page.sliders == [.multiTapInterval])
+        #expect(page.switches == [.multiTap, .palmGuard])
+
+        let sheet = ThresholdGroup.advanced
+        #expect(sheet.sliders == [.tapWindow, .togetherInterval, .drift, .palmGuardWidth])
+        #expect(sheet.switches.isEmpty)
+    }
+
     @Test func restoringTheSheetPutsItsFourBack() {
         var moved = Thresholds()
         moved.togetherInterval = 0.120

@@ -41,24 +41,20 @@ final class LabelOnlyPopUp: NSPopUpButton {
 
     private(set) var highlightedID: String?
 
-    /// What it was asked to do as it appears, and what it has done. Remembered, since the ask
-    /// arrives during the render, before there is a window. Each once and each on its own: a render
-    /// happens on any page change, and the two asks need not arrive together.
-    private var asked = OnAppear()
-    private var done = OnAppear()
+    private var focus = Focus()
 
-    private struct OnAppear {
-        var focus = false
-        var open = false
-    }
+    /// Asked once: a render happens on any change to the page, and reopening on each would make the
+    /// menu impossible to dismiss.
+    private var isAskedToOpen = false
+    private var hasOpened = false
 
     func openOnce() {
-        asked.open = true
+        isAskedToOpen = true
         appearIfPlaced()
     }
 
     func focusOnce() {
-        asked.focus = true
+        focus.asked = .keyboard
         appearIfPlaced()
     }
 
@@ -72,22 +68,22 @@ final class LabelOnlyPopUp: NSPopUpButton {
     /// Does what was asked, the focus before the entries so the ring is up with the menu. Waits for
     /// the main queue: a menu popped inside another's unwinding cannot be dismissed.
     private func appearIfPlaced() {
-        let focus = asked.focus && !done.focus
-        let open = asked.open && !done.open
-        guard window != nil, focus || open else { return }
-        if focus { done.focus = true }
-        if open { done.open = true }
+        guard window != nil else { return }
+        let takes = focus.take() != nil
+        let opens = isAskedToOpen && !hasOpened
+        guard takes || opens else { return }
+        if opens { hasOpened = true }
         DispatchQueue.main.async { [weak self] in
             guard let self, let window else { return }
-            if focus { window.makeFirstResponder(self) }
-            if open { performClick(nil) }
+            if takes { window.makeFirstResponder(self) }
+            if opens { performClick(nil) }
         }
     }
 
     /// Shows the entries every time it is asked, after the same wait as `openOnce`. What asked is
     /// passed along because the control cannot tell: the + has the focus, the hidden picker never
     /// does.
-    func open(pressedWith input: ActionPicker.Input) {
+    func open(pressedWith input: Input) {
         DispatchQueue.main.async { [weak self] in
             guard let self, window != nil else { return }
             openedFromKeyboard = input == .keyboard

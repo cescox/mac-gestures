@@ -37,9 +37,10 @@ public struct Stroke: Sendable {
     /// Not `travel`: one finger wandering moves that outright, and this by its share.
     public var displacement: Displacement {
         let fingers = Double(contacts.count)
+        let each = contacts.map { $0.position - $0.origin }
         return Displacement(
-            dx: Millimetres(contacts.reduce(0) { $0 + $1.position.x - $1.origin.x } / fingers),
-            dy: Millimetres(contacts.reduce(0) { $0 + $1.position.y - $1.origin.y } / fingers)
+            dx: Millimetres(each.reduce(0) { $0 + $1.dx.value } / fingers),
+            dy: Millimetres(each.reduce(0) { $0 + $1.dy.value } / fingers)
         )
     }
 

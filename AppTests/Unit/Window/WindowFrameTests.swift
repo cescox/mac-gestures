@@ -1,19 +1,17 @@
 import AppKit
 import Testing
 
-/// When the tiling macOS remembers beside the frame is dropped, and when it is left standing.
-///
-/// The key is AppKit's, spelled here as it is there: `NSWindow` will not answer with what it
-/// stored.
-@MainActor @Suite struct StaleTilingTests {
-    private let key = "NSWindow Frame Window"
+/// When the tiling macOS remembers beside the frame is dropped. A tiled window is put back into its
+/// tile on every open, so a frame that no longer matches the tile is the one sign of a resize.
+@MainActor @Suite struct WindowFrameTests {
+    private let key = WindowFrame.key
 
     @Test func tilingIsDroppedOnceTheWindowHasBeenResizedOutOfIt() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
         suite.defaults.set("386 230 723 708 0 0 1496 938 \(tiling)", forKey: key)
 
-        Window.forgetStaleTiling(in: suite.defaults)
+        WindowFrame.forgetStaleTiling(in: suite.defaults)
 
         #expect(suite.defaults.string(forKey: key) == "386 230 723 708 0 0 1496 938")
     }
@@ -24,7 +22,7 @@ import Testing
         let filled = "386 0 723 938 0 0 1496 938 \(tiling)"
         suite.defaults.set(filled, forKey: key)
 
-        Window.forgetStaleTiling(in: suite.defaults)
+        WindowFrame.forgetStaleTiling(in: suite.defaults)
 
         #expect(suite.defaults.string(forKey: key) == filled)
     }
@@ -34,7 +32,7 @@ import Testing
         defer { suite.remove() }
         suite.defaults.set("386 230 723 708 0 0 1496 938", forKey: key)
 
-        Window.forgetStaleTiling(in: suite.defaults)
+        WindowFrame.forgetStaleTiling(in: suite.defaults)
 
         #expect(suite.defaults.string(forKey: key) == "386 230 723 708 0 0 1496 938")
     }
@@ -44,12 +42,12 @@ import Testing
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
-        Window.forgetStaleTiling(in: suite.defaults)
+        WindowFrame.forgetStaleTiling(in: suite.defaults)
         #expect(suite.defaults.string(forKey: key) == nil)
 
         for value in ["", "not a frame at all", "386 230 723 \(tiling)"] {
             suite.defaults.set(value, forKey: key)
-            Window.forgetStaleTiling(in: suite.defaults)
+            WindowFrame.forgetStaleTiling(in: suite.defaults)
             #expect(suite.defaults.string(forKey: key) == value)
         }
     }

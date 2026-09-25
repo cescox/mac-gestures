@@ -1,4 +1,3 @@
-import AppKit
 import enum Recognition.Gesture
 import SwiftUI
 
@@ -14,8 +13,8 @@ struct SystemGestureSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     /// The partner is the option sharing `option`'s key that is also on; the steps then name both.
-    private var copy: Copy {
-        Copy(
+    private var copy: SystemGestureCopy {
+        SystemGestureCopy(
             option: option, fingers: gesture.fingers, partner: systemGestures.partner(of: option),
             bound: boundActions[gesture].map(OfferedActions.name(of:)))
     }
@@ -25,12 +24,7 @@ struct SystemGestureSheet: View {
 
     var body: some View {
         let copy = copy
-        // Zero: each piece brings its own gap.
-        VStack(alignment: .leading, spacing: 0) {
-            Text(copy.title)
-                .font(.headline)
-                .scenePadding([.horizontal, .top])
-
+        SheetLayout(title: copy.title, width: Self.width) {
             VStack(alignment: .leading, spacing: 12) {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(copy.leadIn)
@@ -56,20 +50,14 @@ struct SystemGestureSheet: View {
             .fixedSize(horizontal: false, vertical: true)
             .scenePadding(.horizontal)
             .padding(.vertical)
-
-            Divider()
-            HStack {
-                Spacer()
-                Button(Self.notNow) { dismiss() }
-                Button(Self.openTrackpadSettings) { NSWorkspace.shared.open(Self.pane) }
-                    .buttonStyle(.borderedProminent)
-                    .keyboardShortcut(.defaultAction)
-            }
-            .scenePadding(.horizontal)
-            .padding(.vertical)
+        } buttons: {
+            Spacer()
+            Button(Self.notNow) { dismiss() }
+            OpenTrackpadSettingsButton()
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
         }
         .multilineTextAlignment(.leading)
-        .frame(width: Self.width)
         // One named container, so VoiceOver lands on something with a name.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(copy.title)
@@ -86,22 +74,10 @@ struct SystemGestureSheet: View {
 
     // MARK: - Buttons
 
-    private static let openTrackpadSettings = String(
-        localized: "Open Trackpad Settings…",
-        comment: """
-            The sheet's button that opens System Settings at the Trackpad pane; the ellipsis \
-            says another window follows.
-            """)
-
     private static let notNow = String(
         localized: "Not Now",
         comment: """
-            Button that puts away a sheet offering the way to System Settings — the permission \
-            ask, and the one saying which macOS setting has a gesture — without changing \
-            anything. Named as macOS names it in its own prompts.
+            Button that puts away the sheet saying which macOS setting has a gesture, without \
+            changing anything. Named as macOS names it in its own prompts.
             """)
-
-    /// The old preference-pane identifier, which macOS keeps wired to the modern pane.
-    /// Force-unwrapped: a literal that will not parse is a typo, and fails on the first press.
-    private static let pane = URL(string: "x-apple.systempreferences:com.apple.preference.trackpad")!
 }

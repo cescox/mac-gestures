@@ -1,6 +1,8 @@
 import ServiceManagement
 
-/// Whether the app starts itself at login, and the one place that is asked or set.
+/// Whether the app starts itself at login, and the one place that is asked or set. Never read at
+/// launch to guess who started the process: registration does not say whether this launch came from
+/// the login item.
 enum LoginItem {
     /// Whether macOS will start the app at the next login. Asked, never remembered: Login Items can
     /// change it while the app is not running.

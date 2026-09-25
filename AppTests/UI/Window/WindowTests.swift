@@ -50,19 +50,27 @@ final class WindowTests: UITestCase {
         )
     }
 
-    /// The switch is waited on before the menu is read: it follows on the run loop's next turn, not
-    /// inside the click.
-    func testTheSwitchTurnsListeningOffAndBackOn() {
+    /// The menu switch taking a real click is the claim only a running app shows. The titlebar
+    /// switch is waited on before the menu is read, and switched back on at the end: the value
+    /// lands in the installed app's preferences.
+    func testTheTwoSwitchesMoveTogether() throws {
         let app = XCUIApplication.launched()
         let onOff = app.openSettings().switches.firstMatch
 
         onOff.click()
         wait(untilTheSwitch: onOff, reads: 0)
-        XCTAssertEqual(app.stateLine(), "Off")
+        XCTAssertEqual(app.stateLine(), "Off", "the titlebar switch did not stop the app listening")
 
         onOff.click()
         wait(untilTheSwitch: onOff, reads: 1)
-        XCTAssertNotEqual(app.stateLine(), "Off")
+        XCTAssertNotEqual(app.stateLine(), "Off", "the titlebar switch did not start the app again")
+
+        try app.clickTheHeaderSwitch()
+        wait(untilTheSwitch: onOff, reads: 0)
+        XCTAssertEqual(app.stateLine(), "Off", "the menu's switch did not stop the app listening")
+
+        try app.clickTheHeaderSwitch()
+        wait(untilTheSwitch: onOff, reads: 1)
     }
 
     private func wait(untilTheSwitch control: XCUIElement, reads value: Int) {
@@ -70,26 +78,6 @@ final class WindowTests: UITestCase {
             for: NSPredicate(format: "value == %d OR value == %@", value, "\(value)"),
             evaluatedWith: control)
         wait(for: [reports], timeout: 5)
-    }
-
-    /// Waited for: the titlebar follows on the run loop's next turn, not inside the click. Either
-    /// encoding of off is accepted, whichever one XCUITest surfaces an `NSSwitch` as.
-    func testTheMenuSwitchMovesTheOneInTheTitlebar() throws {
-        let app = XCUIApplication.launched()
-        let onOff = app.openSettings().switches.firstMatch
-
-        try app.clickTheHeaderSwitch()
-
-        let off = expectation(
-            for: NSPredicate(format: "value == 0 OR value == '0'"), evaluatedWith: onOff)
-        wait(for: [off], timeout: 5)
-
-        // Switched back on before this ends: the value lands in the installed app's preferences.
-        try app.clickTheHeaderSwitch()
-
-        let on = expectation(
-            for: NSPredicate(format: "value == 1 OR value == '1'"), evaluatedWith: onOff)
-        wait(for: [on], timeout: 5)
     }
 
     func testTheSwitchOverridesTheReadoutAndRestoresTheInvitation() {

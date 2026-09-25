@@ -2,12 +2,11 @@ import Foundation
 import Recognition
 import Trackpads
 import Testing
-@testable import Trackpads
 
-/// What General calls each trackpad it lists, and the order it lists them in. The decision is
-/// asserted, never its spelling, except `Bluetooth` and `USB`, which no translation changes.
-/// Trackpads are built by hand through the registry initialiser.
-@Suite struct TrackpadNameTests {
+/// What General says about each trackpad it lists: name, attachment, the line under it, and order.
+/// The decision is asserted, never its spelling, except `Bluetooth`, `USB` and the line under the
+/// name. Trackpads are built by hand through the registry initialiser.
+@Suite struct TrackpadDescriptionsTests {
     // MARK: - What a trackpad is called
 
     /// The built-in trackpad calls itself *Apple Internal Keyboard / Trackpad*, which names the
@@ -100,6 +99,36 @@ import Testing
         let silent = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 4)]))
 
         #expect(silent.connection == nil)
+    }
+
+    // MARK: - The line under the name
+
+    @Test func anExternalTrackpadsCaptionJoinsItsConnectionAndItsSize() throws {
+        let external = try #require(Trackpad(properties: [
+            "Multitouch ID": NSNumber(value: 2),
+            "Transport": "Bluetooth",
+            "Sensor Surface Width": NSNumber(value: 15_790),
+            "Sensor Surface Height": NSNumber(value: 9_820),
+        ]))
+
+        #expect(external.caption == "Bluetooth · 158 × 98 mm")
+    }
+
+    @Test func theBuiltInTrackpadsCaptionIsItsSizeAlone() throws {
+        let builtIn = try #require(Trackpad(properties: [
+            "Multitouch ID": NSNumber(value: 1),
+            "Transport": "SPI",
+            "Sensor Surface Width": NSNumber(value: 15_790),
+            "Sensor Surface Height": NSNumber(value: 9_820),
+        ]))
+
+        #expect(builtIn.caption == "158 × 98 mm")
+    }
+
+    @Test func aTrackpadWithNeitherHasNoCaption() throws {
+        let silent = try #require(Trackpad(properties: ["Multitouch ID": NSNumber(value: 4)]))
+
+        #expect(silent.caption == nil)
     }
 
     // MARK: - The order they are listed in

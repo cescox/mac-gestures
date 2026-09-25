@@ -53,8 +53,8 @@ final class StatusMenuDebug {
     /// The top line: what is arriving, or that nothing is. Says nothing about the permission; the
     /// status item tells that. Two counts, because either alone misleads.
     private func state(listening: Listening, outOf attached: Int) -> String {
-        // Off ahead of everything else: switched off, the app is not listening on purpose, and
-        // reporting that as a denial would send someone looking for one.
+        // Off first: switched off, the app is not listening on purpose, and reporting a missing
+        // permission would send someone looking.
         guard listening.isOn else { return "Off" }
         guard listening.isListening else { return "The tap would not start" }
         guard samples > 0 else { return "No contacts yet" }

@@ -33,11 +33,4 @@ final class GesturePageTests: UITestCase {
         window.hoverTheRow(reading: "Swipe Left")
         expect(window.pad, toRead: "Three Fingers, Swipe Left")
     }
-
-    /// Waited for: the pointer arriving and the pad following it are two run-loop turns.
-    private func expect(_ pad: XCUIElement, toRead announcement: String) {
-        let reads = expectation(
-            for: NSPredicate(format: "label == %@", announcement), evaluatedWith: pad)
-        wait(for: [reads], timeout: 5)
-    }
 }

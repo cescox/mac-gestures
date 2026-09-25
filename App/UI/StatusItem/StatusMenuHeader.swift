@@ -18,33 +18,24 @@ final class StatusMenuHeader: NSView {
         static let bottom: CGFloat = 9
         static let lineGap: CGFloat = 1
         static let gutter: CGFloat = 16
-        /// Wide enough that the menu opens at a deliberate width, not its longest item's.
+        /// Wide enough that the menu opens at a deliberate width; the row stretches with a wider
+        /// menu.
         static let minimumWidth: CGFloat = 232
     }
 
     private let name = NSTextField(labelWithString: Bundle.main.name)
     private let stateLine = NSTextField(labelWithString: "")
-    /// The system's switch; `viewWillMove(toWindow:)` below is what draws it in the accent colour.
-    private let control = NSSwitch()
+    private let control: OnOffSwitch
 
     private let listening: Listening
-    private let permission: AccessibilityPermission
-    /// Told when the switch moves. The row never writes `Listening`: `SettingsStore` owns what "on"
-    /// means.
-    private let whenToggled: @MainActor (Bool) -> Void
 
     /// The identifier on the switch, spelled here and again in `AppTests/UI`, which links against
     /// nothing in the bundle.
     static let switchIdentifier = "onOff"
 
-    init(
-        listening: Listening,
-        permission: AccessibilityPermission,
-        whenToggled: @escaping @MainActor (Bool) -> Void
-    ) {
+    init(listening: Listening, settingsStore: SettingsStore) {
         self.listening = listening
-        self.permission = permission
-        self.whenToggled = whenToggled
+        control = OnOffSwitch(listening: listening, settingsStore: settingsStore)
         super.init(frame: .zero)
 
         // The menu's own font, at size 0: AppKit's "whatever the menu is drawn at".
@@ -53,14 +44,10 @@ final class StatusMenuHeader: NSView {
         stateLine.textColor = .secondaryLabelColor
 
         control.controlSize = .regular
-        control.target = self
-        control.action = #selector(toggle)
         // A menu makes the first control its key view; a focus ring on open reads as demanding
         // attention.
         control.refusesFirstResponder = true
         control.focusRingType = .none
-        // The name alone, as the status item's icon carries it; not localised.
-        control.setAccessibilityLabel(Bundle.main.name)
         control.setAccessibilityIdentifier(Self.switchIdentifier)
 
         for view in [name, stateLine, control] as [NSView] {
@@ -92,6 +79,11 @@ final class StatusMenuHeader: NSView {
         frame = NSRect(origin: .zero, size: fittingSize)
         // The menu is as wide as its longest item, which moves with what it says.
         autoresizingMask = [.width]
+
+        // For as long as the row exists: the menu stays open when its switch is used.
+        onEveryChange(self) { header in
+            header.stateLine.stringValue = Self.words(for: header.listening.state)
+        }
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
@@ -106,18 +98,7 @@ final class StatusMenuHeader: NSView {
         newWindow?.becomeKey()
     }
 
-    /// Reads both sources again and redraws the row, each time the menu opens and whenever the
-    /// switch is used.
-    func refresh() {
-        control.state = listening.isOn ? .on : .off
-        stateLine.stringValue = Self.words(listening: listening, permission: permission)
-    }
-
-    /// What the row says the app is doing, in four states; short, since a denial writes its own
-    /// line below.
-    /// Switched off is answered first; the permission before the tap, never made while denied.
-    /// The line for an app turned off, shared with `StatusItem` so both word it alike.
-    static let switchedOff = String(
+    private static let switchedOff = String(
         localized: "Off",
         comment: """
             That the app is switched off. Under the app's name at the top of the status-bar menu beside the \
@@ -127,19 +108,25 @@ final class StatusMenuHeader: NSView {
             """
     )
 
-    static func words(listening: Listening, permission: AccessibilityPermission) -> String {
-        guard listening.isOn else { return switchedOff }
-        if !permission.isTrusted {
+    /// What the app is doing, in words, one line per state: this row's line, and what the menu bar
+    /// icon speaks.
+    /// The one mapping from `Listening.State`, so the two cannot word a state differently.
+    static func words(for state: Listening.State) -> String {
+        switch state {
+        case .switchedOff:
+            return switchedOff
+        case .permissionMissing:
             return String(
                 localized: "Not seeing your trackpad",
                 comment: """
-                    Under the app's name at the top of the status-bar menu, beside the switch, while \
-                    macOS is not allowing the app to watch the trackpad. The lines directly below \
-                    say what that means and offer the remedy, so this one only names the situation.
+                    Under the app's name at the top of the status-bar menu, beside the switch, and \
+                    spoken after the app's name as the menu bar icon's description, while macOS \
+                    is not allowing the app to watch the trackpad, whether the app is switched on or \
+                    off. The menu item directly below offers the remedy, so this one only names \
+                    the situation.
                     """
             )
-        }
-        guard listening.isListening else {
+        case .notStarted:
             return String(
                 localized: "Not started",
                 comment: """
@@ -148,21 +135,15 @@ final class StatusMenuHeader: NSView {
                     retried every second, so the line usually replaces itself.
                     """
             )
+        case .watching:
+            return String(
+                localized: "Watching your trackpad",
+                comment: """
+                    Under the app's name at the top of the status-bar menu, beside the switch, when the app \
+                    is on and working. Says what the app is doing rather than that it is "on", which \
+                    the switch beside it already shows.
+                    """
+            )
         }
-        return String(
-            localized: "Watching your trackpad",
-            comment: """
-                Under the app's name at the top of the status-bar menu, beside the switch, when the app is \
-                on and working. Says what the app is doing rather than that it is "on", which the \
-                switch beside it already shows.
-                """
-        )
-    }
-
-    /// The switch moved. Reported outward and read back: `refresh` asks `Listening` what it now
-    /// says rather than assuming, and the state line must move while the menu stays open.
-    @objc private func toggle(_ sender: NSSwitch) {
-        whenToggled(sender.state == .on)
-        refresh()
     }
 }

@@ -1,21 +1,15 @@
 import AppKit
 
-/// The toolbar item's view for the on/off switch: the switch, and the gap that keeps it off the
-/// window's edge. The toolbar loses the size signal inside its own layout, so `settle()` is called
-/// before the window first shows.
+/// The toolbar item's view for `OnOffSwitch`: the switch, and the gap that keeps it off the
+/// window's edge. The toolbar loses the size signal inside its own layout, so the window calls
+/// `settle()` before first showing.
 final class SwitchItem: NSView {
-    let `switch` = NSSwitch()
+    private let `switch`: OnOffSwitch
     private var intrinsic: NSSize
 
-    var isOn: Bool {
-        get { `switch`.state == .on }
-        set { `switch`.state = newValue ? .on : .off }
-    }
-
-    init() {
+    init(_ onOff: OnOffSwitch) {
+        `switch` = onOff
         `switch`.controlSize = .large
-        // The name alone: a string that is only the name has nothing to translate.
-        `switch`.setAccessibilityLabel(Bundle.main.name)
         // What the switch says for now, so there is a layout to read from; corrected in `layout`.
         intrinsic = `switch`.fittingSize
         super.init(frame: .zero)

@@ -11,4 +11,10 @@ public enum Outcome: Sendable {
     /// A stroke that was not a tap, published only when travel alone failed it: inside the tap
     /// window, a stroke that strayed too far otherwise looks like nothing happening.
     case refused(Stroke, at: Instant)
+
+    public var at: Instant {
+        switch self {
+        case let .fired(_, at), let .accepted(_, at), let .refused(_, at): at
+        }
+    }
 }

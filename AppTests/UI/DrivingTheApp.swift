@@ -31,6 +31,13 @@ enum RowID {
     static let general = "\(prefix)utility.general"
 }
 
+/// The ⓘ on a row macOS is using, and the button that puts away its sheet. Names, not identifiers:
+/// what a person reads and a screen reader announces.
+enum SystemGestureControl {
+    static let moreInfo = "More Info…"
+    static let notNow = "Not Now"
+}
+
 enum PadControl {
     static let demo = "demoPad"
 }
@@ -66,10 +73,10 @@ enum DockKey: String, CaseIterable {
 }
 
 extension XCUIApplication {
-    /// The app, launched clean, and by default as neither launch that opens a window by itself:
-    /// not a first launch, not one that cannot work. `LaunchTests` asks for each on purpose.
+    /// The app, launched clean, and by default neither owing onboarding nor refused access: both
+    /// open the window uninvited.
     static func launched(
-        hasLaunchedBefore: Bool = true,
+        hasFinishedOnboarding: Bool = true,
         switchedOn: Bool = true,
         refusingAccessibility: Bool = false,
         trackpad: [TrackpadKey: Int] = [:],
@@ -79,7 +86,7 @@ extension XCUIApplication {
         app.launchEnvironment[cleanLaunch] = "1"
         if refusingAccessibility { app.launchEnvironment[refuseAccessibility] = "1" }
         app.launchArguments = [
-            hasLaunched, plist(hasLaunchedBefore), isOn, plist(switchedOn),
+            Self.hasFinishedOnboarding, plist(hasFinishedOnboarding), isOn, plist(switchedOn),
         ]
         for key in TrackpadKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(trackpad[key] ?? 0)]
@@ -175,9 +182,8 @@ extension XCUIApplication {
     /// A number the argument domain hands back as a number; a bare `-Key 2` arrives as a string.
     private static func plist(_ number: Int) -> String { "<integer>\(number)</integer>" }
 
-    /// The marker `FirstLaunch` reads, spelled here since a UI test links against nothing in the
-    /// app.
-    private static var hasLaunched: String { "-hasLaunched" }
+    /// The marker `Onboarding` reads.
+    private static var hasFinishedOnboarding: String { "-hasFinishedOnboarding" }
 
     /// `SettingsStore`'s key for the on/off switch.
     private static var isOn: String { "-isOn" }
@@ -203,6 +209,16 @@ extension XCUIElement {
         let hittable = XCTNSPredicateExpectation(
             predicate: NSPredicate(format: "isHittable == true"), object: self)
         return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+    }
+}
+
+extension UITestCase {
+    /// Waits for `pad` to say it is performing `announcement`: the pad follows the pointer a run
+    /// loop turn later.
+    func expect(_ pad: XCUIElement, toRead announcement: String) {
+        let reads = expectation(
+            for: NSPredicate(format: "label == %@", announcement), evaluatedWith: pad)
+        wait(for: [reads], timeout: 5)
     }
 }
 
@@ -258,10 +274,6 @@ extension XCUIElement {
 
 /// A gesture page's rows, which scroll under the pinned pad.
 extension XCUIElement {
-    /// Scrolls the row carrying `text` wholly into the form's frame, trying both directions since
-    /// natural scrolling decides which way a step goes. Checked by frame, not `isHittable`: the
-    /// accessibility tree does not clip, so a row under the pad is still hittable.
-    /// The pad a gesture page demonstrates on.
     var pad: XCUIElement { descendants(matching: .any)[PadControl.demo] }
 
     /// Puts the pointer in the middle of the row carrying `text`, scrolled on screen first. Its
@@ -274,6 +286,9 @@ extension XCUIElement {
             .hover()
     }
 
+    /// Scrolls the row carrying `text` wholly into the form's frame. Both directions are tried,
+    /// since natural scrolling decides which way a step goes. Checked by frame, not `isHittable`:
+    /// the accessibility tree does not clip, so a row under the pad is still hittable.
     func gestureRow(reading text: String) -> XCUIElement {
         let row = staticTexts[text]
         XCTAssertTrue(row.isThere(), "no row reads \(text)")
@@ -286,7 +301,7 @@ extension XCUIElement {
         }
         XCTAssertTrue(form.frame.contains(row.frame), "the row reading \(text) could not be scrolled onto the screen")
         // Off the rows: a help tag left showing is a window an audit reports.
-        descendants(matching: .any)[PadControl.demo].hover()
+        pad.hover()
         return row
     }
 
