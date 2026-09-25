@@ -8,7 +8,7 @@ struct PermissionStep: View {
     let onboarding: Onboarding
 
     /// An introduction while onboarding is owed; on a later launch, the banner's own line.
-    static func heading(isOwed: Bool) -> String {
+    static func title(isOwed: Bool) -> String {
         guard isOwed else { return AccessibilityPermission.trouble }
         return String(
             localized: "Let \(Bundle.main.name) see your trackpad",
@@ -20,7 +20,7 @@ struct PermissionStep: View {
     }
 
     var body: some View {
-        StepLayout(heading: Self.heading(isOwed: onboarding.isOwed), text: Self.text) {
+        StepLayout(title: Self.title(isOwed: onboarding.isOwed), message: Self.message) {
             NumberedSteps(steps: Self.steps)
                 .padding(.top, 16)
             // Always laid out, shown once System Settings is open, so nothing moves when it
@@ -44,7 +44,7 @@ struct PermissionStep: View {
 
     /// What the permission is for and what it is not. From macOS 27 the pane opens under a list of
     /// everything the access could allow, which the paragraph answers.
-    private static var text: String {
+    private static var message: String {
         guard #available(macOS 27, *) else {
             return String(
                 localized: """

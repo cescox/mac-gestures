@@ -57,4 +57,19 @@ public struct Stroke: Sendable {
     var canTap: Bool {
         !canNeverTap && !contacts.contains(where: \.swiped)
     }
+
+    var landedInTheGuard: Bool { tapWindowCloses == nil }
+
+    /// Whether the fingers have gone past `drift` together: the centroid's way against the
+    /// allowance. One allowance draws this line and `strayed(past:)`'s: a finger's travel is never
+    /// shorter than the centroid's, so a stroke that swiped has always strayed too far to tap.
+    func movedTogether(past drift: Millimetres) -> Bool {
+        displacement.distance > drift
+    }
+
+    /// Whether any one contact has strayed past `drift` from where it landed. One that has without
+    /// moving together is refused for its travel.
+    func strayed(past drift: Millimetres) -> Bool {
+        travel > drift
+    }
 }

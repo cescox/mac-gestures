@@ -6,7 +6,7 @@ final class WindowTests: UITestCase {
     // MARK: - The shape it holds
 
     func testOpensAtTheSizeItWasBuiltWhenNothingIsRemembered() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
         let frame = window.frame
 
         XCTAssertEqual(frame.width, 723)
@@ -15,7 +15,7 @@ final class WindowTests: UITestCase {
     }
 
     func testTheWidthDoesNotMoveInEitherDirection() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
 
         let widened = window.resized(by: CGVector(dx: 200, dy: 80))
         XCTAssertEqual(widened.width, 723)
@@ -29,7 +29,7 @@ final class WindowTests: UITestCase {
     }
 
     func testTheHeightStopsAtItsMinimum() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
 
         XCTAssertEqual(window.resized(by: CGVector(dx: 0, dy: -400)).height, 470)
     }
@@ -38,7 +38,7 @@ final class WindowTests: UITestCase {
 
     /// Present is not enough: a switch pushed into overflow or past the edge still toggles.
     func testTheSwitchIsDrawnInsideTheWindow() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
 
         XCTAssertEqual(window.switches.count, 1)
 
@@ -55,7 +55,7 @@ final class WindowTests: UITestCase {
     /// lands in the installed app's preferences.
     func testTheTwoSwitchesMoveTogether() throws {
         let app = XCUIApplication.launched()
-        let onOff = app.openSettings().switches.firstMatch
+        let onOff = app.openTheWindow().switches.firstMatch
 
         onOff.click()
         wait(untilTheSwitch: onOff, reads: 0)
@@ -81,7 +81,7 @@ final class WindowTests: UITestCase {
     }
 
     func testTheSwitchOverridesTheReadoutAndRestoresTheInvitation() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
         let onOff = window.switches.firstMatch
 
         window.row(forPage: RowID.tuning).click()
@@ -100,13 +100,13 @@ final class WindowTests: UITestCase {
     /// The evidence is the selected row, not the frame, which is restored from the autosave.
     func testClosingTheWindowReleasesIt() {
         let app = XCUIApplication.launched()
-        let window = app.openSettings()
+        let window = app.openTheWindow()
         window.row(forPage: RowID.general).click()
 
         window.closeButton.click()
         XCTAssertEqual(app.windows.count, 0)
 
-        XCTAssertEqual(app.openSettings().selectedRowID, RowID.gesture(3))
+        XCTAssertEqual(app.openTheWindow().selectedRowID, RowID.gesture(3))
     }
 }
 

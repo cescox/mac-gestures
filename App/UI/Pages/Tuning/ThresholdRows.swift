@@ -40,7 +40,7 @@ extension ThresholdGroup {
     }
 }
 
-struct SwitchRow: View {
+private struct SwitchRow: View {
     let setting: ThresholdSwitch
     @Binding var thresholds: Thresholds
 
@@ -64,7 +64,7 @@ struct SwitchRow: View {
 /// One of Tuning's sliders as a row.
 /// Words go under the track and pictures beside it, as System Settings does; neither is handed to
 /// the slider itself.
-struct SliderRow: View {
+private struct SliderRow: View {
     let slider: ThresholdSlider
     @Binding var thresholds: Thresholds
     /// Measured over every row so each track ends at one edge; nil draws no reading.
@@ -94,20 +94,21 @@ struct SliderRow: View {
                         if case let .symbols(_, high) = slider.ends { symbol(high) }
                         if let readings {
                             Text(slider.reading(slider.displayed(in: thresholds)))
-                                .foregroundStyle(wordsStyle)
+                                .foregroundStyle(secondaryStyle)
                                 .font(readings.drawn)
                                 .frame(width: readings.width, alignment: .trailing)
                         }
                     }
-                    if case let .words(low, high) = slider.ends {
+                    if case let .names(low, high) = slider.ends {
                         HStack {
                             Text(low)
                             Spacer()
                             Text(high)
                         }
                         .font(.caption)
-                        .foregroundStyle(wordsStyle)
-                        // Under the track alone, so the words land at its ends, not the row's.
+                        .foregroundStyle(secondaryStyle)
+                        // Under the track alone, so the names land at its ends, not the reading
+                        // column's.
                         .padding(.trailing, readings.map { $0.width + Self.besideTheReading } ?? 0)
                     }
                 }
@@ -117,7 +118,7 @@ struct SliderRow: View {
             }
             Text(slider.caption)
                 .font(.caption)
-                .foregroundStyle(wordsStyle)
+                .foregroundStyle(secondaryStyle)
         }
         .disabled(!isInForce)
     }
@@ -126,16 +127,15 @@ struct SliderRow: View {
     /// focus ring and a Tab stop. Hidden from assistive technology, since it is only a legend.
     private func symbol(_ name: String) -> some View {
         Image(systemName: name)
-            .foregroundStyle(wordsStyle)
+            .foregroundStyle(secondaryStyle)
             .accessibilityHidden(true)
     }
 
     private var isInForce: Bool { slider.isInForce(in: thresholds) }
 
-    /// `disabled` alone greys the knob and leaves every `Text` at full strength, so the words are
-    /// greyed here or the row reads half-disabled.
+    /// `disabled` alone greys the knob and leaves every `Text` at full strength.
     private var titleStyle: HierarchicalShapeStyle { isInForce ? .primary : .tertiary }
-    private var wordsStyle: HierarchicalShapeStyle { isInForce ? .secondary : .tertiary }
+    private var secondaryStyle: HierarchicalShapeStyle { isInForce ? .secondary : .tertiary }
 
     /// Through the scale, which owns the reflection for rows that run backwards.
     private var value: Binding<Double> { slider.position(in: $thresholds) }

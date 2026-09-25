@@ -2,19 +2,15 @@ import Foundation
 import Recognition
 
 /// The step from what the stream said to the engine's own words: readings in, samples out, with the
-/// numbering and the count of touches down kept between calls. Public so readings kept on disk
-/// replay through it. Scoring does not come through here: a replayed touch keeps the number the
-/// file gave it, however long the stream went quiet.
+/// numbering kept between calls. Public so readings kept on disk replay through it. Scoring does
+/// not come through here: a replayed touch keeps the number the file gave it, however long the
+/// stream went quiet.
 public struct Sampling {
     /// A touch is one thing the stream tracks; a trackpad is one piece of hardware. A touch goes
     /// stale on its own, which is why only its numbering expires: a trackpad number is dropped only
     /// by `forgetAll`, when listening stops.
     private var touches = Numbering.Expiring()
     private var trackpads = Numbering()
-
-    /// How many touches the last report said were on the glass, whichever trackpad sent it: a
-    /// scroll event does not say which sent it either.
-    public private(set) var touchesDown = 0
 
     /// How long a touch is remembered after the stream last mentioned it: the ceiling on how long a
     /// finger may rest. Unreported for longer, it comes back with a fresh number as a new tap
@@ -28,7 +24,7 @@ public struct Sampling {
     public mutating func samples(from readings: [Reading], at time: Instant) -> [Sample] {
         touches.forgetAnythingNotSeen(since: time - Self.touchMemory)
 
-        let samples = readings.map { reading in
+        return readings.map { reading in
             // `.touching` is AppKit's own began|moved|stationary union, so this asks whether any
             // bit is still on the glass; `contains` would ask for all three.
             let phase: Sample.Phase =
@@ -41,14 +37,12 @@ public struct Sampling {
                 size: reading.size
             )
         }
-        touchesDown = samples.count { $0.phase == .down }
-        return samples
     }
 
-    /// A gap in the stream makes the last report about nothing. Trackpad numbers stand.
+    /// A lift during a gap in the stream was never reported, so the numbers may stand for fingers
+    /// long gone. Trackpad numbers stand.
     public mutating func forgetTouches() {
         touches.forgetAll()
-        touchesDown = 0
     }
 
     /// For a stop, after which no report names any of them again.

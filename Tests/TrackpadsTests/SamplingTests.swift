@@ -131,48 +131,6 @@ private func reading(
         #expect(samples.first?.size == reported.size)
     }
 
-    // MARK: - How many touches are down
-
-    /// The count the event filter judges a scroll by: lifted touches are left out.
-    @Test func theTouchesDownAreCountedFromTheLastReport() {
-        var sampling = Sampling()
-
-        _ = sampling.samples(
-            from: [reading(touch: 1), reading(touch: 2), reading(touch: 3, phase: .ended)], at: 0
-        )
-
-        #expect(sampling.touchesDown == 2)
-    }
-
-    /// A second trackpad reporting replaces the first's count rather than adding to it.
-    @Test func theTouchesDownAreTheLastReportingTrackpads() {
-        var sampling = Sampling()
-
-        _ = sampling.samples(from: [reading(touch: 1, on: 1), reading(touch: 2, on: 1)], at: 0)
-        _ = sampling.samples(from: [reading(touch: 3, on: 2)], at: 0.01)
-
-        #expect(sampling.touchesDown == 1)
-    }
-
-    /// A lift during the dead window was never reported, so the last report is about nothing.
-    @Test func forgettingTheTouchesZeroesTheTouchesDown() {
-        var sampling = Sampling()
-        _ = sampling.samples(from: [reading(touch: 1), reading(touch: 2)], at: 0)
-
-        sampling.forgetTouches()
-
-        #expect(sampling.touchesDown == 0)
-    }
-
-    @Test func forgettingEverythingZeroesTheTouchesDown() {
-        var sampling = Sampling()
-        _ = sampling.samples(from: [reading(touch: 1), reading(touch: 2)], at: 0)
-
-        sampling.forgetAll()
-
-        #expect(sampling.touchesDown == 0)
-    }
-
     // MARK: - A touch across the lift it never made
 
     /// A trackpad ends and re-begins a touch while the finger stays; `NSTouch` carries one identity
@@ -201,8 +159,6 @@ private func reading(
 
     // MARK: - What forgetting everything forgets
 
-    /// A forgotten trackpad must not return under its old number: it may now stand for other
-    /// hardware.
     @Test func aTrackpadSeenAgainAfterForgettingEverythingIsNumberedAfresh() {
         var sampling = Sampling()
         let before = sampling.samples(from: [reading(touch: 1, on: 5)], at: 0)

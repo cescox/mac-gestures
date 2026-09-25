@@ -45,7 +45,7 @@ struct DemoPad: View {
         Pad(dots: dots, palmGuard: nil, glass: Self.glass)
             // Said, never drawn: the same fact for somebody who cannot see the hand.
             .accessibilityElement()
-            .accessibilityLabel(announced)
+            .accessibilityLabel(spoken)
             // An element with no role reads as unknown, which Apple's audit reports.
             .accessibilityAddTraits(.isImage)
             // A handle for UI tests; the name changes with the gesture. Safe here because the pad
@@ -71,12 +71,12 @@ struct DemoPad: View {
         }
     }
 
-    private var announced: String {
-        Announcement.joined(
-            Page.gesture(fingers: fingers).title, performing?.label ?? Self.restingLabel)
+    private var spoken: String {
+        Separator.spoken(
+            Gesture.title(fingers: fingers), performing?.shortName ?? Self.spokenWhileResting)
     }
 
-    private static let restingLabel = String(
+    private static let spokenWhileResting = String(
         localized: "Resting",
         comment: """
             What VoiceOver reads for the pad on a gesture page while the fingers rest on the glass \

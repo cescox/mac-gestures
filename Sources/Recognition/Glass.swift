@@ -1,8 +1,8 @@
 import Foundation
 
 /// What is on the trackpads as the engine believes it: every contact it holds, the rules for
-/// keeping them in step with the stream, and when each stroke is final. The one owner of what is on
-/// the glass. A contact whose lift is never reported never ends and can never fire.
+/// keeping them in step with the stream, and when each stroke is final. It decides the swipe, as
+/// the one decision made with fingers down; what a settled stroke means is the recogniser's.
 struct Glass {
     /// One touch reported gone and down again inside this is one contact, not two: a fact about the
     /// hardware, not settable. Also how long a lifted contact is kept for its touch to come back,
@@ -33,8 +33,8 @@ struct Glass {
     // MARK: - Reading the stream
 
     /// Takes one report: each sample onto its contact, then the lifts the report states by leaving
-    /// a touch out, then what the report hid. Answers with every stroke the report carried past the
-    /// drift, each once.
+    /// a touch out, then what the report hid. Answers with every stroke the report swiped, each
+    /// once.
     mutating func take(_ samples: [Sample], at now: Instant) -> [Stroke] {
         departure?.reported.formUnion(samples.map(\.trackpad))
         for sample in samples { take(sample, at: now) }
@@ -123,9 +123,9 @@ struct Glass {
         var swiped: [Stroke] = []
         for stroke in strokes(of: landingGroups)
         where (stroke.lifted == nil || stroke.lifted == now)
-            && stroke.tapWindowCloses != nil
+            && !stroke.landedInTheGuard
             && !stroke.contacts.contains(where: \.swiped)
-            && stroke.displacement.distance > thresholds.drift {
+            && stroke.movedTogether(past: thresholds.drift) {
             for index in contacts.indices
             where stroke.contacts.contains(where: { $0.isSame(as: contacts[index]) }) {
                 contacts[index].swiped = true
@@ -197,11 +197,11 @@ struct Glass {
 
     // MARK: - When a stroke is final
 
-    /// When the next stroke is final, the one deadline this glass names. Nil while nothing on it
-    /// can settle: every stroke still down, or held by a hide.
-    var settlesNext: Instant? {
-        (strokes.compactMap(settles) + [departure.map { $0.at + Self.dropoutInterval }].compactMap { $0 })
-            .min()
+    /// The earliest of the two kinds of deadline this glass names: a stroke becoming final, and the
+    /// sweep that forgets what a departed trackpad was holding. Nil while neither is owed.
+    var nextDeadline: Instant? {
+        let sweep = departure.map { $0.at + Self.dropoutInterval }
+        return (strokes.compactMap(settles) + [sweep].compactMap { $0 }).min()
     }
 
     /// Told that a trackpad left at `now`, without being told which. The one that left is the one
@@ -212,9 +212,9 @@ struct Glass {
         departure = (now, [])
     }
 
-    /// Takes every stroke that is final by `now` off the glass and answers with them, in the order
-    /// they lifted. First, a return that stayed gone is read back as the visit it last made, so the
-    /// regrouping can take it into a tap.
+    /// Takes every stroke that is final by `now` off the glass, in the order they lifted. First the
+    /// sweep of a departed trackpad's contacts, unjudged; then returns that stayed gone are read
+    /// back as the visit they last made.
     mutating func settle(by now: Instant) -> [Stroke] {
         if let departure, departure.at + Self.dropoutInterval <= now {
             contacts.removeAll { !departure.reported.contains($0.trackpad) }
@@ -292,7 +292,7 @@ struct Glass {
     }
 
     /// Takes settled strokes off the glass, matching contacts by identity rather than list
-    /// position: a stroke is a value that has left the engine and carries no place in the buffer.
+    /// position: a stroke is a value that has left the engine and carries no place in the list.
     private mutating func remove(_ strokes: [Stroke]) {
         let settled = strokes.flatMap(\.contacts)
         contacts.removeAll { contact in settled.contains { $0.isSame(as: contact) } }
@@ -323,8 +323,8 @@ struct Glass {
 
     /// Two contacts are of one stroke when they landed within the together interval of each other
     /// and lifted within it of each other; a stroke is a maximal group joined by that, on one
-    /// trackpad. Every pair must be close at both ends: chaining by landing alone is transitive, so
-    /// its landings could span far more than the interval.
+    /// trackpad. Each link must be close at both ends, but links chain: a stagger of contacts, each
+    /// within the interval of the next, is one stroke even where the ends are further apart.
     private func ofOneStroke(_ a: Contact, _ b: Contact) -> Bool {
         guard let left = a.lifted, let right = b.lifted else { return false }
         return landedTogether(a, b) && together(left, right)

@@ -1,6 +1,5 @@
 import Foundation
 import Observation
-import enum Recognition.Direction
 import enum Recognition.Gesture
 
 /// What the user has bound to each gesture, and the one place that reads the bindings.
@@ -11,16 +10,16 @@ import enum Recognition.Gesture
 @Observable
 final class BoundActions {
     private let defaults: UserDefaults
-    private let systemGestures: SystemGestures
+    private let systemOptions: SystemOptions
     private var actions: [Gesture: Action]
 
     /// Told by the settings store whenever it moves. With the switch off the engine fires a count
     /// of one, so a binding on a deeper tap is kept and never runs.
     var isMultiTapOn: Bool
 
-    init(defaults: UserDefaults, systemGestures: SystemGestures, isMultiTapOn: Bool) {
+    init(defaults: UserDefaults, systemOptions: SystemOptions, isMultiTapOn: Bool) {
         self.defaults = defaults
-        self.systemGestures = systemGestures
+        self.systemOptions = systemOptions
         self.isMultiTapOn = isMultiTapOn
         actions = Self.load(from: defaults)
     }
@@ -30,7 +29,7 @@ final class BoundActions {
         /// The app runs this action when the gesture fires.
         case running(Action)
         /// Something is bound but macOS has the gesture, through this option, so nothing runs.
-        case withheld(by: SystemGesture)
+        case withheld(by: SystemOption)
         /// Something is bound on a row the Multiple taps switch has taken off the page. Kept, and
         /// running again once the switch is back on.
         case hidden
@@ -49,7 +48,7 @@ final class BoundActions {
     func status(of gesture: Gesture) -> Status? {
         guard let action = actions[gesture] else { return nil }
         if isHidden(gesture) { return .hidden }
-        if let owner = systemGestures.owner(of: gesture) {
+        if let owner = systemOptions.owner(of: gesture) {
             return .withheld(by: owner)
         }
         return .running(action)
@@ -84,29 +83,5 @@ final class BoundActions {
             guard gesture.kind == .swipe, case .running? = status(of: gesture) else { return nil }
             return gesture.fingers
         })
-    }
-
-    /// The name a person sees in `defaults read`, e.g. `action.global.3F.swipe.left`.
-    ///
-    /// The direction is `Direction`'s raw value, so a rename cannot change a stored key. The scope
-    /// segment stays though only one scope exists: the format is hard to change later.
-    static func key(for gesture: Gesture) -> String {
-        switch gesture {
-        case let .taps(fingers, count): "action.global.\(fingers)F.tap.\(count)"
-        case let .swipe(fingers, direction): "action.global.\(fingers)F.swipe.\(direction.rawValue)"
-        }
-    }
-
-    /// Every gesture the product offers, read one key at a time. Absent is the only spelling of
-    /// *not bound*.
-    static func load(from defaults: UserDefaults) -> [Gesture: Action] {
-        var loaded: [Gesture: Action] = [:]
-        for gesture in OfferedGestures.all {
-            if let stored = defaults.dictionary(forKey: key(for: gesture)),
-               let action = action(from: stored) {
-                loaded[gesture] = action
-            }
-        }
-        return loaded
     }
 }

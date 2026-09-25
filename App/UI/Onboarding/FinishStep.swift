@@ -1,16 +1,15 @@
 import SwiftUI
 
 /// Onboarding's last step: what works now and what does not, where the app lives once the window
-/// closes, whether it opens at login, and the way into the window. It says what does not work as
-/// plainly as what does. A menu bar app has no Dock icon, so closing the window could read as the
-/// app having quit.
+/// closes, whether it opens at login, and the way into the window. It says what does not work
+/// as plainly as what does. A menu bar app has no Dock icon, so closing the window could read
+/// as the app having quit.
 struct FinishStep: View {
     let onboarding: Onboarding
 
     @Environment(Selection.self) private var selection
 
-    /// The heading, which is also what VoiceOver calls the sheet while this step shows.
-    static func heading(_ ending: Onboarding.Ending) -> String {
+    static func title(_ ending: Onboarding.Ending) -> String {
         guard ending == .permissionMissing else {
             return String(
                 localized: "\(Bundle.main.name) is ready",
@@ -26,7 +25,7 @@ struct FinishStep: View {
 
     var body: some View {
         let ending = onboarding.ending
-        StepLayout(heading: Self.heading(ending), text: Self.text(ending)) {
+        StepLayout(title: Self.title(ending), message: Self.message(ending)) {
             if ending == .middleClickWithheld {
                 Text(Self.withheld)
                     .foregroundStyle(.secondary)
@@ -65,26 +64,15 @@ struct FinishStep: View {
 
     /// The step's one setting, in a box as System Settings draws a switch. Off on a first launch.
     private var openAtLogin: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(OpenAtLoginSwitch.title)
-                Text(Self.openAtLoginReason)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Spacer()
-            OpenAtLoginSwitch()
-                .labelsHidden()
-                .toggleStyle(.switch)
-        }
-        .padding(12)
-        .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        OpenAtLoginSwitch(reason: Self.openAtLoginReason)
+            .toggleStyle(.switch)
+            .padding(12)
+            .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
-    // MARK: - Words
+    // MARK: - Copy
 
-    private static func text(_ ending: Onboarding.Ending) -> String {
+    private static func message(_ ending: Onboarding.Ending) -> String {
         switch ending {
         case .readyWithMiddleClick(fingers: 3):
             String(

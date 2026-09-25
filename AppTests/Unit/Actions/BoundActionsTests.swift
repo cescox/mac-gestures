@@ -20,9 +20,9 @@ import enum Recognition.Gesture
         defer { domains.remove() }
         let swipe = Gesture.swipe(fingers: 4, direction)
 
-        domains.store()[swipe] = .middleClick
+        domains.boundActions()[swipe] = .middleClick
 
-        #expect(domains.store()[swipe] == .middleClick)
+        #expect(domains.boundActions()[swipe] == .middleClick)
         #expect(domains.app.stored.keys.contains("action.global.4F.swipe.\(direction.rawValue)"))
     }
 
@@ -31,7 +31,7 @@ import enum Recognition.Gesture
     @Test func aBoundGestureMacOSDoesNotHaveRuns() {
         let domains = Domains()
         defer { domains.remove() }
-        let store = domains.store()
+        let store = domains.boundActions()
         store[Self.gesture] = .middleClick
 
         #expect(store.status(of: Self.gesture) == .running(.middleClick))
@@ -42,7 +42,7 @@ import enum Recognition.Gesture
         let domains = Domains()
         defer { domains.remove() }
         domains.turnOn(.lookUp)
-        let store = domains.store()
+        let store = domains.boundActions()
         store[Self.gesture] = .middleClick
 
         #expect(store.status(of: Self.gesture) == .withheld(by: .lookUp))
@@ -53,7 +53,7 @@ import enum Recognition.Gesture
     @Test func aBindingOnARowTheMultipleTapsSwitchHidesIsHidden() {
         let domains = Domains()
         defer { domains.remove() }
-        let store = domains.store(isMultiTapOn: false)
+        let store = domains.boundActions(isMultiTapOn: false)
         let single = Gesture.taps(fingers: 3, count: 1)
         store[Self.gesture] = .middleClick
         store[single] = .middleClick
@@ -69,7 +69,7 @@ import enum Recognition.Gesture
         let domains = Domains()
         defer { domains.remove() }
         domains.turnOn(.lookUp)
-        let store = domains.store(isMultiTapOn: false)
+        let store = domains.boundActions(isMultiTapOn: false)
         store[Self.gesture] = .middleClick
 
         #expect(store.status(of: Self.gesture) == .hidden)
@@ -82,7 +82,7 @@ import enum Recognition.Gesture
         defer { domains.remove() }
         domains.turnOn(.pagesWithThreeFingers)
         domains.turnOn(.missionControlWithFourFingers)
-        let store = domains.store()
+        let store = domains.boundActions()
         store[.swipe(fingers: 3, .left)] = .middleClick
         store[.swipe(fingers: 3, .up)] = .middleClick
         store[.swipe(fingers: 4, .up)] = .middleClick
@@ -90,13 +90,13 @@ import enum Recognition.Gesture
         #expect(store.claimed == [3])
 
         domains.turnOn(.missionControlWithThreeFingers)
-        #expect(domains.store().claimed.isEmpty)
+        #expect(domains.boundActions().claimed.isEmpty)
     }
 
     @Test func bindingASwipeClaimsItsCountAndATapClaimsNothing() {
         let domains = Domains()
         defer { domains.remove() }
-        let store = domains.store()
+        let store = domains.boundActions()
 
         store[Self.gesture] = .middleClick
         #expect(store.claimed.isEmpty)
@@ -108,7 +108,7 @@ import enum Recognition.Gesture
     @Test func unbindingTheLastSwipeOnACountReleasesIt() {
         let domains = Domains()
         defer { domains.remove() }
-        let store = domains.store()
+        let store = domains.boundActions()
         store[.swipe(fingers: 3, .left)] = .middleClick
         store[.swipe(fingers: 3, .right)] = .middleClick
 
@@ -134,17 +134,17 @@ import enum Recognition.Gesture
         let domains = Domains()
         defer { domains.remove() }
 
-        let store = domains.store()
+        let store = domains.boundActions()
         store[Self.gesture] = action
 
-        #expect(domains.store()[Self.gesture] == action)
+        #expect(domains.boundActions()[Self.gesture] == action)
     }
 
     @Test func aGestureNobodyHasSetStoresNothing() {
         let domains = Domains()
         defer { domains.remove() }
 
-        _ = domains.store()
+        _ = domains.boundActions()
 
         #expect(domains.app.stored.isEmpty)
     }
@@ -152,7 +152,7 @@ import enum Recognition.Gesture
     @Test func bindingNothingTakesTheKeyAwayAgain() {
         let domains = Domains()
         defer { domains.remove() }
-        let store = domains.store()
+        let store = domains.boundActions()
 
         store[Self.gesture] = .middleClick
         store[Self.gesture] = nil
@@ -166,11 +166,11 @@ import enum Recognition.Gesture
         let domains = Domains()
         defer { domains.remove() }
         let neighbour = Gesture.taps(fingers: 3, count: 1)
-        domains.store()[neighbour] = .middleClick
+        domains.boundActions()[neighbour] = .middleClick
         domains.app.defaults.set(
             ["kind": "somethingFromALaterVersion"], forKey: BoundActions.key(for: Self.gesture))
 
-        let store = domains.store()
+        let store = domains.boundActions()
 
         #expect(store[Self.gesture] == nil)
         #expect(store[neighbour] == .middleClick)
@@ -189,6 +189,6 @@ import enum Recognition.Gesture
         let unoffered = Gesture.taps(fingers: 2, count: 1)
         domains.app.defaults.set(BoundActions.stored(.middleClick), forKey: BoundActions.key(for: unoffered))
 
-        #expect(domains.store()[unoffered] == nil)
+        #expect(domains.boundActions()[unoffered] == nil)
     }
 }

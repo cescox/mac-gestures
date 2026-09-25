@@ -1,7 +1,6 @@
 import Foundation
 import Recognition
 import SwiftUI
-import Trackpads
 
 /// The pad beside onboarding's text: three fingers resting while the app can see nothing, the
 /// offered tap on the middle-click step, the fingers themselves on the finish step. Drawn at the
@@ -60,7 +59,7 @@ struct OnboardingPad: View {
 /// gesture the app offers gets one. Inside the glass, so a line appearing moves nothing; it stands
 /// and fades as Tuning's readout does.
 private struct FiredLine: View {
-    @Environment(Reported.self) private var reported
+    @Environment(Outcomes.self) private var outcomes
     @Environment(BoundActions.self) private var boundActions
 
     @State private var fired: Recognition.Gesture?
@@ -73,10 +72,10 @@ private struct FiredLine: View {
         }
         .font(.callout)
         .lineLimit(1)
-        .onChange(of: reported.count) {
+        .onChange(of: outcomes.count) {
             // Only the gestures the app offers: a pointer moved or a page scrolled is not an
             // attempt.
-            guard case let .fired(gesture, _) = reported.latest,
+            guard case let .fired(gesture, _) = outcomes.latest,
                 OfferedGestures.fingerCounts.contains(gesture.fingers)
             else { return }
             fired = gesture
@@ -94,19 +93,20 @@ private struct FiredLine: View {
         switch boundActions.status(of: gesture) {
         case let .running(action)?:
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Image(systemName: Readout.Line.check).foregroundStyle(.green)
-                Text(Self.did(gesture.name, OfferedActions.name(of: action)))
+                Image(systemName: Readout.check).foregroundStyle(.green)
+                Text(Self.arrow(gesture.name, OfferedActions.name(of: action)))
             }
         case let .withheld(by: option)?:
-            Text(Self.did(gesture.name, option.name)).foregroundStyle(.secondary)
+            Text(Self.arrow(gesture.name, option.name)).foregroundStyle(.secondary)
         case nil, .hidden?:
             Text(gesture.name).foregroundStyle(.secondary)
         }
     }
 
-    private static func did(_ gesture: String, _ answer: String) -> String {
+    /// A gesture and what answered it: "3 Fingers · 1 Tap → Middle Click".
+    private static func arrow(_ cause: String, _ effect: String) -> String {
         String(
-            localized: "\(gesture) → \(answer)",
+            localized: "\(cause) → \(effect)",
             comment: """
                 The line along the bottom of onboarding's pad after a gesture fires, as "3 Fingers \
                 · 1 Tap → Middle Click". The first value is the gesture; the second is the action \

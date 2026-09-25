@@ -3,8 +3,8 @@ import PackageDescription
 
 /// The modules that can be tested without a trackpad or a display. The app itself is an Xcode
 /// target (see `project.yml`): SwiftPM has no `.app` product.
-/// `Trackpads` imports `Recognition` and never the reverse, so the engine imports nothing.
-/// `Recordings` is debug scaffolding but still a product: the app can only depend on one.
+/// `Trackpads` and the app take a clock; `Recognition` is handed instants, so it imports nothing.
+/// `Recordings` is debug scaffolding but still a product: the app can depend on nothing else.
 let package = Package(
     name: "Engine",
     platforms: [.macOS(.v14)],
@@ -28,8 +28,8 @@ let package = Package(
             resources: [.copy("Recordings")]
         ),
 
-        // Everything that touches macOS to read a touch: the event taps, contact numbering, and the
-        // monitor feeding the engine. Permission, the switch and the trackpad list are the app's.
+        // Everything that touches macOS to read a touch: the event taps, the monitor feeding the
+        // engine, and the IOKit registry of attached trackpads, matched in this one place.
         .target(name: "Trackpads", dependencies: ["Clocks", "Recognition"]),
         .testTarget(name: "TrackpadsTests", dependencies: ["Trackpads", "Clocks", "Recognition"]),
 

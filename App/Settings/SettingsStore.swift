@@ -9,9 +9,9 @@ import struct Recognition.Thresholds
 @MainActor
 @Observable
 final class SettingsStore {
-    /// The names a person sees in `defaults read`. The keys of thresholds whose rule changed are
-    /// gone, not migrated: a tuned value carried to a rule that judges differently is a number
-    /// nobody can defend.
+    /// The names a person sees in `defaults read`. A setting that changes meaning gets a new key
+    /// and the old one is dropped, never migrated: a tuned value carried to a rule that judges
+    /// differently is a number nobody can defend.
     private enum Key {
         static let togetherInterval = "togetherInterval"
         static let tapWindow = "tapWindow"

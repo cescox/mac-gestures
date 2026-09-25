@@ -3,8 +3,7 @@ import Observation
 import enum Recognition.Gesture
 
 /// The sheet that sets the app up. Decided at launch and only then, and owed until the finish step
-/// records it, so quitting halfway shows it again. The views lay this out and decide nothing. Steps
-/// are fixed when it opens: one appearing mid-way would change what progress says is left.
+/// records it, so quitting halfway shows it again. The views lay this out and decide nothing.
 @MainActor
 @Observable
 final class Onboarding {
@@ -31,7 +30,7 @@ final class Onboarding {
 
     private let permission: AccessibilityPermission
     private let boundActions: BoundActions
-    private let systemGestures: SystemGestures
+    private let systemOptions: SystemOptions
     private let defaults: UserDefaults
     private let bringToFront: @MainActor () -> Void
 
@@ -41,7 +40,7 @@ final class Onboarding {
         permission: AccessibilityPermission,
         isOn: Bool,
         boundActions: BoundActions,
-        systemGestures: SystemGestures,
+        systemOptions: SystemOptions,
         defaults: UserDefaults,
         bringToFront: @escaping @MainActor () -> Void
     ) {
@@ -52,7 +51,7 @@ final class Onboarding {
             && Self.offeredTaps.allSatisfy { boundActions[$0] == nil }
         // Somebody who switched the app off is not pulled into a window about a permission nothing
         // uses.
-        let asksPermission = !permission.isTrusted && (isOwed || isOn)
+        let asksPermission = !permission.isAllowed && (isOwed || isOn)
         steps = (asksPermission ? [.permission] : [])
             + (isOwed && offersMiddleClick ? [.middleClick] : [])
             + (isOwed ? [.finish] : [])
@@ -61,13 +60,13 @@ final class Onboarding {
         self.isOwed = isOwed
         self.permission = permission
         self.boundActions = boundActions
-        self.systemGestures = systemGestures
+        self.systemOptions = systemOptions
         self.defaults = defaults
         self.bringToFront = bringToFront
 
         // Only on the permission step: somebody who chose Set Up Later is not pulled back.
         onEveryChange(self) { onboarding in
-            guard onboarding.step == .permission, onboarding.permission.isTrusted else { return }
+            guard onboarding.step == .permission, onboarding.permission.isAllowed else { return }
             onboarding.bringToFront()
             onboarding.advance()
         }
@@ -81,20 +80,27 @@ final class Onboarding {
 
     // MARK: - What the steps say
 
-    /// Three, or four while Look up owns the three-finger tap.
-    var middleClickFingers: Int {
-        let offer = systemGestures.owner(of: Self.offeredTaps[0]) == nil
-            ? Self.offeredTaps[0] : Self.offeredTaps[1]
-        return offer.fingers
+    /// Whether Look up has the three-finger tap, which moves the offer to four fingers. Read live.
+    var isLookUpOnThreeFingers: Bool {
+        systemOptions.owner(of: Self.threeFingerTap) == .lookUp
     }
 
-    private static let offeredTaps: [Gesture] = [
-        .taps(fingers: 3, count: 1), .taps(fingers: 4, count: 1),
-    ]
+    /// Three, or four while Look up owns the three-finger tap.
+    var middleClickFingers: Int {
+        offeredTap.fingers
+    }
 
-    /// What the finish step says, read live: the permission first, then what was chosen.
+    private var offeredTap: Gesture {
+        isLookUpOnThreeFingers ? Self.fourFingerTap : Self.threeFingerTap
+    }
+
+    private static let threeFingerTap = Gesture.taps(fingers: 3, count: 1)
+    private static let fourFingerTap = Gesture.taps(fingers: 4, count: 1)
+    private static let offeredTaps = [threeFingerTap, fourFingerTap]
+
+    /// What the finish step says, read live: the permission first, then what runs.
     var ending: Ending {
-        guard permission.isTrusted else { return .permissionMissing }
+        guard permission.isAllowed else { return .permissionMissing }
         let running = OfferedGestures.all.filter { boundActions.status(of: $0)?.isRunning == true }
         if let middleClick {
             if running == [middleClick] { return .readyWithMiddleClick(fingers: middleClick.fingers) }
@@ -121,7 +127,7 @@ final class Onboarding {
     }
 
     func addMiddleClick() {
-        boundActions[.taps(fingers: middleClickFingers, count: 1)] = .middleClick
+        boundActions[offeredTap] = .middleClick
         advance()
     }
 

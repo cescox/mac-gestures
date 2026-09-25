@@ -18,15 +18,13 @@ public final class TrackpadMonitor {
 
     /// The stream's clock read beside the reader's, at one read; kept while the two clocks agree
     /// with it.
-    @ObservationIgnored private var anchor: (instant: Instant, date: Date)?
+    @ObservationIgnored private var anchor: Anchor?
 
-    /// How far the two clocks may read apart before the pair is re-read. Wider than a report's
-    /// latency, far narrower than a sleep. Not private, so a test can pin the line.
-    static let anchorTolerance: TimeInterval = 0.05
-
-    /// Implicitly unwrapped: their closures capture this object, which has to be whole first.
+    /// Implicitly unwrapped: its closure captures this object, which has to be whole first.
     @ObservationIgnored private var sensor: TrackpadSensor!
-    @ObservationIgnored private var filter: EventFilter!
+
+    /// The scroll-wheel tap beside it; readable for tests.
+    @ObservationIgnored let filter = EventFilter()
 
     /// No default for `thresholds`: an engine judging by values nobody chose cannot be built. The
     /// filter starts with nothing claimed, and `set(claimed:)` tells it the rest as bindings move.
@@ -43,19 +41,15 @@ public final class TrackpadMonitor {
         self.clock = clock
         self.report = report
         self.notice = notice
-        let sensor = TrackpadSensor(
-            report: { [weak self] readings, samples, time in
+        self.sensor = TrackpadSensor(
+            stream: { [weak self] readings, samples, time in
                 // Handed on before the engine reads, so a watcher is never behind what the engine
                 // has acted on.
                 stream(readings, samples, time)
-                self?.read(samples, at: time)
-                self?.filter.followTheGlass()
+                self?.reported(samples, at: time)
             },
             notice: { [weak self] in self?.heard($0) }
         )
-        self.sensor = sensor
-        // The sensor, not this: the filter asks for the count and holds nothing back.
-        self.filter = EventFilter(touchesDown: { sensor.touchesDown })
     }
 
     /// Starts both taps or neither: a sensor without its filter lets a bound swipe scroll, and one
@@ -86,23 +80,24 @@ public final class TrackpadMonitor {
     /// When `instant` falls on the reader's clock, or now before the first stamped event. The one
     /// sanctioned crossing out of the stream's timebase.
     public func date(of instant: Instant) -> Date {
-        guard let anchor else { return Date() }
-        return anchor.date.addingTimeInterval(instant - anchor.instant)
+        anchor?.date(of: instant) ?? Date()
     }
 
-    /// `date(of:)` run backwards through the same pair. Nil before the first read.
-    private func instant(of date: Date) -> Instant? {
-        anchor.map { $0.instant + date.timeIntervalSince($0.date) }
-    }
+    // MARK: - Reports and the timer
 
-    // MARK: - The one door
+    /// One report from the sensor: the engine reads it, then the filter is told how many touches it
+    /// left down. Only a report sets the count; the timer's empty read leaves it where it was.
+    func reported(_ samples: [Sample], at time: Instant) {
+        read(samples, at: time)
+        filter.touchesDown = samples.count { $0.phase == .down }
+    }
 
     /// Feeds the engine what the stream reported at `time`, rearms the timer, and passes on what
     /// settled. An empty read is time passing, which is what the timer calls.
-    public func read(_ samples: [Sample], at time: Instant) {
+    func read(_ samples: [Sample], at time: Instant) {
         let now = Date()
-        if anchor == nil || abs(now.timeIntervalSince(date(of: time))) > Self.anchorTolerance {
-            anchor = (time, now)
+        if anchor?.agrees(with: time, at: now) != true {
+            anchor = Anchor(instant: time, date: now)
         }
         let outcomes = recogniser.read(samples, at: time)
 
@@ -120,19 +115,22 @@ public final class TrackpadMonitor {
         for outcome in outcomes { report(outcome) }
     }
 
-    /// Answers the two notices the engine has to hear, then passes every notice on. A departure is
-    /// placed on the stream's clock by converting now back through the anchor.
+    /// Answers the notices the engine and the filter have to hear, then passes every notice on. A
+    /// departure is placed on the stream's clock by converting now back through the anchor.
     func heard(_ said: Notice) {
         switch said {
         case .trackpadsForgotten:
             recogniser.forgetTheGlass()
         case .trackpadLeft:
-            if let now = instant(of: Date()) {
+            if let now = anchor?.instant(of: Date()) {
                 recogniser.trackpadLeft(at: now)
                 // An empty read at that instant arms the timer for when the wait runs out.
                 read([], at: now)
             }
-        case .tapReenabled, .departuresUnwatched:
+        case .tapReenabled:
+            // The sensor forgot every touch, so the count its last report left is about nothing.
+            filter.touchesDown = 0
+        case .departuresUnwatched:
             break
         }
         notice(said)
@@ -149,4 +147,6 @@ public final class TrackpadMonitor {
     public func set(claimed: Set<Int>) {
         filter.claimed = claimed
     }
+
+    public var claimed: Set<Int> { filter.claimed }
 }

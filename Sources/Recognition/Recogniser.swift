@@ -2,8 +2,8 @@ import Foundation
 
 /// Given what the stream reported and a time, says what happened. No clock, no run loop, no I/O.
 /// One door in: settle whatever fell due at this time, then take whatever arrived. What is on the
-/// trackpads is the `Glass`'s to keep; this reads strokes off it and decides what each was: a swipe
-/// while the fingers are down, and at lift a tap, a refusal, or a count of taps.
+/// trackpads is the `Glass`'s to keep; this fires each swipe and decides what each settled stroke
+/// was, and what count of taps it reached.
 public struct Recogniser {
     /// A touch reported gone and back within this is one contact, not two.
     public static let dropoutInterval = Glass.dropoutInterval
@@ -34,7 +34,7 @@ public struct Recogniser {
     /// owed, then swipes the report carried past a crossing, then what it completed. An empty read
     /// is time passing; reading early or twice is harmless.
     public mutating func read(_ samples: [Sample], at time: Instant) -> [Outcome] {
-        let now = latest.map { max($0, time) } ?? time
+        let now = noEarlierThanLatest(time)
         latest = now
 
         let owed = everythingOwed(by: now)
@@ -68,7 +68,11 @@ public struct Recogniser {
     /// interval for the others to report, then forgets what the silent one held; `nextRead` names
     /// that moment.
     public mutating func trackpadLeft(at time: Instant) {
-        trackpads.trackpadLeft(at: latest.map { max($0, time) } ?? time)
+        trackpads.trackpadLeft(at: noEarlierThanLatest(time))
+    }
+
+    private func noEarlierThanLatest(_ time: Instant) -> Instant {
+        latest.map { max($0, time) } ?? time
     }
 
     /// Drops every stroke on the glass without judging one, for when the numbers it is keyed on
@@ -80,18 +84,20 @@ public struct Recogniser {
 
     // MARK: - The readings
 
-    /// Every stroke the engine has not concluded has left, grouped by landing, each with the
-    /// instant its window closes. As of the last read, never live: a caller may hold a dropped
-    /// contact one report too long.
+    /// Every stroke the engine has not concluded has left, each with the instant its window closes.
+    /// Wider than the contacts still down: a hidden or dropped one is held open for its touch to
+    /// return. As of the last read, never live: a caller may hold a dropped contact one report too
+    /// long.
     public var glass: [Stroke] {
         latest.map(trackpads.stillThere(at:)) ?? []
     }
 
-    /// When to come back: the earlier of the next stroke settling and the counted gesture firing.
-    /// Nil when nothing is owed. A stroke still down asks for nothing; its lift will.
+    /// When to come back: the earliest of a stroke settling, the sweep after a trackpad leaves, and
+    /// the counted gesture firing. Nil when none is owed. A stroke still down asks for nothing; its
+    /// lift will.
     public var nextRead: Instant? {
         let firing = pending.flatMap { isHeldBack($0) ? nil : $0.fires }
-        return [trackpads.settlesNext, firing].compactMap { $0 }.min()
+        return [trackpads.nextDeadline, firing].compactMap { $0 }.min()
     }
 
     // MARK: - Deciding at lift
@@ -102,7 +108,7 @@ public struct Recogniser {
     /// multiple-taps switch is read in `count` alone.
     private mutating func judge(_ stroke: Stroke) -> [Outcome] {
         guard let lifted = stroke.lifted, stroke.canTap else { return [] }
-        guard stroke.travel <= thresholds.drift else {
+        guard !stroke.strayed(past: thresholds.drift) else {
             return [.refused(stroke, at: lifted)]
         }
         return count(stroke, lifted: lifted)

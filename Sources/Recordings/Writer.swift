@@ -62,8 +62,8 @@ public extension Recording {
             timer?.cancel()
         }
 
-        /// What the recording is kept inside. Answered here rather than by handing out the
-        /// `Recording`, so nothing else can prune or purge it.
+        /// What the recording is kept inside, answered here so the writer is the one object the app
+        /// holds.
         public var retention: Retention { recording.retention }
 
         public func bytes() -> Int { recording.bytes() }

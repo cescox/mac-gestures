@@ -1,6 +1,4 @@
 import AppKit
-import Recognition
-import Trackpads
 import Recordings
 import SwiftUI
 
@@ -18,42 +16,17 @@ final class Window: NSWindowController {
         static let sidebarThickness: CGFloat = 215
     }
 
-    // The objects every hosted view reads, put into the environment by `host(_:)`.
-    private let listening: Listening
-    private let permission: AccessibilityPermission
-    private let trackpadMonitor: TrackpadMonitor
-    private let reported: Reported
-    private let settingsStore: SettingsStore
-    private let boundActions: BoundActions
-    private let systemGestures: SystemGestures
-    private let recording: Recording.Writer?
-    private let onOff: SwitchItem
+    private let assembly: Assembly
+    private let onOff: ToolbarSwitch
     private let split: NSSplitViewController
     private let selection: Selection
     private let whenClosed: @MainActor () -> Void
 
-    init(
-        listening: Listening,
-        permission: AccessibilityPermission,
-        trackpadMonitor: TrackpadMonitor,
-        reported: Reported,
-        settingsStore: SettingsStore,
-        boundActions: BoundActions,
-        systemGestures: SystemGestures,
-        recording: Recording.Writer?,
-        whenClosed: @escaping @MainActor () -> Void
-    ) {
-        self.listening = listening
-        self.permission = permission
-        self.trackpadMonitor = trackpadMonitor
-        self.reported = reported
-        self.settingsStore = settingsStore
-        self.boundActions = boundActions
-        self.systemGestures = systemGestures
-        self.recording = recording
+    init(over assembly: Assembly, whenClosed: @escaping @MainActor () -> Void) {
+        self.assembly = assembly
         self.whenClosed = whenClosed
         self.selection = Selection()
-        onOff = SwitchItem(OnOffSwitch(listening: listening, settingsStore: settingsStore))
+        onOff = ToolbarSwitch(OnOffSwitch(settingsStore: assembly.settingsStore))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
@@ -75,7 +48,7 @@ final class Window: NSWindowController {
         content.sizingOptions = []
         sidebar.sizingOptions = []
         // On the panes, not the SwiftUI inside them: VoiceOver lands on the split item's wrapper.
-        sidebar.view.setAccessibilityLabel(Sidebar.name)
+        sidebar.view.setAccessibilityLabel(Sidebar.spoken)
 
         // The sidebar factory, never a plain item: that drops the sidebar below the titlebar and
         // its material goes flat grey.
@@ -135,14 +108,14 @@ final class Window: NSWindowController {
         NSHostingController(
             rootView: view
                 .environment(selection)
-                .environment(listening)
-                .environment(permission)
-                .environment(trackpadMonitor)
-                .environment(reported)
-                .environment(settingsStore)
-                .environment(boundActions)
-                .environment(systemGestures)
-                .environment(\.recording, recording))
+                .environment(assembly.listening)
+                .environment(assembly.permission)
+                .environment(assembly.trackpadMonitor)
+                .environment(assembly.outcomes)
+                .environment(assembly.settingsStore)
+                .environment(assembly.boundActions)
+                .environment(assembly.systemOptions)
+                .environment(\.recording, assembly.recording))
     }
 
     /// Opens the window and brings it forward, taking activation for the reason

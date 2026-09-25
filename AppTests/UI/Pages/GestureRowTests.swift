@@ -5,14 +5,14 @@ import XCTest
 @MainActor
 final class GestureRowTests: UITestCase {
     func testARowMacOSIsUsingSaysSoAndExplainsOnRequest() {
-        let window = XCUIApplication.launched(trackpad: [.fourFingerHorizontal: TrackpadKey.on]).openSettings()
+        let window = XCUIApplication.launched(trackpad: [.fourFingerHorizontal: TrackpadKey.on]).openTheWindow()
         window.row(forPage: RowID.gesture(5)).click()
 
-        _ = window.gestureRow(reading: "Swipe Down")
+        window.scrollToTheRow(reading: "Swipe Down")
         XCTAssertEqual(window.count(ofStaticTextsReading: Self.usedByMacOS), 2, "spaces on four fingers takes left and right, no more")
         XCTAssertEqual(window.count(ofButtonsNamed: Self.addAction), 5, "the taps and the swipes up and down stay the app's")
 
-        _ = window.gestureRow(reading: "Swipe Left")
+        window.scrollToTheRow(reading: "Swipe Left")
         window.buttons[SystemGestureControl.moreInfo].firstMatch.click()
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")
@@ -24,17 +24,17 @@ final class GestureRowTests: UITestCase {
 
     /// A taken row still drives the pad, which needs the pointer to stay put.
     func testLookUpTakesTheTapsAndLeavesTheSwipes() {
-        let window = XCUIApplication.launched(trackpad: [.threeFingerTap: TrackpadKey.on]).openSettings()
+        let window = XCUIApplication.launched(trackpad: [.threeFingerTap: TrackpadKey.on]).openTheWindow()
 
         window.hoverTheRow(reading: "2 Taps")
         expect(window.pad, toRead: "Three Fingers, 2 Taps")
 
-        _ = window.gestureRow(reading: "Swipe Down")
+        window.scrollToTheRow(reading: "Swipe Down")
         XCTAssertEqual(window.count(ofStaticTextsReading: Self.usedByMacOS), 3, "Look up takes each tap count, and only those")
         XCTAssertEqual(window.count(ofButtonsNamed: Self.addAction), 4, "the four swipes stay the app's")
 
         // Scrolled back into view: the pad covers the first tap row after the scroll to the swipes.
-        _ = window.gestureRow(reading: "1 Tap")
+        window.scrollToTheRow(reading: "1 Tap")
         window.buttons[SystemGestureControl.moreInfo].firstMatch.click()
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")

@@ -1,6 +1,6 @@
-/// The strip along a trackpad's bottom and side edges where a landing can never be part of a tap. A
-/// palm brush arrives and leaves with the fingers, so only where it lands tells it apart. The pad
-/// draws it from the same numbers the recogniser judges by.
+/// The strip along a trackpad's bottom and side edges where a landing can never be part of a tap.
+/// A palm brush arrives and leaves with the fingers, so only where it lands tells it apart.
+/// The pad draws it again from the same numbers; the app's tests hold the drawing to `covers`.
 public struct PalmGuard: Equatable, Sendable {
     public let width: Millimetres
 

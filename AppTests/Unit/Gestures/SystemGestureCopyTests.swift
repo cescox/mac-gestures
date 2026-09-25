@@ -2,18 +2,18 @@ import Foundation
 import Testing
 
 /// What the sheet says per macOS option and per page, pinned as two rules: the instruction must
-/// free the gesture on the page it is read from, and must name every setting that has to move. A
-/// choice other than Off is read from `otherChoice`, never spelled again here.
+/// free the gesture on the page it is read from, and must name every setting that has to move.
+/// A choice other than Off is read from `otherChoice`, never spelled again here.
 @Suite struct SystemGestureCopyTests {
     /// The two options that share a key and a finger count, per count: the pane moves each pair
     /// together.
-    private static let pairs: [(SystemGesture, SystemGesture)] = [
+    private static let pairs: [(SystemOption, SystemOption)] = [
         (.missionControlWithThreeFingers, .appExposeWithThreeFingers),
         (.missionControlWithFourFingers, .appExposeWithFourFingers),
     ]
 
     private func copy(
-        _ option: SystemGesture, on fingers: Int, with partner: SystemGesture? = nil, bound: String? = nil
+        _ option: SystemOption, on fingers: Int, with partner: SystemOption? = nil, bound: String? = nil
     ) -> SystemGestureCopy {
         SystemGestureCopy(option: option, fingers: fingers, partner: partner, bound: bound)
     }
@@ -22,7 +22,7 @@ import Testing
     /// Fingers pages the other count frees nothing: the instruction is Off alone.
     @Test(arguments: [4, 5])
     func onMoreFingersThanTheChoiceOnlyOffIsOffered(fingers: Int) {
-        let swipeOptions = SystemGesture.allCases.filter { $0 != .lookUp && $0 != .pagesWithThreeFingers }
+        let swipeOptions = SystemOption.allCases.filter { $0 != .lookUp && $0 != .pagesWithThreeFingers }
         let alone = swipeOptions.map { copy($0, on: fingers) }
         let together = Self.pairs.flatMap { [copy($0, on: fingers, with: $1), copy($1, on: fingers, with: $0)] }
         for copy in alone + together {
@@ -34,14 +34,14 @@ import Testing
     /// On the Three Fingers page the four-finger choice does free the swipe, and is offered.
     @Test func onThreeFingersTheFourFingerChoiceIsOffered() throws {
         let spaces = copy(.spacesWithThreeFingers, on: 3)
-        let spacesChoice = try #require(SystemGesture.spacesWithThreeFingers.otherChoice(freeing: 3))
+        let spacesChoice = try #require(SystemOption.spacesWithThreeFingers.otherChoice(freeing: 3))
         #expect(spaces.steps[1].text.contains("or set it to \(spacesChoice)"))
         #expect(spaces.why.contains("four- and five-finger swipes instead"))
         let pair = copy(.missionControlWithThreeFingers, on: 3, with: .appExposeWithThreeFingers)
         #expect(pair.steps[1].text.contains("or set one of them to four fingers"))
         #expect(pair.why.contains("four- and five-finger swipes instead"))
         let alone = copy(.appExposeWithThreeFingers, on: 3)
-        let aloneChoice = try #require(SystemGesture.appExposeWithThreeFingers.otherChoice(freeing: 3))
+        let aloneChoice = try #require(SystemOption.appExposeWithThreeFingers.otherChoice(freeing: 3))
         #expect(alone.steps[1].text == "Turn off “App Exposé”, or set it to \(aloneChoice).")
         #expect(alone.why.contains("four- and five-finger swipes instead"))
     }
@@ -71,7 +71,7 @@ import Testing
     @Test func swipeBetweenPagesClaimsNoChoiceItCannotTellApart() throws {
         let copy = copy(.pagesWithThreeFingers, on: 3)
         #expect(copy.why == "It is set to swipe with three fingers.")
-        #expect(copy.steps[1].text.contains(try #require(SystemGesture.pagesWithThreeFingers.otherChoice(freeing: 3))))
+        #expect(copy.steps[1].text.contains(try #require(SystemOption.pagesWithThreeFingers.otherChoice(freeing: 3))))
     }
 
     /// Look up takes every tap count and no swipe, so its sheet speaks of taps as a whole, never of
@@ -80,7 +80,7 @@ import Testing
         let fromADoubleTap = copy(.lookUp, on: 3)
         #expect(fromADoubleTap.title == "macOS is using three-finger taps")
         #expect(fromADoubleTap.leadIn == "To use them in \(Bundle.main.name):")
-        #expect(fromADoubleTap.steps[1].text.contains(try #require(SystemGesture.lookUp.otherChoice(freeing: 3))))
+        #expect(fromADoubleTap.steps[1].text.contains(try #require(SystemOption.lookUp.otherChoice(freeing: 3))))
         #expect(fromADoubleTap.why.contains("first tap"))
     }
 
@@ -95,7 +95,7 @@ import Testing
     /// are the app's and stay plain.
     @Test func whatIsFoundInThePaneIsBoldAndNothingElseIs() throws {
         let steps = copy(.lookUp, on: 3).steps
-        let choice = try #require(SystemGesture.lookUp.otherChoice(freeing: 3))
+        let choice = try #require(SystemOption.lookUp.otherChoice(freeing: 3))
         #expect(steps[0].bold == ["Point & Click"])
         #expect(steps[1].bold == ["Look up & data detectors", choice])
         #expect(steps[1].text == "Turn off “Look up & data detectors”, or set it to \(choice).")

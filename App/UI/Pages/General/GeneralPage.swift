@@ -47,19 +47,19 @@ struct GeneralPage: View {
     /// be done, and a grouped background around it would offer a control that is not there.
     private var trackpads: some View {
         // One title for the heading and for the group's VoiceOver name.
-        let heading = String(
+        let title = String(
             localized: "Trackpads",
             comment: "Heading of General's group listing the trackpads attached right now."
         )
 
         return VStack(alignment: .leading, spacing: 8) {
-            Text(heading).font(.headline)
+            Text(title).font(.headline)
 
-            TrackpadCards(attached: Trackpad.inListOrder(attached.trackpads))
+            TrackpadCards(attached: attached.trackpads)
                 // A container, not an element: as an element the grid has no description, which the
                 // audit flags.
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel(heading)
+                .accessibilityLabel(title)
         }
         // The system's own padding lands on the line the box draws, with no figure to go stale.
         .scenePadding([.horizontal, .top])

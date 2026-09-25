@@ -26,25 +26,13 @@
       }
     },
     "%1$@, %2$@": {
-      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, 3 actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
+      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, Actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong, \"Copy, ⌘C\" for an action and its key combination. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, %2$@"
-          }
-        }
-      }
-    },
-    "%1$@, %2$lld used by macOS": {
-      "comment": "Read out as part of a gesture's sidebar row while macOS is using some of what is set — \"3 actions set, 1 used by macOS\". The first value is the count already in words, the second how many of those macOS is using right now. Never drawn on screen: the row draws a mark for the ones that run.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@, %2$lld used by macOS"
           }
         }
       }
@@ -193,30 +181,6 @@
         }
       }
     },
-    "%lld actions set": {
-      "comment": "How many of a page's gestures have an action, read out as part of its sidebar row — \"3 actions set\". Never drawn on screen: the row draws a mark instead.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld action set"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%lld actions set"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "%lld ms": {
       "comment": "A duration threshold's live value on Tuning, in milliseconds — for example \"80 ms\".",
       "extractionState": "manual",
@@ -289,6 +253,18 @@
         }
       }
     },
+    "Actions set": {
+      "comment": "Read out after a gesture's title on its sidebar row — \"Three Fingers, Actions set\" — while an action on that gesture runs. Never drawn on screen: the row draws a dot instead.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions set"
+          }
+        }
+      }
+    },
     "Add Action…": {
       "comment": "On a gesture row nothing is bound to: the dim caption beside the +, the +'s help tag, and what VoiceOver says for it. Clicking either opens the list of actions; the trailing ellipsis says a choice follows, and belongs in every translation.",
       "extractionState": "manual",
@@ -314,7 +290,7 @@
       }
     },
     "Advanced": {
-      "comment": "Heading of Tuning's sheet of thresholds a tap is judged by.",
+      "comment": "Heading of Tuning's sheet of the thresholds behind Advanced: finger timing, tap length, finger drift and the ignored border.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -338,7 +314,7 @@
       }
     },
     "Advanced…": {
-      "comment": "Tuning's button opening the sheet of thresholds a tap is judged by. The trailing ellipsis is macOS's convention for a button that opens a dialog, and belongs in every translation.",
+      "comment": "Tuning's button opening the sheet of the thresholds behind Advanced: finger timing, tap length, finger drift and the ignored border. The trailing ellipsis is macOS's convention for a button that opens a dialog, and belongs in every translation.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -562,7 +538,7 @@
       "extractionState": "manual"
     },
     "Five Fingers": {
-      "comment": "Sidebar title for the five-finger gesture page.",
+      "comment": "Title of the five-finger gesture page: its sidebar row, the window while it shows, and the first half of what VoiceOver reads for the pad demonstrating a gesture on it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -610,7 +586,7 @@
       }
     },
     "Four Fingers": {
-      "comment": "Sidebar title for the four-finger gesture page.",
+      "comment": "Title of the four-finger gesture page: its sidebar row, the window while it shows, and the first half of what VoiceOver reads for the pad demonstrating a gesture on it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1069,18 +1045,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "No Shortcuts"
-          }
-        }
-      }
-    },
-    "No actions set": {
-      "comment": "Read out for a gesture's sidebar row when no action is bound to it yet.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No actions set"
           }
         }
       }
@@ -1986,7 +1950,7 @@
       }
     },
     "Three Fingers": {
-      "comment": "Sidebar title for the three-finger gesture page.",
+      "comment": "Title of the three-finger gesture page: its sidebar row, the window while it shows, and the first half of what VoiceOver reads for the pad demonstrating a gesture on it.",
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The round button that ends a row: the − that takes the action off, or the + that starts one,
-/// as in Finder's search bar. Told apart by shape, not colour.
+/// The round button that ends a row: the − that takes the action off, or the + that starts one.
+/// Bordered circles as in Finder's search bar, told apart by shape rather than colour.
 struct RowButton: View {
     let removing: Bool
     let action: () -> Void

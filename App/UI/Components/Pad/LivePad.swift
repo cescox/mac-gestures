@@ -3,21 +3,21 @@ import Recognition
 import SwiftUI
 import Trackpads
 
-/// The live version of `Pad`: reads the monitor as it draws.
-/// A draw cannot know when a tap stops being acknowledged, so this sleeps until then and looks
-/// again: one wake-up per tap.
+/// The live version of `Pad`: reads the monitor as it draws, so a page attaching mid-stream shows
+/// what is on the glass. The one thing a draw cannot know is when a shown tap stops being
+/// acknowledged, so this sleeps until then: one wake-up per tap.
 struct LivePad: View {
     let palmGuard: PalmGuard?
     var glass: Pad.Glass = .full
 
     @Environment(TrackpadMonitor.self) private var monitor
-    @Environment(Reported.self) private var reported
+    @Environment(Outcomes.self) private var outcomes
 
     /// When the pad last checked which taps had run out; only the wake-ups move it.
     @State private var now = Date()
 
     var body: some View {
-        let acknowledged = reported.rung(at: now)
+        let acknowledged = outcomes.taps(at: now)
             .filter { now.timeIntervalSince($0.at) < Pad.acknowledgement }
 
         return Pad(
@@ -35,7 +35,7 @@ struct LivePad: View {
     /// Not `private`, every input passed in: a dot placed against the wrong proportions still looks
     /// plausible.
     static func dots(
-        _ glass: [Stroke], _ acknowledged: [Reported.Rung], date: (Instant) -> Date
+        _ glass: [Stroke], _ acknowledged: [Outcomes.HeardTap], date: (Instant) -> Date
     ) -> [Pad.Dot] {
         var dots = glass.flatMap { stroke in
             // Once per stroke: its members share the window, so they light and dim together.

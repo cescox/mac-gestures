@@ -91,8 +91,8 @@ targets:
         # launch so it holds however the binary starts.
         INFOPLIST_KEY_LSUIElement: YES
 
-        # The sandbox as a build setting, which is what makes a separate entitlements file
-        # unnecessary. This is the entitlement the whole App Store case rests on.
+        # The sandbox, as a build setting: the entitlement the whole App Store case rests on.
+        # Xcode merges it at signing with the entitlements file declared above.
         ENABLE_APP_SANDBOX: YES
 
         # The one thing the app declares beyond the sandbox, and it is the panel that needs it
@@ -121,10 +121,10 @@ targets:
   # the bundle rather than linking a module. Nothing is `@testable` because nothing is
   # imported: the files are in this target, so `internal` is simply visible.
   #
-  # Nothing is excluded, and that is worth stating: it used to be, because `main.swift` put the
-  # app's objects in top-level globals, `main` is never called in a loaded bundle, and a test
-  # that read one took the whole run down. `MainApp` is a `@main` struct instead, and `Assembly`
-  # is built by the app's delegate — so there are no globals for a test to trip over.
+  # Nothing is excluded, because nothing in App/ needs a launch to exist. `main` is never
+  # called in a loaded bundle, so a top-level global would be unset and a test that read one
+  # would take the whole run down; there are none — `MainApp` is a `@main` struct, and
+  # `Assembly` is built by the app's delegate.
   #
   #   xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS' \
   #     -only-testing:AppTests

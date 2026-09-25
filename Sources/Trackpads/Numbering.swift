@@ -30,8 +30,8 @@ public struct Numbering {
 }
 
 public extension Numbering {
-    /// A numbering with no way to drop a number. The absence is the whole type: a number handed out
-    /// again would tell a reader of a recording that two visits to the glass were one.
+    /// A numbering with no way to drop a number: an object keeps its number for as long as the
+    /// numbering lives. Declaring one makes that impossible to break.
     struct Permanent {
         private var numbering = Numbering()
 
@@ -41,7 +41,9 @@ public extension Numbering {
             numbering.number(for: object)
         }
     }
+}
 
+extension Numbering {
     /// A numbering whose numbers also go stale on their own, for things that announce no departure.
     /// The stream hands an identity object out again once finished with it, so when a number is old
     /// enough to be somebody else's is the caller's to say.
@@ -49,21 +51,21 @@ public extension Numbering {
         private var numbering = Numbering()
         private var seen: [Key: Instant] = [:]
 
-        public init() {}
+        init() {}
 
-        public mutating func number(for object: NSObject, at time: Instant) -> Int {
+        mutating func number(for object: NSObject, at time: Instant) -> Int {
             seen[Key(object)] = time
             return numbering.number(for: object)
         }
 
-        public mutating func forgetAnythingNotSeen(since time: Instant) {
+        mutating func forgetAnythingNotSeen(since time: Instant) {
             for (key, last) in seen where last < time {
                 numbering.forget(key)
                 seen.removeValue(forKey: key)
             }
         }
 
-        public mutating func forgetAll() {
+        mutating func forgetAll() {
             numbering.forgetAll()
             seen.removeAll()
         }

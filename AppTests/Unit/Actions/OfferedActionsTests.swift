@@ -56,7 +56,7 @@ import Testing
         #expect(OfferedActions.name(of: .middleClick) == "Middle Click")
         #expect(OfferedActions.name(of: .mediaKey(.playPause)) == OfferedActions.offer(for: .mediaKey(.playPause))?.name)
         #expect(OfferedActions.name(of: .keyCombination(copy)) == "Copy")
-        #expect(OfferedActions.name(of: .keyCombination(unusual)) == unusual.spelled)
+        #expect(OfferedActions.name(of: .keyCombination(unusual)) == unusual.symbols)
         #expect(OfferedActions.name(of: .modifier(.rightOption)) == "Right Option")
         #expect(OfferedActions.name(of: .runShortcut(name: "Lights Off")) == "Lights Off")
         #expect(OfferedActions.name(of: .openApp(URL(fileURLWithPath: "/System/Applications/Calculator.app"))) == "Calculator")
@@ -84,12 +84,12 @@ import Testing
     }
 
     @Test func onlyTheEntriesThatSendKeysCarryAKeycap() throws {
-        #expect(try #require(OfferedActions.offer(id: "pasteAsText")).combination == "⌥⇧⌘V")
-        #expect(try #require(OfferedActions.offer(id: "escape")).combination == "⎋")
-        #expect(try #require(OfferedActions.offer(id: "playPause")).combination == "⏯")
-        #expect(try #require(OfferedActions.offer(id: "middleClick")).combination == nil)
-        #expect(try #require(OfferedActions.offer(id: Action.Kind.keyCombination.rawValue)).combination == nil)
-        #expect(OfferedActions.all.allSatisfy { $0.combination != "" })
+        #expect(try #require(OfferedActions.offer(id: "pasteAsText")).keycap == "⌥⇧⌘V")
+        #expect(try #require(OfferedActions.offer(id: "escape")).keycap == "⎋")
+        #expect(try #require(OfferedActions.offer(id: "playPause")).keycap == "⏯")
+        #expect(try #require(OfferedActions.offer(id: "middleClick")).keycap == nil)
+        #expect(try #require(OfferedActions.offer(id: Action.Kind.keyCombination.rawValue)).keycap == nil)
+        #expect(OfferedActions.all.allSatisfy { $0.keycap != "" })
     }
 
     @Test func onlyTheFirstGroupGoesWithoutAHeading() {

@@ -1,4 +1,5 @@
 import Foundation
+import enum Recognition.Gesture
 
 /// A destination in the sidebar.
 enum Page: Hashable {
@@ -16,23 +17,10 @@ enum Page: Hashable {
     /// A gesture, since binding one is what the app is for. Offering none traps.
     static let opening = gestures[0]
 
-    /// Title case, as macOS titles a navigation row. The count is spelled out: the row's icon
-    /// already carries the number. One title per count, never a spelled number glued to a noun: the
-    /// two do not compose across languages.
     var title: String {
         switch self {
-        case let .gesture(fingers): Self.title(forOfferedFingerCount: fingers)
+        case let .gesture(fingers): Gesture.title(fingers: fingers)
         case let .utility(utility): utility.title
-        }
-    }
-
-    /// No entry for a count nothing offers, on purpose: a page for one is a bug in the caller.
-    private static func title(forOfferedFingerCount fingers: Int) -> String {
-        switch fingers {
-        case 3: String(localized: "Three Fingers", comment: "Sidebar title for the three-finger gesture page.")
-        case 4: String(localized: "Four Fingers", comment: "Sidebar title for the four-finger gesture page.")
-        case 5: String(localized: "Five Fingers", comment: "Sidebar title for the five-finger gesture page.")
-        default: fatalError("Page.title has no entry for \(fingers) fingers — add one when OfferedGestures.fingerCounts changes.")
         }
     }
 

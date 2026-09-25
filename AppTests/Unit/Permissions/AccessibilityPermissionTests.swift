@@ -20,12 +20,12 @@ import Testing
     }
 
     private func permission(
-        trusted: Bool
+        allowed: Bool
     ) -> (permission: AccessibilityPermission, answers: Answers, clock: HandWoundClock) {
-        let answers = Answers(trusted)
+        let answers = Answers(allowed)
         let clock = HandWoundClock()
         let permission = AccessibilityPermission(
-            isTrusted: trusted, ask: { answers.ask() }, openThePane: {}, requestAccess: {},
+            isAllowed: allowed, ask: { answers.ask() }, openThePane: {}, requestAccess: {},
             clock: clock)
         return (permission, answers, clock)
     }
@@ -35,16 +35,16 @@ import Testing
     /// Answers straight away without asking: the launch read is the caller's to take. Watches
     /// nothing yet, so no timer reaches the run loop and no process is spawned.
     @Test func constructingOneAnswersAtOnceAndAsksNothing() {
-        let (permission, answers, clock) = permission(trusted: true)
+        let (permission, answers, clock) = permission(allowed: true)
 
-        #expect(permission.isTrusted)
+        #expect(permission.isAllowed)
         #expect(answers.asks == 0)
         #expect(clock.seconds == nil)
     }
 
     /// Nobody comes back to say they granted it; they move a switch in System Settings.
     @Test func aRefusalIsAskedAboutAgainOnAClock() async {
-        let (permission, _, clock) = permission(trusted: false)
+        let (permission, _, clock) = permission(allowed: false)
 
         await permission.askAgain()
 
@@ -53,7 +53,7 @@ import Testing
 
     /// A revoke is drawn by the places that report it rather than acted on.
     @Test func aHeldPermissionIsNotWatched() async {
-        let (permission, _, clock) = permission(trusted: true)
+        let (permission, _, clock) = permission(allowed: true)
 
         await permission.askAgain()
 
@@ -63,17 +63,17 @@ import Testing
     /// A tap created before the grant sees only the app's own window, so the arrival must reach
     /// whoever watches for it.
     @Test func aGrantThatArrivesIsHeard() async {
-        let (permission, answers, clock) = permission(trusted: false)
+        let (permission, answers, clock) = permission(allowed: false)
         await permission.askAgain()
 
         answers.next = true
         await clock.fire()
 
-        #expect(permission.isTrusted)
+        #expect(permission.isAllowed)
     }
 
     @Test func askingStopsOnceTheAnswerIsYes() async {
-        let (permission, answers, clock) = permission(trusted: false)
+        let (permission, answers, clock) = permission(allowed: false)
         await permission.askAgain()
 
         answers.next = true
@@ -85,13 +85,13 @@ import Testing
     /// A process that could not be run is not an answer: acting on it would change the app's belief
     /// on a failure to ask rather than on macOS.
     @Test func anAskThatCouldNotBeMadeLeavesTheAnswerAndTheClockAsTheyWere() async {
-        let (permission, answers, clock) = permission(trusted: false)
+        let (permission, answers, clock) = permission(allowed: false)
         await permission.askAgain()
 
         answers.next = nil
         await clock.fire()
 
-        #expect(!permission.isTrusted)
+        #expect(!permission.isAllowed)
         #expect(clock.seconds == 3)
     }
 
@@ -102,7 +102,7 @@ import Testing
     @Test func pressingTheRemedyOpensThePaneAndThenAsksMacOS() async {
         let happened = Happened()
         let permission = AccessibilityPermission(
-            isTrusted: false, ask: { false },
+            isAllowed: false, ask: { false },
             openThePane: { happened.steps.append("opened") },
             requestAccess: { happened.steps.append("asked") },
             clock: HandWoundClock())
@@ -113,11 +113,11 @@ import Testing
     }
 
     /// A dialog drawn before System Settings has its window up lands behind it.
-    @Test func theAskWaitsUntilThePaneIsOnScreen() async throws {
+    @Test func theAskWaitsUntilThePaneIsOnScreen() async {
         let happened = Happened()
         let onScreen = Gate()
         let permission = AccessibilityPermission(
-            isTrusted: false, ask: { false },
+            isAllowed: false, ask: { false },
             openThePane: {
                 happened.steps.append("opened")
                 await onScreen.wait()
@@ -126,7 +126,7 @@ import Testing
             clock: HandWoundClock())
 
         permission.request()
-        try await Task.sleep(for: .milliseconds(50))
+        await waitForTheNextTurns()
         #expect(happened.steps == ["opened"], "macOS was asked before the pane was on screen")
 
         onScreen.open()

@@ -16,8 +16,4 @@ public struct Position: Equatable, Sendable {
     public static func - (end: Self, start: Self) -> Displacement {
         Displacement(dx: Millimetres(end.x - start.x), dy: Millimetres(end.y - start.y))
     }
-
-    public static func + (start: Self, way: Displacement) -> Self {
-        Self(x: start.x + way.dx.value, y: start.y + way.dy.value)
-    }
 }

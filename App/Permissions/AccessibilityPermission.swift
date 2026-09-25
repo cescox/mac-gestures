@@ -11,7 +11,7 @@ import Observation
 @MainActor
 @Observable
 final class AccessibilityPermission {
-    private(set) var isTrusted: Bool
+    private(set) var isAllowed: Bool
 
     /// macOS's answer, honest only in a process that has just started.
     nonisolated static func readTheSystem() -> Bool { AXIsProcessTrusted() }
@@ -43,13 +43,13 @@ final class AccessibilityPermission {
     /// Takes the launch answer and watches nothing: `askAgain()` is the caller's to make once the
     /// graph that reacts to a grant exists. `ask` answers nil when it could not ask at all.
     init(
-        isTrusted: Bool,
+        isAllowed: Bool,
         ask: @escaping () async -> Bool?,
         openThePane: @escaping @MainActor () async -> Void,
         requestAccess: @escaping @MainActor () -> Void,
         clock: Scheduling
     ) {
-        self.isTrusted = isTrusted
+        self.isAllowed = isAllowed
         self.ask = ask
         self.openThePane = openThePane
         self.requestAccess = requestAccess
@@ -61,22 +61,22 @@ final class AccessibilityPermission {
     static func live() -> AccessibilityPermission {
         let refused = refusesEverything
         return AccessibilityPermission(
-            isTrusted: refused ? false : readTheSystem(),
+            isAllowed: refused ? false : readTheSystem(),
             ask: {
                 if refused { return false }
                 return await PermissionChecker.check()
             },
-            openThePane: { await open(pane) },
+            openThePane: { await SystemSettings.open(SystemSettings.accessibility) },
             requestAccess: { _ = CGRequestPostEventAccess() },
             clock: Clock()
         )
     }
 
-    /// Asks again, and moves only `isTrusted`. An ask that could not be made leaves everything as
+    /// Asks again, and moves only `isAllowed`. An ask that could not be made leaves everything as
     /// it was, clock included.
     func askAgain() async {
         guard let answer = await ask() else { return }
-        if answer != isTrusted { isTrusted = answer }
+        if answer != isAllowed { isAllowed = answer }
 
         if answer {
             clock.cancel()
@@ -121,45 +121,6 @@ final class AccessibilityPermission {
         Task {
             await openThePane()
             requestAccess()
-        }
-    }
-
-    /// The legacy preference-pane identifier, which macOS keeps wired to the modern pane and which
-    /// holds back to the oldest macOS the app runs on. Force-unwrapped: a typo fails on the first
-    /// press.
-    private static let pane = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-    )!
-
-    /// Opens `pane`, and returns once System Settings is in front with a window on screen, or once
-    /// `patience` has run out. The window, not the app: macOS reports System Settings in front
-    /// about a second before its window exists, and anything put on screen then is covered. Read by
-    /// owner and layer alone, which needs no permission.
-    private static func open(_ pane: URL) async {
-        NSWorkspace.shared.open(pane)
-        let deadline = Date.now.addingTimeInterval(patience)
-        while !isOnScreen, Date.now < deadline {
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-    }
-
-    /// How long `open` waits for the window. A starting point, with room for a slow Mac.
-    private static let patience: TimeInterval = 5
-
-    /// System Settings' own identifier.
-    private static let bundleIdentifier = "com.apple.systempreferences"
-
-    /// Whether System Settings is the app in front and has an ordinary window on screen.
-    private static var isOnScreen: Bool {
-        guard
-            let front = NSWorkspace.shared.frontmostApplication,
-            front.bundleIdentifier == bundleIdentifier,
-            let windows = CGWindowListCopyWindowInfo(
-                [.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
-        else { return false }
-        return windows.contains { window in
-            window[kCGWindowOwnerPID as String] as? pid_t == front.processIdentifier
-                && window[kCGWindowLayer as String] as? Int == 0
         }
     }
 }

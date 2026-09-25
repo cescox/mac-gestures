@@ -1,7 +1,7 @@
 import Recognition
 
 /// Everything a person has chosen, as one value so everything reading a setting reads the same
-/// copy. Launch at Login is not a field: `SMAppService` owns it, and a copy could only go stale.
+/// copy. Open at Login is not a field: `SMAppService` owns it, and a copy could only go stale.
 struct Settings: Equatable, Sendable {
     var thresholds = Thresholds()
     var isOn = true

@@ -11,22 +11,22 @@ struct GestureRow: View {
     @Binding var highlighted: Gesture?
     let inset: CGFloat
 
-    @Environment(SystemGestures.self) private var systemGestures
+    @Environment(SystemOptions.self) private var systemOptions
 
     var body: some View {
         LabeledContent {
             Group {
-                if let owner = systemGestures.owner(of: gesture) {
+                if let owner = systemOptions.owner(of: gesture) {
                     SystemGestureNote(gesture: gesture, option: owner)
                 } else {
-                    ActionRow(gesture: gesture)
+                    ActionControls(gesture: gesture)
                 }
             }
             // One height whichever it shows: without it a macOS row stood shorter and the boxes
             // moved.
             .frame(minHeight: ActionPicker.height)
         } label: {
-            Text(gesture.label)
+            Text(gesture.shortName)
         }
         .onHover { if $0 { highlighted = gesture } }
         .background {
@@ -42,10 +42,10 @@ struct GestureRow: View {
 }
 
 /// Says macOS is using the gesture, ending in the ⓘ that opens `SystemGestureSheet`. It names no
-/// setting: the long names wrapped some rows onto two lines.
+/// setting: the long names would wrap some rows onto two lines.
 private struct SystemGestureNote: View {
     let gesture: Gesture
-    let option: SystemGesture
+    let option: SystemOption
 
     @State private var explaining = false
 

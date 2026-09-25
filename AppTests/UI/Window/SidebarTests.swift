@@ -2,21 +2,20 @@ import XCTest
 
 @MainActor
 final class SidebarTests: UITestCase {
-    /// Each row reads as one line: a gesture says its empty state after its title, a utility its
-    /// title alone. Needs a machine with nothing bound, or the rows read the bindings.
-    func testTheRowsReadTheirTwoGroupsAndTheirEmptyState() {
-        let window = XCUIApplication.launched().openSettings()
+    /// Needs a machine with nothing bound, or the rows read the bindings.
+    func testTheRowsReadTheirTwoGroupsAndTheirTitles() {
+        let window = XCUIApplication.launched().openTheWindow()
 
         XCTAssertEqual(
             window.rowIDs,
             [RowID.gesture(3), RowID.gesture(4), RowID.gesture(5), RowID.tuning, RowID.general]
         )
         XCTAssertEqual(
-            window.rowAnnouncements,
+            window.spokenRows,
             [
-                "Three Fingers, No actions set",
-                "Four Fingers, No actions set",
-                "Five Fingers, No actions set",
+                "Three Fingers",
+                "Four Fingers",
+                "Five Fingers",
                 "Tuning",
                 "General",
             ]
@@ -24,7 +23,7 @@ final class SidebarTests: UITestCase {
     }
 
     func testSelectingARowMovesTheSelectionAndTheTitleTogether() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
         XCTAssertEqual(window.title, "Three Fingers")
 
         window.row(forPage: RowID.gesture(4)).click()
@@ -45,7 +44,7 @@ final class SidebarTests: UITestCase {
 
     /// A split item held to a width can be laid out off the edge, so containment is asserted.
     func testIsTheThicknessItIsPinnedTo() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
         let sidebar = window.sidebar.frame
         let frame = window.frame
 

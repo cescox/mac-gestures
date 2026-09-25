@@ -1,8 +1,8 @@
 import CoreGraphics
 import Testing
 
-/// How a combination is posted, and how it is drawn. The first test matters most: ⌘Tab fired only
-/// with each modifier as its own event, never with the flags on the key's event.
+/// How a combination is posted, drawn and kept. The first test matters most: ⌘Tab fired only with
+/// each modifier as its own event, never with the flags on the key's event.
 @MainActor
 @Suite struct KeyCombinationTests {
     /// Modifiers go down in drawn order and up in reverse, with the flags accumulating, then
@@ -41,22 +41,50 @@ import Testing
     @Test func modifiersAreDrawnAndPressedInTheOrderMacOSWritesThem() {
         let everything: KeyCombination.Modifiers = [.command, .shift, .option, .control, .function]
 
-        #expect(everything.spelled == "fn⌃⌥⇧⌘")
+        #expect(everything.symbols == "fn⌃⌥⇧⌘")
         #expect(KeyCombination(key: 3, modifiers: everything).keystrokes.prefix(5).map(\.key)
             == [63, 59, 58, 56, 55])
     }
 
     @Test func aCombinationAuthoredByCharacterIsDrawnAsThatCharacter() throws {
         let copy = try #require(KeyCombination("c", .command))
-        #expect(copy.spelled == "⌘C")
+        #expect(copy.symbols == "⌘C")
     }
 
     @Test(arguments: [(CGKeyCode(53), "⎋"), (36, "↩"), (49, "␣"), (48, "⇥"), (51, "⌫")])
     func aKeyWithNoCharacterIsDrawnAsItsSymbol(key: CGKeyCode, symbol: String) {
-        #expect(KeyCombination(key: key).spelled == symbol)
+        #expect(KeyCombination(key: key).symbols == symbol)
     }
 
     @Test func aKeyWithNoNameIsDrawnAsNothing() {
-        #expect(KeyCombination(key: 200, modifiers: .command).spelled.isEmpty)
+        #expect(KeyCombination(key: 200, modifiers: .command).symbols.isEmpty)
+    }
+
+    // MARK: - What was held when the key went down
+
+    @Test func everyModifierAKeyCombinationCanCarryIsKept() {
+        #expect(KeyCombination.Modifiers(flags: .maskSecondaryFn) == .function)
+        #expect(KeyCombination.Modifiers(flags: .maskControl) == .control)
+        #expect(KeyCombination.Modifiers(flags: .maskAlternate) == .option)
+        #expect(KeyCombination.Modifiers(flags: .maskShift) == .shift)
+        #expect(KeyCombination.Modifiers(flags: .maskCommand) == .command)
+        #expect(
+            KeyCombination.Modifiers(flags: [.maskSecondaryFn, .maskControl, .maskAlternate, .maskShift, .maskCommand])
+                == [.function, .control, .option, .shift, .command])
+    }
+
+    /// An event reports Caps Lock alongside real modifiers; kept, one keypress records as two.
+    @Test func capsLockIsNotOneOfThem() {
+        #expect(KeyCombination.Modifiers(flags: .maskAlphaShift) == [])
+        #expect(KeyCombination.Modifiers(flags: [.maskAlphaShift, .maskCommand]) == .command)
+    }
+
+    @Test func theNumericKeypadIsNotOneOfThemEither() {
+        #expect(KeyCombination.Modifiers(flags: .maskNumericPad) == [])
+        #expect(KeyCombination.Modifiers(flags: [.maskNumericPad, .maskShift]) == .shift)
+    }
+
+    @Test func nothingHeldIsNoModifiers() {
+        #expect(KeyCombination.Modifiers(flags: []) == [])
     }
 }

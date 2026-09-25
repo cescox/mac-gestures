@@ -12,9 +12,9 @@ struct GuardedArea: View {
 
     // MARK: - Where it is
 
-    /// Where the guard's inner edge runs, in the pad's points, scaled by the pad's reserved
-    /// proportions, not any one trackpad's: an edge contact on another size draws a pixel or two
-    /// off. Approximate at the rounded ends: the sliver the round cuts off is drawn just outside.
+    /// Where the guard's inner edge runs, in the pad's points: `PalmGuard.covers`'s shape, stated a
+    /// second time and held to it by `GuardedAreaTests`. Approximate at the rounded ends of the
+    /// bands.
     static func edge(of palmGuard: PalmGuard, on glass: Pad.Glass) -> Path {
         let glass = CGRect(origin: .zero, size: glass.size)
         let bottomDepth = palmGuard.width.value / Pad.reservedProportions.height * glass.height

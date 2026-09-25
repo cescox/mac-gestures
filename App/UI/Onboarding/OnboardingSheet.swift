@@ -1,10 +1,9 @@
 import AppKit
 import SwiftUI
-import Trackpads
 
-/// Onboarding, as a sheet over the window: the step's text on the left, the pad on the right. A
-/// sheet blocks the pages behind it without disabling anything. A step gives way to the next in one
-/// movement over `advancing`: text, pad and the sheet's height together.
+/// Onboarding, as a sheet over the window: the step's text on the left, the pad on the right.
+/// A sheet blocks the pages behind it without disabling anything. A step gives way to the next
+/// in one movement over `advancing`: text, pad and the sheet's height together.
 struct OnboardingSheet: View {
     let onboarding: Onboarding
     let fit: (CGFloat) -> Void
@@ -23,12 +22,12 @@ struct OnboardingSheet: View {
         insertion: .offset(x: slide).combined(with: .opacity),
         removal: .offset(x: -slide).combined(with: .opacity))
 
-    /// What VoiceOver calls the sheet: the heading of the step showing.
-    static func name(of onboarding: Onboarding) -> String? {
+    /// What VoiceOver calls the sheet: the showing step's title, or nil once onboarding has ended.
+    static func spoken(for onboarding: Onboarding) -> String? {
         switch onboarding.step {
-        case .permission: PermissionStep.heading(isOwed: onboarding.isOwed)
-        case .middleClick: MiddleClickStep.heading(fingers: onboarding.middleClickFingers)
-        case .finish: FinishStep.heading(onboarding.ending)
+        case .permission: PermissionStep.title(isOwed: onboarding.isOwed)
+        case .middleClick: MiddleClickStep.title(onboarding)
+        case .finish: FinishStep.title(onboarding.ending)
         case nil: nil
         }
     }
@@ -101,14 +100,14 @@ extension OnboardingSheet {
         onEveryChange(host) { host in
             // Read before anything that can return early, so the watch is armed whatever AppKit
             // answers.
-            let name = OnboardingSheet.name(of: onboarding)
+            let spoken = OnboardingSheet.spoken(for: onboarding)
             // A sheet no longer attached has already ended: the grant and Set Up Later can land
             // together.
             guard let sheet = host.view.window, let parent = sheet.sheetParent else { return }
-            guard let name else { return parent.endSheet(sheet) }
+            guard let spoken else { return parent.endSheet(sheet) }
             // On the hosting view, which VoiceOver lands on; otherwise the sheet reads as having
             // nothing to say. Renamed as the step changes.
-            host.view.setAccessibilityLabel(name)
+            host.view.setAccessibilityLabel(spoken)
         }
     }
 
@@ -179,11 +178,11 @@ private struct Progress: View {
         }
         // One element: bars with no role reach VoiceOver as unknown, which Apple's audit reports.
         .accessibilityElement()
-        .accessibilityLabel(Self.said(step: current + 1, of: steps.count))
+        .accessibilityLabel(Self.spoken(step: current + 1, of: steps.count))
         .accessibilityAddTraits(.isStaticText)
     }
 
-    private static func said(step: Int, of count: Int) -> String {
+    private static func spoken(step: Int, of count: Int) -> String {
         String(
             localized: "Step \(step) of \(count)",
             comment: """

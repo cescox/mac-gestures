@@ -82,27 +82,27 @@ struct Pad: View {
     }
 
     /// A Magic Trackpad's proportions. Several trackpads can be attached at once, so the pad
-    /// pictures none in particular: following whichever spoke last would resize it as attention
-    /// moved between them. Not `private`: `GuardedArea` draws at the same scale.
-    static let reservedProportions = Size(millimetresWide: 156, high: 110)
+    /// pictures none in particular: following whichever spoke last would resize it as the hand
+    /// moved between them.
+    nonisolated static let reservedProportions = Size(millimetresWide: 156, high: 110)
 
     // MARK: - Durations, and the curves they are run on
 
     /// How long a dot takes to fade in. It has to finish inside the tap window, a slider this is
     /// not, so it sits at the quick end of what still reads as an arrival; much quicker and a
     /// landing reads as a pop.
-    static let arrival: TimeInterval = 0.10
+    nonisolated static let arrival: TimeInterval = 0.10
 
     /// How long a dot takes to fade out once its contact lifts, and how a tap ends: slower than an
     /// arrival, so a departure lingers. A dot leaves the same way whatever put it there.
-    static let departure: TimeInterval = 0.28
+    nonisolated static let departure: TimeInterval = 0.28
 
     /// How long the membership light takes to die. Far quicker than `departure`: the flip is
     /// information, and smearing it reads as no moment at all.
     static let dim: TimeInterval = 0.20
     static let dimming = Animation.easeInOut(duration: dim)
 
-    static let press: TimeInterval = 0.25
+    nonisolated static let press: TimeInterval = 0.25
     static let pressing = Animation.easeInOut(duration: press)
 
     /// Anything appearing on or leaving the glass. One transition, so a lift mid-arrival reverses

@@ -1,15 +1,15 @@
 import Recognition
 import SwiftUI
 
-/// The window's detail pane: the page that is showing, and above it the banner while something is
-/// wrong.
-/// The banner sits outside the page's identity, so opening another page does not restart it.
-/// No `default:` case: a new `Page` must stop this compiling until its view exists.
+/// The window's detail pane: the page that is showing, and above it the banner while something
+/// is wrong. The banner is here because every page needs it; it sits outside the page's
+/// identity, so opening another page does not restart it. The permission is asked about
+/// whenever a page opens and the app comes forward, in a fresh process each time. No `default:`
+/// case: a new `Page` must stop this compiling until its view exists.
 struct DetailPane: View {
     @Environment(Selection.self) private var selection
     @Environment(AccessibilityPermission.self) private var permission
     @Environment(Listening.self) private var listening
-    @Environment(SettingsStore.self) private var settingsStore
 
     var body: some View {
         // The stack's own gap is the whole distance from the strip to a page, whose first box is
@@ -32,10 +32,7 @@ struct DetailPane: View {
     @ViewBuilder private var opened: some View {
         switch selection.page {
         case let .gesture(fingers):
-            GesturePage(
-                fingers: fingers,
-                multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
-                isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
+            GesturePage(fingers: fingers)
         case .utility(.tuning):
             TuningPage()
         case .utility(.general):

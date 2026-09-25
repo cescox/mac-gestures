@@ -142,9 +142,8 @@ enum ThresholdSlider: CaseIterable {
         }
     }
 
-    /// How a slider's two ends are named: words under the track, or a picture beside it.
     enum Ends {
-        case words(low: String, high: String)
+        case names(low: String, high: String)
         case symbols(low: String, high: String)
     }
 
@@ -153,7 +152,7 @@ enum ThresholdSlider: CaseIterable {
     var ends: Ends {
         switch self {
         case .tapWindow:
-            .words(
+            .names(
                 low: String(localized: "Brief", comment: "The short end of Tuning's Tap length slider."),
                 high: String(localized: "Long", comment: "The long end of Tuning's Tap length slider.")
             )
@@ -161,17 +160,17 @@ enum ThresholdSlider: CaseIterable {
             .symbols(low: "tortoise.fill", high: "hare.fill")
         // Far is forgiving for a tap and strict for a swipe, so neither word fits.
         case .drift:
-            .words(
+            .names(
                 low: String(localized: "Near", comment: "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe."),
                 high: String(localized: "Far", comment: "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe.")
             )
         case .togetherInterval:
-            .words(
+            .names(
                 low: String(localized: "Strict", comment: "The unforgiving end of Tuning's Finger timing slider."),
                 high: String(localized: "Forgiving", comment: "The tolerant end of Tuning's Finger timing slider.")
             )
         case .palmGuardWidth:
-            .words(
+            .names(
                 low: String(localized: "Narrow", comment: "The end of Tuning's Ignored border slider where the border along the trackpad's edges is thinnest."),
                 high: String(localized: "Wide", comment: "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.")
             )

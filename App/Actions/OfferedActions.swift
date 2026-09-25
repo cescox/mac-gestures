@@ -2,8 +2,8 @@ import CoreGraphics
 import Foundation
 
 /// Every action the picker lists, in order. A preset is a way of writing a key combination, not a
-/// case of `Action`: picking *Copy* stores ⌘C, so the row claims only what is true. Computed,
-/// because the keyboard can change while the app runs.
+/// case of `Action`, so a row's name is read back from the combination stored. Computed, because
+/// the keyboard can change while the app runs.
 @MainActor
 enum OfferedActions {
     struct Offer: Identifiable, Hashable {
@@ -17,9 +17,9 @@ enum OfferedActions {
 
         /// The keycap drawn beside the name; nil rather than empty, so the row leaves no gap.
         @MainActor
-        var combination: String? {
+        var keycap: String? {
             switch action {
-            case let .keyCombination(combination): combination.spelled.isEmpty ? nil : combination.spelled
+            case let .keyCombination(combination): combination.symbols.isEmpty ? nil : combination.symbols
             case let .mediaKey(mediaKey): mediaKey.symbol
             default: nil
             }
@@ -115,9 +115,10 @@ enum OfferedActions {
     static func name(of action: Action) -> String {
         if let offer = offer(for: action), offer.action == action { return offer.name }
         return switch action {
-        case let .keyCombination(combination): combination.spelled
+        case let .keyCombination(combination): combination.symbols
         case let .modifier(modifier): modifier.name
         case let .runShortcut(name): name
+        // What the Finder calls it: a file name and its displayed name differ when localised.
         case let .openApp(url): FileManager.default.displayName(atPath: url.path)
         case let .openURL(url): url.absoluteString
         // These are list entries outright, which `OfferedActionsTests` pins.

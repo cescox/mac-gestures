@@ -8,9 +8,8 @@ struct MiddleClickStep: View {
 
     @State private var showsLookUpSteps = false
 
-    /// The heading, which is also what VoiceOver calls the sheet while this step shows.
-    static func heading(fingers: Int) -> String {
-        guard fingers == 4 else {
+    static func title(_ onboarding: Onboarding) -> String {
+        guard onboarding.isLookUpOnThreeFingers else {
             return String(
                 localized: "Start with a middle click",
                 comment: """
@@ -27,9 +26,8 @@ struct MiddleClickStep: View {
     }
 
     var body: some View {
-        let fingers = onboarding.middleClickFingers
-        StepLayout(heading: Self.heading(fingers: fingers), text: Self.text(fingers: fingers)) {
-            if fingers == 4 {
+        StepLayout(title: Self.title(onboarding), message: Self.message(onboarding)) {
+            if onboarding.isLookUpOnThreeFingers {
                 freeThreeFingers
                     .padding(.top, 12)
             }
@@ -59,8 +57,8 @@ struct MiddleClickStep: View {
         SystemGestureCopy(option: .lookUp, fingers: 3, partner: nil, bound: nil).steps
     }
 
-    private static func text(fingers: Int) -> String {
-        guard fingers == 4 else {
+    private static func message(_ onboarding: Onboarding) -> String {
+        guard onboarding.isLookUpOnThreeFingers else {
             return String(
                 localized: "Tap with three fingers to middle-click: open a link in a new tab, or close a tab.",
                 comment: """

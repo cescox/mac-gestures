@@ -7,7 +7,7 @@ final class AccessibilityTests: UITestCase {
     /// Onboarding's permission step is audited below, in a launch that cannot work.
     func testWhatTheAppPutsOnScreenPassesApplesAudit() throws {
         let app = XCUIApplication.launched()
-        let window = app.openSettings()
+        let window = app.openTheWindow()
         let accepting = Self.accepting(theSystemsOwn: window)
 
         // Audited as it opens and scrolled to its last row: a row partly off screen is accepted,
@@ -16,7 +16,7 @@ final class AccessibilityTests: UITestCase {
             try XCTContext.runActivity(named: page) { _ in
                 try app.performAccessibilityAudit(accepting)
             }
-            _ = window.gestureRow(reading: "Swipe Down")
+            window.scrollToTheRow(reading: "Swipe Down")
             try XCTContext.runActivity(named: "\(page), scrolled to the swipes") { _ in
                 try app.performAccessibilityAudit(accepting)
             }
@@ -81,7 +81,7 @@ final class AccessibilityTests: UITestCase {
 
         sheet.buttons["Set Up Later"].click()
         XCTAssertTrue(sheet.staticTexts["Middle click on four fingers"].isThere())
-        sheet.buttons["Use three fingers instead…"].click()
+        sheet.links["Use three fingers instead…"].click()
         XCTAssertTrue(sheet.buttons["Open Trackpad Settings…"].isThere(), "the fold did not open")
         try XCTContext.runActivity(named: "middle-click step") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
@@ -89,7 +89,8 @@ final class AccessibilityTests: UITestCase {
 
         sheet.buttons["Skip"].click()
         XCTAssertTrue(sheet.staticTexts["One thing left"].isThere())
-        XCTAssertTrue(sheet.buttons["Choose Gestures"].exists, "onboarding offers no way into the window")
+        XCTAssertTrue(
+            sheet.buttons["Choose Gestures"].exists, "onboarding offers no way into the window")
         try XCTContext.runActivity(named: "finish step") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
@@ -98,7 +99,7 @@ final class AccessibilityTests: UITestCase {
     /// A row macOS is using, and the sheet behind its ⓘ.
     func testARowMacOSIsUsingAndItsSheetPassApplesAudit() throws {
         let app = XCUIApplication.launched(trackpad: [.threeFingerTap: TrackpadKey.on])
-        let window = app.openSettings()
+        let window = app.openTheWindow()
         let accepting = Self.accepting(theSystemsOwn: window)
 
         try XCTContext.runActivity(named: "rows macOS is using") { _ in
@@ -153,8 +154,7 @@ private struct Contrast {
     /// The contrast between the two most common colours, by the audit's formula, binned coarsely so
     /// a shaded background stays one colour. Zero for fewer than two colours.
     let ratio: Double
-    /// Whether the ground is yellow: `WarningSymbol.tint`, the only warm ground the app draws.
-    /// A selected row under a warm accent is not.
+    /// Whether the ground is yellow: `PermissionBanner`'s tint, the only warm ground the app draws.
     let isOnTheWarningTint: Bool
 
     init(in image: NSImage) {

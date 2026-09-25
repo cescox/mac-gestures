@@ -24,27 +24,6 @@ struct KeyCombinationRecorder: NSViewRepresentable {
         field.combination = combination
         field.pickedWith = pickedWith
     }
-
-    static let waiting = String(
-        localized: "Press keys…",
-        comment: "Shown in the key combination recorder while it is listening, in place of whatever it holds.")
-
-    static let empty = String(
-        localized: "Record Keys…",
-        comment: "Shown in the key combination recorder when it holds nothing and is not listening. Clicking it makes it listen; the ellipsis says a further step follows.")
-
-    /// Not `private`: a test pins what a screen reader is told.
-    static func spoken(_ combination: KeyCombination?, listening: Bool) -> String {
-        if listening {
-            return String(localized: "Key combination, listening",
-                          comment: "VoiceOver, for the key combination recorder waiting to be pressed.")
-        }
-        return combination.map {
-            String(localized: "Key combination, \($0.spelled)",
-                   comment: "VoiceOver, for the key combination recorder holding a combination. The value is the combination as symbols.")
-        } ?? String(localized: "Key combination, empty",
-                    comment: "VoiceOver, for the key combination recorder holding nothing and not listening. Clicking it makes it listen.")
-    }
 }
 
 /// A field that takes keys instead of text. It rings whenever it has the keyboard, since while
@@ -72,19 +51,41 @@ final class RecordingField: NSTextField {
     /// when empty.
     static let width: CGFloat = {
         let field = RecordingField()
-        let combinations = KeyboardLayout.legends.map { KeyCombination.Modifiers.all.spelled + $0 }
-        return (combinations + [KeyCombinationRecorder.waiting, KeyCombinationRecorder.empty]).map {
+        let combinations = KeyboardLayout.symbolKeys.map { KeyCombination(key: $0, modifiers: .all).symbols }
+        return (combinations + [waiting, empty]).map {
             field.stringValue = $0
             return field.intrinsicContentSize.width
         }.max() ?? 0
     }()
 
+    private static let waiting = String(
+        localized: "Press keys…",
+        comment: "Shown in the key combination recorder while it is listening, in place of whatever it holds.")
+
+    private static let empty = String(
+        localized: "Record Keys…",
+        comment: "Shown in the key combination recorder when it holds nothing and is not listening. Clicking it makes it listen; the ellipsis says a further step follows.")
+
+    /// One sentence per state, so translators word each whole. Not `private`, so a test can pin
+    /// it.
+    static func spoken(_ combination: KeyCombination?, listening: Bool) -> String {
+        if listening {
+            return String(localized: "Key combination, listening",
+                          comment: "VoiceOver, for the key combination recorder waiting to be pressed.")
+        }
+        return combination.map {
+            String(localized: "Key combination, \($0.symbols)",
+                   comment: "VoiceOver, for the key combination recorder holding a combination. The value is the combination as symbols.")
+        } ?? String(localized: "Key combination, empty",
+                    comment: "VoiceOver, for the key combination recorder holding nothing and not listening. Clicking it makes it listen.")
+    }
+
     /// Says it is listening while it has the keyboard, over any held combination; one that held
     /// nothing says what to do next.
     private func show() {
-        stringValue = listening ? "" : combination?.spelled ?? ""
-        placeholderString = listening ? KeyCombinationRecorder.waiting : KeyCombinationRecorder.empty
-        setAccessibilityLabel(KeyCombinationRecorder.spoken(combination, listening: listening))
+        stringValue = listening ? "" : combination?.symbols ?? ""
+        placeholderString = listening ? Self.waiting : Self.empty
+        setAccessibilityLabel(Self.spoken(combination, listening: listening))
     }
 
     /// Distinct from focus: set by being asked, cleared by a recording or the focus leaving.
@@ -133,8 +134,7 @@ final class RecordingField: NSTextField {
     /// hands the keyboard to nothing. Read off the current event: a click removal leaves no
     /// ring.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
-        if newWindow == nil, let window, window.firstResponder === self,
-           NSApp.currentEvent?.type == .keyDown {
+        if newWindow == nil, let window, window.firstResponder === self, Input.current == .keyboard {
             window.selectKeyView(following: self)
         }
         super.viewWillMove(toWindow: newWindow)
@@ -193,19 +193,6 @@ final class RecordingField: NSTextField {
     private func take(_ event: NSEvent) {
         listening = false
         if focus.givesTheKeyboardBack { window?.makeFirstResponder(nil) }
-        recorded?(KeyCombination(key: event.keyCode, modifiers: .init(event.modifierFlags)))
-    }
-}
-
-extension KeyCombination.Modifiers {
-    /// Keeps only the five modifiers a key combination can carry; `NSEvent` also reports Caps Lock
-    /// and keypad.
-    init(_ flags: NSEvent.ModifierFlags) {
-        self = []
-        if flags.contains(.function) { insert(.function) }
-        if flags.contains(.control) { insert(.control) }
-        if flags.contains(.option) { insert(.option) }
-        if flags.contains(.shift) { insert(.shift) }
-        if flags.contains(.command) { insert(.command) }
+        recorded?(KeyCombination(key: event.keyCode, modifiers: .init(flags: event.cgEvent?.flags ?? [])))
     }
 }

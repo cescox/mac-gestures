@@ -12,6 +12,18 @@ enum Replay {
         let at: Instant
     }
 
+    /// Every recording in the corpus, by name, read off the folder so an added one is scored; an
+    /// empty folder stops the run, since scoring nothing passes every loop over it.
+    static func corpus() throws -> [String] {
+        let files = Bundle.module.urls(
+            forResourcesWithExtension: "jsonl", subdirectory: "Recordings"
+        ) ?? []
+        let names = files.map { $0.deletingPathExtension().lastPathComponent }
+            .filter { !$0.hasPrefix("fixture-") }
+        guard !names.isEmpty else { throw Unreadable.noRecordings }
+        return names.sorted()
+    }
+
     static func of(_ recording: String) throws -> [Event] {
         guard let file = Bundle.module.url(
             forResource: recording, withExtension: "jsonl", subdirectory: "Recordings"
@@ -83,6 +95,7 @@ enum Replay {
     /// What a recording can hold that this cannot replay; skipping any would be a silent miscount.
     enum Unreadable: Error {
         case noSuchRecording(String)
+        case noRecordings
         /// Skipping it would replay the file as no events, and silence scores as a pass.
         case reportWithoutATrackpad
         /// A touch on a trackpad whose size no line stated.

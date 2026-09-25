@@ -1,9 +1,8 @@
 import Foundation
 import Testing
-@testable import Clocks
+import Clocks
 
-/// The run loop's timer, driven on a real run loop: a fake `Timer` would test the thing replaced,
-/// and one timer at a time and a cancel that takes it off the run loop are invisible by looking.
+/// The run loop's timer, driven on a real run loop.
 @Suite(.serialized) @MainActor struct ClockTests {
     // MARK: - The waking, which happens once
 

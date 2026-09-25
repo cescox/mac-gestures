@@ -10,8 +10,8 @@ extension Pad {
         /// fading out either: that dot is brought back and moved, not replaced.
         let id: AnyHashable
         let at: Point
-        /// Whether it can still be part of a tap, and until when for a group still in play.
-        /// Membership, never a verdict: travel is judged only once a group settles.
+        /// Whether it can still be part of a tap, and until when for a stroke still in play.
+        /// Membership, never a verdict: travel is judged only once a stroke settles.
         var light = Light.on
         /// The tap this dot is acknowledging. It squashes once and sheds a ring whenever this
         /// becomes a different tap, including on its first appearance, which is how a settled tap's

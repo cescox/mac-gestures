@@ -7,7 +7,7 @@ struct Sidebar: View {
 
     /// What VoiceOver calls the sidebar. Put on the pane by `Window`, not on this view:
     /// `NSSplitViewItem` wraps the hosting view, and that wrapper is the element VoiceOver reaches.
-    static let name = String(
+    static let spoken = String(
         localized: "Pages",
         comment: """
             The name VoiceOver reads for the window's sidebar, which holds one row per page \
@@ -57,75 +57,33 @@ private struct Row: View {
                 // One element, announced once. The icon is left out: a combined element's frame
                 // would put the icon's colours inside the rectangle the contrast audit samples.
                 .accessibilityElement(children: .combine)
-                .accessibilityValue(Self.announced(page, actions))
+                .accessibilityValue(spoken)
                 .accessibilityIdentifier(page.rowID)
             Spacer(minLength: 0)
-            if actions.running > 0 {
+            if hasRunningAction {
                 Sidebar.Mark()
             }
         }
     }
 
-    private var actions: Sidebar.Actions {
-        guard case let .gesture(fingers) = page else { return Sidebar.Actions(bound: 0, usedByMacOS: 0) }
-        return Sidebar.Actions(on: fingers, in: boundActions)
+    private var hasRunningAction: Bool {
+        guard case let .gesture(fingers) = page else { return false }
+        return Sidebar.hasRunningAction(on: fingers, in: boundActions)
     }
 
-    /// Says the counts outright, set and running, which the mark cannot both draw.
-    private static func announced(_ page: Page, _ actions: Sidebar.Actions) -> String {
-        guard case .gesture = page else { return page.title }
-        return Announcement.joined(page.title, spoken(actions))
-    }
-
-    /// Where macOS is using some of what is set, says so after the count: the count alone promises
-    /// more than runs.
-    private static func spoken(_ actions: Sidebar.Actions) -> String {
-        if actions.bound == 0 {
-            return String(
-                localized: "No actions set",
-                comment: "Read out for a gesture's sidebar row when no action is bound to it yet.")
-        }
-        let bound = String(
-            localized: "\(actions.bound) actions set",
-            comment: """
-                How many of a page's gestures have an action, read out as part of its sidebar \
-                row — "3 actions set". Never drawn on screen: the row draws a mark instead.
-                """)
-        if actions.usedByMacOS == 0 { return bound }
-        return String(
-            localized: "\(bound), \(actions.usedByMacOS) used by macOS",
-            comment: """
-                Read out as part of a gesture's sidebar row while macOS is using some of what is \
-                set — "3 actions set, 1 used by macOS". The first value is the count already in \
-                words, the second how many of those macOS is using right now. Never drawn on \
-                screen: the row draws a mark for the ones that run.
-                """)
+    private var spoken: String {
+        hasRunningAction ? Separator.spoken(page.title, Sidebar.Mark.spoken) : page.title
     }
 }
 
 extension Sidebar {
-    /// How many of a page's rows have an action, and how many of those macOS is using. A hidden row
-    /// counts as neither.
-    struct Actions: Equatable {
-        let bound: Int
-        let usedByMacOS: Int
-        var running: Int { bound - usedByMacOS }
-
-        init(bound: Int, usedByMacOS: Int) {
-            self.bound = bound
-            self.usedByMacOS = usedByMacOS
-        }
-
-        /// Counted from the store's answers, the same ones the performer and onboarding read, so
-        /// the mark, the firing and the sentence cannot disagree.
-        @MainActor
-        init(on fingers: Int, in boundActions: BoundActions) {
-            let answers = OfferedGestures.gestures(fingers: fingers)
-                .compactMap { boundActions.status(of: $0) }
-                .filter { $0 != .hidden }
-            bound = answers.count
-            usedByMacOS = answers.count(where: \.isWithheld)
-        }
+    /// Whether a gesture page has an action that runs: the same answer the performer acts on, so
+    /// the mark and the firing cannot disagree. A binding macOS has, or on a hidden row, runs
+    /// nothing.
+    @MainActor
+    static func hasRunningAction(on fingers: Int, in boundActions: BoundActions) -> Bool {
+        OfferedGestures.gestures(fingers: fingers)
+            .contains { boundActions.status(of: $0)?.isRunning == true }
     }
 }
 
@@ -135,6 +93,14 @@ extension Sidebar {
 extension Sidebar {
     struct Mark: View {
         private static let size: CGFloat = 8
+
+        static let spoken = String(
+            localized: "Actions set",
+            comment: """
+                Read out after a gesture's title on its sidebar row — "Three Fingers, Actions \
+                set" — while an action on that gesture runs. Never drawn on screen: the row draws \
+                a dot instead.
+                """)
 
         var body: some View {
             Circle()

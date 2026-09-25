@@ -20,8 +20,8 @@ struct KeyCombination: Hashable, Sendable {
 
     /// Empty where the key has no name on this keyboard.
     @MainActor
-    var spelled: String {
-        KeyboardLayout.name(for: key).map { modifiers.spelled + $0 } ?? ""
+    var symbols: String {
+        KeyboardLayout.name(for: key).map { modifiers.symbols + $0 } ?? ""
     }
 
     /// The events that press this combination. Each modifier is its own event, with flags
@@ -55,9 +55,16 @@ struct KeyCombination: Hashable, Sendable {
 
         static let all = Modifiers(Held.inOrder.map(\.modifier))
 
-        var spelled: String { held.map(\.symbol).joined() }
+        var symbols: String { held.map(\.symbol).joined() }
 
         fileprivate var held: [Held] { Held.inOrder.filter { contains($0.modifier) } }
+    }
+}
+
+extension KeyCombination.Modifiers {
+    /// Keeps only the five a combination can carry; flags also report Caps Lock and the keypad.
+    init(flags: CGEventFlags) {
+        self.init(Held.inOrder.filter { flags.contains($0.flag) }.map(\.modifier))
     }
 }
 

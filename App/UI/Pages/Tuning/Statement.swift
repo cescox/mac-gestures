@@ -13,8 +13,7 @@ struct Statement {
     /// `disabled` is the app's own; the rest come from the engine.
     enum Reading {
         case invitation
-        /// The app is off, or on but its tap has not started: `Listening.isListening` cannot tell
-        /// them apart. Not a missing permission: the banner above the page says that.
+        /// Off, not yet tapping, or not allowed: `Listening.isListening` cannot tell them apart.
         case disabled
         case counting(Gesture)
         case fired(Gesture)
@@ -62,7 +61,9 @@ struct Statement {
         }
     }
 
-    var words: String {
+    /// The sentence for a reading; a reading with none stops this compiling rather than showing a
+    /// blank line.
+    var sentence: String {
         switch reading {
         case let .counting(gesture), let .fired(gesture):
             gesture.name
@@ -75,7 +76,7 @@ struct Statement {
                     """
             )
         case let .travelled(distance):
-            Self.sentence(for: distance)
+            Self.refusal(travelling: distance)
         case .disabled:
             String(
                 localized: "\(Bundle.main.name) isn't listening right now",
@@ -89,7 +90,7 @@ struct Statement {
     }
 
     /// The engine reports this only where travel is the whole reason.
-    private static func sentence(for distance: Millimetres) -> String {
+    private static func refusal(travelling distance: Millimetres) -> String {
         String(
             localized: "Your fingers moved \(Int(distance.value.rounded())) mm — too far for a tap",
             comment: """

@@ -33,10 +33,10 @@ import Recognition
     /// must read as the thumb, or the next swipe's fingers read as hidden and it counts one short.
     /// Scored at the shipped and the widest tap window, with the same result.
     @Test func aRestingThumbNeitherJoinsASwipeNorTakesAFingerFromOne() throws {
-        var wide = Self.guarded
+        var wide = Thresholds.guarded
         wide.tapWindow = 0.5
 
-        for thresholds in [Self.guarded, wide] {
+        for thresholds in [Thresholds.guarded, wide] {
             let outcomes = try score("swipe-3f-left-thumb-resting", by: thresholds)
             let swipes = Dictionary(grouping: outcomes.fired.swipes, by: { $0 }).mapValues(\.count)
 
@@ -86,7 +86,7 @@ import Recognition
 
     /// A thumb lands well inside the width and nothing else of a tap nears an edge. Swipes of one
     /// finger are left out: a lone contact sliding along the edge is what the guard can silence.
-    @Test(arguments: corpus.filter { $0 != "tap-4f-x1-palm-brushing" })
+    @Test(arguments: try Replay.corpus().filter { $0 != "tap-4f-x1-palm-brushing" })
     func theGuardChangesNothingOnARunMadeWithoutIt(_ recording: String) throws {
         var off = Thresholds()
         off.isPalmGuardOn = false
@@ -99,10 +99,10 @@ import Recognition
         #expect(guarded.instants == unguarded.instants)
     }
 
-    @Test(arguments: corpus)
+    @Test(arguments: try Replay.corpus())
     func withMultipleTapsOffEveryTapIsItsOwnSingleTapGesture(_ recording: String) throws {
         let counted = try score(recording)
-        let atOnce = try score(recording, by: Self.singles)
+        let atOnce = try score(recording, by: Thresholds.guarded.singles)
 
         #expect(atOnce.taps.map(\.fingers) == counted.taps.map(\.fingers))
         #expect(atOnce.refused.map(\.travel) == counted.refused.map(\.travel))
@@ -120,12 +120,8 @@ import Recognition
     /// One finger's lift is stated by omission: a reader of the phase alone would leave the stroke
     /// open, and a dot on the glass, for the life of the process.
     @Test func aSwipeWhoseFingerLeavesByOmissionStillSettles() throws {
-        var recogniser = Recogniser(thresholds: Self.guarded)
-        var outcomes: [Outcome] = []
-        for event in try Replay.of("use-swiping-with-a-lift-left-out") {
-            outcomes += recogniser.read(event.samples, at: event.at)
-        }
-        outcomes += recogniser.everythingStillOwed()
+        var recogniser = Recogniser(thresholds: .guarded)
+        let outcomes = try recogniser.replay("use-swiping-with-a-lift-left-out")
 
         // Both swipes fire, and so do two lone fingers: enough for the engine, not for the product.
         #expect(outcomes.fired.swipes == [
@@ -141,7 +137,7 @@ import Recognition
     @Test func noTwoTouchesAreEverAsCloseAsTheFingerSpacing() throws {
         var apart = Millimetres(.infinity)
 
-        for recording in Self.corpus {
+        for recording in try Replay.corpus() {
             for event in try Replay.of(recording) {
                 let down = event.samples.filter { $0.phase == .down }
                 for (index, one) in down.enumerated() {
@@ -158,38 +154,19 @@ import Recognition
         #expect(apart > 15, "the closest two touches got was \(apart.value) mm")
     }
 
-    /// Every recording the suite carries, so an edge cannot be measured against a subset.
-    private static let corpus =
-        deliberateRecordings + ["use-hand-planted", "use-scrolling-and-pointing", "use-typing",
-                                "use-swiping-with-a-lift-left-out", "use-2f-tapping-thumb-resting",
-                                "use-3f-tapping-thumb-resting", "use-drumming-thumb-resting",
-                                "swipe-3f-left-thumb-resting"]
-
-    private static let deliberateRecordings =
-        Run.deliberate.map(\.recording) + SwipeRun.deliberate.map(\.recording)
-
-    /// What the app ships with plus the palm guard on, the setting the corpus is judged at.
-    private static var guarded: Thresholds {
-        var thresholds = Thresholds()
-        thresholds.isPalmGuardOn = true
-        return thresholds
-    }
-
-    /// `guarded` with multiple taps off; they ship on, so every test of the switch says so.
-    private static var singles: Thresholds {
-        var thresholds = guarded
-        thresholds.isMultiTapOn = false
-        return thresholds
-    }
-
-    private func score(_ recording: String, by thresholds: Thresholds = guarded) throws -> [Outcome] {
+    private func score(_ recording: String, by thresholds: Thresholds = .guarded) throws -> [Outcome] {
         var recogniser = Recogniser(thresholds: thresholds)
-        var outcomes: [Outcome] = []
+        return try recogniser.replay(recording)
+    }
+}
 
+extension Recogniser {
+    fileprivate mutating func replay(_ recording: String) throws -> [Outcome] {
+        var outcomes: [Outcome] = []
         for event in try Replay.of(recording) {
-            outcomes += recogniser.read(event.samples, at: event.at)
+            outcomes += read(event.samples, at: event.at)
         }
-        return outcomes + recogniser.everythingStillOwed()
+        return outcomes + everythingStillOwed()
     }
 }
 
@@ -232,7 +209,8 @@ struct Run: Sendable {
     let tapsEach: Int
     let sizes: [Int: Int]
 
-    /// The finger counts the app binds an action to; one and two are pointing and scrolling.
+    /// Stated again from the app's `OfferedGestures.fingerCounts`, which this package cannot
+    /// import.
     static let offered = 3 ... 5
 
     static let deliberate = [

@@ -6,24 +6,14 @@ import AppKit
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Built on first use, which `applicationWillFinishLaunching` forces.
-    lazy var assembly = Assembly()
-
-    /// Held for the life of the process: a status item nobody holds is one AppKit forgets.
-    private var statusItem: StatusItem?
+    private lazy var assembly = Assembly(on: .live())
 
     /// `LSUIElement` already makes this an accessory app; set here so the policy holds however the
     /// binary starts. The window raises it to `.regular` while it is open.
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         MainMenu.install()
-        statusItem = StatusItem(
-            listening: assembly.listening,
-            permission: assembly.permission,
-            settingsStore: assembly.settingsStore,
-            recording: assembly.recording,
-            summary: assembly.summary,
-            showSettings: { [assembly] in assembly.showSettings() }
-        )
+        _ = assembly
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -35,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// from a cold launch, which answers with the status item alone. `hasVisibleWindows` is not
     /// consulted: open, the window comes forward; closed, it is built.
     func applicationShouldHandleReopen(_ application: NSApplication, hasVisibleWindows: Bool) -> Bool {
-        assembly.showSettings()
+        assembly.showWindow()
         return true
     }
 }

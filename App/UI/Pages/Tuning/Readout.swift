@@ -3,13 +3,13 @@ import Recognition
 import Trackpads
 import SwiftUI
 
-/// The line under the pad: what the engine just did, said in words. No measurement is drawn: a
-/// duration means nothing to a reader who does not know the cap it is under. A count abandoned mid-
-/// flight is left standing: the stream drops it without a report, and the next recognition replaces
-/// it.
+/// The line under the pad: what the engine just did, as a sentence.
+/// It crossfades and nothing moves: this line is read in passing, not watched.
+/// A count abandoned mid-flight is left standing: the stream drops it without a report, and the
+/// next recognition replaces it.
 struct Readout: View {
     @Environment(TrackpadMonitor.self) private var monitor
-    @Environment(Reported.self) private var reported
+    @Environment(Outcomes.self) private var outcomes
     @Environment(Listening.self) private var listening
 
     /// Nil only until the line first appears. Replaced by each recognition, `idleTimeout` and
@@ -19,6 +19,11 @@ struct Readout: View {
     /// Short enough that the two statements are never both legible. Shared with onboarding.
     static let crossfades: TimeInterval = 0.12
     static let idleTimeout: Duration = .seconds(3)
+
+    /// Shared with onboarding. Circled, since bare `checkmark` and `xmark` differ in size and the
+    /// icon would shift between statements.
+    static let check = "checkmark.circle.fill"
+    static let cross = "xmark.circle.fill"
 
     private var statement: Statement {
         told ?? opening
@@ -34,7 +39,7 @@ struct Readout: View {
     var body: some View {
         // Both statements share one place for the crossfade, so they must be the same size.
         ZStack {
-            Line(statement: statement, deadline: { monitor.pending.map { monitor.date(of: $0.fires) } })
+            StatementLabel(statement: statement, deadline: { monitor.pending.map { monitor.date(of: $0.fires) } })
                 // A statement developing in place keeps its `said`: no fade.
                 .id(statement.said)
                 .transition(.opacity)
@@ -42,8 +47,8 @@ struct Readout: View {
         .frame(maxWidth: .infinity, alignment: .center)
         .animation(.easeInOut(duration: Self.crossfades), value: statement.said)
         .onAppear { told = told ?? opening }
-        .onChange(of: reported.count) { _, _ in
-            if let outcome = reported.latest { heard(outcome) }
+        .onChange(of: outcomes.count) { _, _ in
+            if let outcome = outcomes.latest { heard(outcome) }
         }
         // Keyed to `heard`, not `said`, so drumming restarts the wait.
         .task(id: statement.heard) {
@@ -70,15 +75,10 @@ struct Readout: View {
     }
 
     /// Not `private`, so a render test can check its height and one-line rules.
-    struct Line: View {
+    struct StatementLabel: View {
         let statement: Statement
         /// A closure, so this view cannot hold a deadline the engine has since moved.
         let deadline: () -> Date?
-
-        /// The circled variants: bare `checkmark` and `xmark` differ in size, so each centres at
-        /// its own offset and the icon would shift between statements.
-        static let check = "checkmark.circle.fill"
-        static let cross = "xmark.circle.fill"
 
         var body: some View {
             HStack(alignment: .firstTextBaseline) {
@@ -86,7 +86,7 @@ struct Readout: View {
                 if !statement.reading.isStanding {
                     icon
                 }
-                Text(statement.words)
+                Text(statement.sentence)
                     // One line: a wrapped refusal would shift the page below.
                     .lineLimit(1)
                     .contentTransition(.numericText())
@@ -99,8 +99,8 @@ struct Readout: View {
         /// takes the whole proposed width.
         private var icon: some View {
             ZStack {
-                Image(systemName: Self.check).hidden()
-                Image(systemName: Self.cross).hidden()
+                Image(systemName: Readout.check).hidden()
+                Image(systemName: Readout.cross).hidden()
             }
             .overlay { drawing }
         }
@@ -117,9 +117,9 @@ struct Readout: View {
                 Countdown(filled: statement.heard, deadline: deadline)
                     .id(statement.heard)
             case .fired:
-                Image(systemName: Self.check).foregroundStyle(.green).fontWeight(.bold)
+                Image(systemName: Readout.check).foregroundStyle(.green).fontWeight(.bold)
             case .travelled:
-                Image(systemName: Self.cross).foregroundStyle(.red)
+                Image(systemName: Readout.cross).foregroundStyle(.red)
             }
         }
     }

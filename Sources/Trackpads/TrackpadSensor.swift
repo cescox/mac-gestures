@@ -14,34 +14,32 @@ private let gestureEventTypes: [NSEvent.EventType] = [
 /// read with `allTouches()`. It decides nothing. Listen-only: `EventFilter`, the tap that alters
 /// events, is kept beside this, so touches are read by a tap that can never drop one.
 @MainActor
-public final class TrackpadSensor {
+final class TrackpadSensor {
     /// The tap while running; dropping it stops it.
     private var tap: EventTap?
 
-    private let report: ([Reading], [Sample], Instant) -> Void
+    private let stream: ([Reading], [Sample], Instant) -> Void
     private let notice: (Notice) -> Void
 
     private var sampling = Sampling()
-
-    public var touchesDown: Int { sampling.touchesDown }
 
     private var departures: TrackpadWatch?
 
     /// Both closures stay bound for the sensor's life: a notice can come before any tap exists, and
     /// a rebinding `start` would owe an answer to a second caller. `report` carries the readings
     /// too, so a watcher sees the stream rather than only this file's reading of it.
-    public init(
-        report: @escaping ([Reading], [Sample], Instant) -> Void,
+    init(
+        stream: @escaping ([Reading], [Sample], Instant) -> Void,
         notice: @escaping (Notice) -> Void = { _ in }
     ) {
-        self.report = report
+        self.stream = stream
         self.notice = notice
     }
 
     /// Creates the tap, listening until `stop`. False if it could not be, which a missing
     /// permission does not cause. True on a sensor already running.
     @discardableResult
-    public func start() -> Bool {
+    func start() -> Bool {
         guard tap == nil else { return true }
 
         var mask: CGEventMask = 0
@@ -63,13 +61,14 @@ public final class TrackpadSensor {
         return true
     }
 
-    /// Drops the tap and forgets every number with it. `start` builds a fresh one. Nothing watches
-    /// the registry while stopped, so a trackpad that left and returned meanwhile would come back
-    /// under a number never dropped. Announced, as a departure is.
-    public func stop() {
+    /// Forgotten because no report will name these numbers again: a finger down at the stop could
+    /// never be reported lifting. Announced because whatever the app keys on them is now about
+    /// nothing.
+    func stop() {
         tap = nil
         departures = nil
-        forgetTrackpads()
+        sampling.forgetAll()
+        notice(.trackpadsForgotten)
     }
 
     /// After macOS disabled the tap: a gap, in which a lift may have gone unreported.
@@ -82,11 +81,6 @@ public final class TrackpadSensor {
     /// trackpad's touches as the other goes, and dropping them first would read as a tap.
     func trackpadLeft() {
         notice(.trackpadLeft)
-    }
-
-    func forgetTrackpads() {
-        sampling.forgetAll()
-        notice(.trackpadsForgotten)
     }
 
     private func handle(_ event: CGEvent) {
@@ -113,6 +107,6 @@ public final class TrackpadSensor {
 
         // The event's own timestamp: a clock read here is when the callback ran.
         let time = Instant(bridged.timestamp)
-        report(readings, sampling.samples(from: readings, at: time), time)
+        stream(readings, sampling.samples(from: readings, at: time), time)
     }
 }

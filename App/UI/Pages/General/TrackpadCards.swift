@@ -1,5 +1,6 @@
 import Recognition
 import SwiftUI
+import Trackpads
 
 /// The trackpads attached right now, two across.
 struct TrackpadCards: View {
@@ -29,7 +30,7 @@ struct TrackpadCards: View {
             .foregroundStyle(.secondary)
         } else {
             LazyVGrid(columns: columns, spacing: Self.gap) {
-                ForEach(attached, id: \.id) { trackpad in
+                ForEach(Trackpad.inListOrder(attached), id: \.id) { trackpad in
                     TrackpadCard(trackpad: trackpad)
                 }
             }
@@ -45,7 +46,7 @@ private struct TrackpadCard: View {
         VStack(spacing: 8) {
             TrackpadGlyph(millimetres: trackpad.millimetres)
             VStack(spacing: 2) {
-                Text(TrackpadName(of: trackpad).text)
+                Text(trackpad.name)
                 if let caption = trackpad.caption {
                     Text(caption)
                         .font(.caption)
@@ -82,5 +83,13 @@ private struct TrackpadGlyph: View {
     private var widthOverHeight: Double {
         guard let millimetres, millimetres.high.value > 0 else { return Self.assumed }
         return millimetres.wide.value / millimetres.high.value
+    }
+}
+
+extension Trackpad {
+    /// The built-in trackpad first, then the rest. Sorted by the registry's id because IOKit's
+    /// enumeration order promises nothing, and two trackpads would swap places between readings.
+    static func inListOrder(_ trackpads: [Trackpad]) -> [Trackpad] {
+        trackpads.sorted { ($0.isBuiltIn ? 0 : 1, $0.id) < ($1.isBuiltIn ? 0 : 1, $1.id) }
     }
 }

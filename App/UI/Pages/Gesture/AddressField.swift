@@ -65,7 +65,7 @@ final class AddressTextField: NSTextField, NSTextFieldDelegate {
     /// The ring is decided as focus arrives, and the field editor copies it. A click is read
     /// from the event being handled: the window focuses a clicked field before `mouseDown`.
     override func becomeFirstResponder() -> Bool {
-        if focus.arrivedWith == nil, NSApp.currentEvent?.type == .leftMouseDown {
+        if focus.arrivedWith == nil, Input.current == .pointer {
             focus.arrivedWith = .pointer
         }
         focusRingType = focus.arrivedWith == .pointer ? .none : .default

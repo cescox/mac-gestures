@@ -8,12 +8,12 @@ final class Performer {
     private let boundActions: BoundActions
     private let perform: (Action) -> Void
     /// Told of a bound gesture left to macOS, which option has it, and when.
-    private let withheld: (Gesture, SystemGesture, Instant) -> Void
+    private let withheld: (Gesture, SystemOption, Instant) -> Void
 
     init(
         boundActions: BoundActions,
         perform: @escaping (Action) -> Void,
-        withheld: @escaping (Gesture, SystemGesture, Instant) -> Void
+        withheld: @escaping (Gesture, SystemOption, Instant) -> Void
     ) {
         self.boundActions = boundActions
         self.perform = perform

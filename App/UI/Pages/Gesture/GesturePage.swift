@@ -7,8 +7,8 @@ import SwiftUI
 /// reached; it is pinned and the rows scroll under it.
 struct GesturePage: View {
     let fingers: Int
-    let multiTapInterval: TimeInterval
-    let isMultiTapOn: Bool
+
+    @Environment(SettingsStore.self) private var settingsStore
 
     @Environment(Selection.self) private var selection
 
@@ -25,7 +25,9 @@ struct GesturePage: View {
 
     var body: some View {
         PageLayout {
-            DemoPad(fingers: fingers, performing: highlighted, multiTapInterval: multiTapInterval)
+            DemoPad(
+                fingers: fingers, performing: highlighted,
+                multiTapInterval: settingsStore.settings.thresholds.multiTapInterval)
         } content: {
             // One form for both boxes, so spacing, titles and footers are the grouped form's own.
             Form {
@@ -47,7 +49,7 @@ struct GesturePage: View {
     /// offers, and a footer where it has left rows out. A row it leaves out is not shown, never
     /// dimmed; its binding stays stored and the footer says where the switch is.
     private func section(_ box: OfferedGestures.Box) -> some View {
-        let shown = box.shown(isMultiTapOn: isMultiTapOn)
+        let shown = box.shown(isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
         let inset = Self.inset(rows: slots)
         return Section {
             ForEach(shown, id: \.self) { gesture in

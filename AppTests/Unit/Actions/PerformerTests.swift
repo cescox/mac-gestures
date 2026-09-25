@@ -52,7 +52,7 @@ import Testing
         watched.performer.heard(.fired(Self.gesture, at: 0))
 
         #expect(watched.performed.isEmpty)
-        #expect(watched.withheld == [Withheld(gesture: Self.gesture, by: SystemGesture.lookUp.name)])
+        #expect(watched.withheld == [Withheld(gesture: Self.gesture, by: SystemOption.lookUp.name)])
     }
 
     @Test func aBoundGestureMacOSDoesNotHaveIsPerformed() {
@@ -95,9 +95,9 @@ import Testing
 
         /// `macOSHas` is turned on in the pane before the store is built, as a setting already on
         /// at launch is.
-        init(macOSHas option: SystemGesture? = nil) {
+        init(macOSHas option: SystemOption? = nil) {
             if let option { domains.turnOn(option) }
-            store = domains.store()
+            store = domains.boundActions()
             performer = Performer(
                 boundActions: store,
                 perform: { [weak self] in self?.performed.append($0) },

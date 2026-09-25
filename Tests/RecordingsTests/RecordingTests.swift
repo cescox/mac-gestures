@@ -56,10 +56,14 @@ import Trackpads
         #expect(samples.map(\.phase) == expected.map(\.phase))
         // The tolerance is the file's own precision: size to a hundredth of a millimetre, positions
         // to five decimal places.
-        let drift = zip(samples, expected).map {
+        let sizeDrift = zip(samples, expected).map {
+            max(abs($0.size.width - $1.size.width), abs($0.size.height - $1.size.height))
+        }.max() ?? 0
+        let positionDrift = zip(samples, expected).map {
             max(abs($0.position.x - $1.position.x), abs($0.position.y - $1.position.y))
         }.max() ?? 0
-        #expect(drift < 0.01, "positions came back \(drift) mm out")
+        #expect(sizeDrift < 0.01, "the size came back \(sizeDrift) mm out")
+        #expect(positionDrift < 0.01, "positions came back \(positionDrift) mm out")
     }
 
     @Test func aTrackpadStatesItsSizeOnceAndBeforeItIsUsed() throws {
@@ -409,10 +413,10 @@ import Trackpads
     private static let landed: Instant = 0
     private static let lifted: Instant = 0.070
 
-    private static func contact(_ finger: Int, slid distance: Double) -> Contact {
-        let origin = Position(x: Double(finger) * 20, y: 20)
+    private static func contact(_ touch: Int, slid distance: Double) -> Contact {
+        let origin = Position(x: Double(touch) * 20, y: 20)
         return Contact(
-            touch: Touch(value: finger), trackpad: TrackpadNumber(value: 1),
+            touch: Touch(value: touch), trackpad: TrackpadNumber(value: 1),
             size: Size(millimetresWide: 156, high: 110),
             origin: origin, position: Position(x: origin.x + distance, y: origin.y),
             landed: landed, lifted: lifted, travel: Millimetres(abs(distance))
@@ -433,13 +437,13 @@ import Trackpads
 
 /// Equal by value, as `NSTouch` declares `identity` and `device`, so a number can stand for one.
 private func reading(
-    _ contact: Int,
+    _ touch: Int,
     on trackpad: Int? = 1,
     at position: Point = Point(x: 0.5, y: 0.5),
     phase: NSTouch.Phase = .began
 ) -> Reading {
     Reading(
-        identity: NSNumber(value: contact),
+        identity: NSNumber(value: touch),
         device: trackpad.map { NSNumber(value: $0) },
         position: position,
         phase: phase,

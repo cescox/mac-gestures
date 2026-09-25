@@ -1,6 +1,6 @@
 import Foundation
 
-/// What the app says about a gesture a `SystemGesture` has, shared by the gesture page's sheet and
+/// What the app says about a gesture a `SystemOption` has, shared by the gesture page's sheet and
 /// onboarding. The second step offers only a choice that frees the page's gesture, and with the
 /// vertical pair both on it names both. A value, so a test reads every sentence without a window.
 struct SystemGestureCopy: Equatable {
@@ -11,7 +11,7 @@ struct SystemGestureCopy: Equatable {
     let why: String
     let waiting: String?
 
-    init(option: SystemGesture, fingers: Int, partner: SystemGesture?, bound: String?) {
+    init(option: SystemOption, fingers: Int, partner: SystemOption?, bound: String?) {
         let offer = Offer(otherChoice: option.otherChoice(freeing: fingers), partner: partner)
         title = Self.title(option)
         leadIn = Self.leadIn(option)
@@ -28,7 +28,7 @@ struct SystemGestureCopy: Equatable {
         case otherChoice(String)
         case otherChoiceForBoth
 
-        init(otherChoice: String?, partner: SystemGesture?) {
+        init(otherChoice: String?, partner: SystemOption?) {
             switch (otherChoice, partner) {
             case (nil, nil): self = .off
             case (nil, _?): self = .offForBoth
@@ -40,7 +40,7 @@ struct SystemGestureCopy: Equatable {
 
     /// Said for the kind of gesture the option takes, never the row's label: *macOS is using 2
     /// Taps* would name a double tap as if macOS acted on that.
-    private static func title(_ option: SystemGesture) -> String {
+    private static func title(_ option: SystemOption) -> String {
         switch option {
         case .lookUp:
             String(
@@ -60,7 +60,7 @@ struct SystemGestureCopy: Equatable {
         }
     }
 
-    private static func leadIn(_ option: SystemGesture) -> String {
+    private static func leadIn(_ option: SystemOption) -> String {
         switch option {
         case .lookUp:
             String(
@@ -79,7 +79,7 @@ struct SystemGestureCopy: Equatable {
         }
     }
 
-    private static func open(_ option: SystemGesture) -> AttributedString {
+    private static func open(_ option: SystemOption) -> AttributedString {
         AttributedString(
             localized: "Open System Settings › Trackpad › **\(option.heading)**.",
             comment: """
@@ -93,7 +93,7 @@ struct SystemGestureCopy: Equatable {
 
     /// Step two: what to change. A partner on as well is named beside the option, since the pane
     /// moves the two together.
-    private static func change(_ option: SystemGesture, _ offer: Offer) -> AttributedString {
+    private static func change(_ option: SystemOption, _ offer: Offer) -> AttributedString {
         switch offer {
         case let .otherChoice(choice):
             AttributedString(
@@ -142,7 +142,7 @@ struct SystemGestureCopy: Equatable {
         }
     }
 
-    private static func why(_ option: SystemGesture, _ offer: Offer) -> String {
+    private static func why(_ option: SystemOption, _ offer: Offer) -> String {
         switch (option, offer) {
         case (.lookUp, _):
             String(
@@ -210,6 +210,6 @@ struct SystemGestureCopy: Equatable {
                 """)
     }
 
-    private static var missionControl: String { SystemGesture.missionControlWithThreeFingers.name }
-    private static var appExpose: String { SystemGesture.appExposeWithThreeFingers.name }
+    private static var missionControl: String { SystemOption.missionControlWithThreeFingers.name }
+    private static var appExpose: String { SystemOption.appExposeWithThreeFingers.name }
 }

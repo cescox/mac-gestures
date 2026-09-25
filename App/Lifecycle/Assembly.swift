@@ -5,105 +5,70 @@ import Recordings
 import Trackpads
 
 /// Every part of the app, built in the one order that works and held for the life of the process.
-/// Built once, by the app's delegate: a SwiftUI `App` struct may be created more than once.
-/// Everything here outlives every window: a closure handed to one that holds the window pins it,
-/// and all it draws, until the Mac restarts. Watch through `onEveryChange`, which captures nothing.
+/// Everything here outlives every window: a closure a window hands in that captures the window pins
+/// it, rendering unseen, until the Mac restarts. Watch through `onEveryChange`, which takes its
+/// owner as an argument, and hand these nothing that reaches back.
 @MainActor
 final class Assembly {
     let listening: Listening
     let permission: AccessibilityPermission
     let trackpadMonitor: TrackpadMonitor
     let settingsStore: SettingsStore
-    let reported: Reported
+    let outcomes: Outcomes
     let boundActions: BoundActions
-    let systemGestures: SystemGestures
-    /// Debug builds only; nil in a release build.
-    let summary: StatusMenuDebug?
-    /// Nil in a release build, and when Application Support cannot be reached.
-    let recording: Recording.Writer?
-    let onboarding: Onboarding?
-    /// The keys that mark the recording from anywhere; held only so the monitors stay installed.
-    private var marker: Any?
+    let systemOptions: SystemOptions
 
-    private let log: TrackpadLog
-    /// Held because the monitor's outcome closure calls it; nothing else reaches it.
-    private let performer: Performer
+    private let machine: Machine
 
-    /// The settings window while it is open, and nothing between times. Built on the first ask,
-    /// since most launches of a login item never open it.
-    private var settings: Window?
+    private var onboarding: Onboarding?
 
-    init() {
-        // Before every read below, and before any window looks up the frame it was left at.
-        #if DEBUG
-        CleanLaunch.hideWhatIsStored()
-        #endif
+    /// Held only to keep it alive: AppKit removes a status item nobody holds.
+    private var statusItem: StatusItem?
+
+    var recording: Recording.Writer? { machine.recording }
+
+    private var window: Window?
+
+    private(set) lazy var statusMenu = StatusMenu(
+        listening: listening, permission: permission, settingsStore: settingsStore,
+        recording: recording, summary: machine.summary,
+        showWindow: { [unowned self] in showWindow() })
+
+    init(on machine: Machine) {
+        self.machine = machine
 
         // Before anything that judges by a setting: Debug Logging off must also silence the
         // registry line.
-        let loaded = SettingsStore.load(from: .standard)
+        let loaded = SettingsStore.load(from: machine.defaults)
 
-        log = TrackpadLog()
+        let log = machine.log
         log.isOn = loaded.isLogging
         log.report(Trackpad.all())
-
-        // Debug builds only: the summary and the recording are scaffolding, and these blocks are
-        // the one place that decides it.
-        #if DEBUG
-        summary = StatusMenuDebug()
-        recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
+        let recording = machine.recording
         recording?.isOn = loaded.isRecording
-        // Tapping Control and Shift together marks the recording with one hand on the trackpad.
-        // Both, not Shift alone, since typing presses Shift. Two monitors, one chord: a global
-        // monitor hears only what is sent to other apps, so the app's own window needs the local
-        // one.
-        var chord = false
-        let watch: (NSEvent) -> Void = { [recording] event in
-            let held = event.modifierFlags.intersection([.control, .shift, .option, .command])
-            if held == [.control, .shift] {
-                chord = true
-            } else if !held.isSubset(of: [.control, .shift]) {
-                chord = false
-            } else if held.isEmpty, chord {
-                chord = false
-                recording?.mark()
-            }
-        }
-        marker = [
-            NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: watch),
-            NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { watch($0); return $0 },
-        ]
-        #else
-        summary = nil
-        recording = nil
-        #endif
+        let summary = machine.summary
 
-        reported = Reported()
+        outcomes = Outcomes()
 
         // Which gestures macOS has, before the store that answers by it. The same object the window
         // gets, so a gesture withheld and a page saying why cannot disagree.
-        systemGestures = SystemGestures()
+        systemOptions = machine.systemOptions
         // Before the monitor, because its outcome closure is where a gesture is performed from.
         boundActions = BoundActions(
-            defaults: .standard, systemGestures: systemGestures,
+            defaults: machine.defaults, systemOptions: systemOptions,
             isMultiTapOn: loaded.thresholds.isMultiTapOn)
 
-        // Captured as locals, here and below: a closure that captured `self` would be one the
-        // monitor holds and this holds back.
+        // Locals, not `self`: the closures outlive this initialiser, and capturing `self` would
+        // make the monitor hold what holds it back.
         let boundActions = boundActions
-        let log = log
-        performer = Performer(
+        let performer = Performer(
             boundActions: boundActions,
             perform: Posting.perform,
-            withheld: { log.report(withheld: $0, by: $1.name, at: $2) }
+            withheld: log.report(withheld:by:at:)
         )
-
-        let summary = summary
-        let recording = recording
-        let reported = reported
-        let performer = performer
-        // The monitor takes the loaded thresholds, not the shipped defaults. The claimed counts
-        // reach it from `start()`, once there is a whole assembly to watch them from.
+        let outcomes = outcomes
+        // The loaded thresholds, not the shipped defaults: the engine never judges by unchosen
+        // values.
         trackpadMonitor = TrackpadMonitor(
             thresholds: loaded.thresholds,
             clock: Clock(),
@@ -119,22 +84,20 @@ final class Assembly {
         ) { outcome in
             log.report(outcome)
             recording?.mark(outcome)
-            reported.heard(outcome)
+            outcomes.heard(outcome)
             performer.heard(outcome)
             summary?.record(outcome)
         }
 
-        // Before `Listening`, which reads it: the launch read is honest only in a just-started
-        // process.
-        permission = AccessibilityPermission.live()
+        permission = machine.permission
 
         // `isOn` starts wherever the store says: a relaunch with the switch left off must not
         // attempt the tap.
         let monitor = trackpadMonitor
         listening = Listening(
-            start: { monitor.start() },
-            stop: { monitor.stop() },
-            clock: Clock(),
+            start: { machine.startTaps(monitor) },
+            stop: { machine.stopTaps(monitor) },
+            clock: machine.retryClock,
             isOn: loaded.isOn,
             permission: permission
         )
@@ -143,7 +106,7 @@ final class Assembly {
         // the app is switched on or off.
         let listening = listening
         settingsStore = SettingsStore(
-            defaults: .standard,
+            defaults: machine.defaults,
             loaded: loaded,
             pushThresholds: { monitor.set(thresholds: $0) },
             pushMultiTap: { boundActions.isMultiTapOn = $0 },
@@ -152,39 +115,114 @@ final class Assembly {
             pushRecording: { recording?.isOn = $0 }
         )
 
-        // Decided once, here; a window opened later in the run shows the banner instead.
-        onboarding = Onboarding(
-            permission: permission, isOn: loaded.isOn, boundActions: boundActions,
-            systemGestures: systemGestures, defaults: .standard,
-            bringToFront: { NSApp.takeTheForeground() })
-    }
-
-    /// Puts the tap in the run loop, and opens the window if this launch owes an onboarding. Last:
-    /// the tap must reach the run loop only once everything its events arrive at has been built.
-    /// The tap is attempted unconditionally and `Listening` refuses it: a tap created without a
-    /// grant raises the Input Monitoring prompt.
-    func start() {
-        if onboarding != nil {
-            showSettings()
-        }
+        // Last, because each watch takes the assembly whole. Claimed counts are told to the monitor
+        // before `start()` attempts the tap, and whenever they move.
         onEveryChange(self) { assembly in
             assembly.trackpadMonitor.set(claimed: assembly.boundActions.claimed)
+        }
+    }
+
+    func owedOnboarding() -> Onboarding? {
+        Onboarding(
+            permission: permission, isOn: listening.isOn, boundActions: boundActions,
+            systemOptions: systemOptions, defaults: machine.defaults,
+            bringToFront: machine.bringToFront)
+    }
+
+    /// Puts the app in the menu bar and the tap in the run loop, last: the tap must reach the run
+    /// loop only once everything its events arrive at has been built. The tap is attempted
+    /// unconditionally and `Listening` refuses it: a tap created without a grant raises the Input
+    /// Monitoring prompt.
+    func start() {
+        statusItem = StatusItem(listening: listening, menu: statusMenu)
+        onboarding = owedOnboarding()
+        if onboarding != nil {
+            showWindow()
         }
         listening.attempt()
         Task { await permission.askAgain() }
     }
 
-    func showSettings() {
-        let window = settings ?? Window(
-            listening: listening, permission: permission,
-            trackpadMonitor: trackpadMonitor, reported: reported, settingsStore: settingsStore,
-            boundActions: boundActions, systemGestures: systemGestures, recording: recording,
-            whenClosed: { [weak self] in self?.settings = nil })
-        settings = window
+    func showWindow() {
+        let window = self.window ?? newWindow()
+        self.window = window
         window.show()
         // After `show`, so the sheet arrives with the window, not under one still being built.
         if let onboarding, onboarding.step != nil {
             OnboardingSheet.raise(onboarding, over: window)
+        }
+    }
+
+    func newWindow() -> Window {
+        Window(over: self, whenClosed: { [weak self] in self?.window = nil })
+    }
+}
+
+extension Assembly {
+    /// What the app asks of the Mac it runs on. `live()` is this Mac; a test hands in a stand-in
+    /// for each.
+    @MainActor
+    struct Machine {
+        let defaults: UserDefaults
+        let systemOptions: SystemOptions
+        let permission: AccessibilityPermission
+        /// Starts and stops the monitor's event taps. A test's creates none: a tap made without a
+        /// grant raises the Input Monitoring prompt.
+        let startTaps: @MainActor (TrackpadMonitor) -> Bool
+        let stopTaps: @MainActor (TrackpadMonitor) -> Void
+        let retryClock: Scheduling
+        let bringToFront: @MainActor () -> Void
+        let log: DebugLog
+        /// Nil in a release build, and when Application Support cannot be reached.
+        let recording: Recording.Writer?
+        /// Debug builds only.
+        let summary: DebugSummary?
+        /// Held only so the monitors stay installed.
+        let marker: Any?
+
+        static func live() -> Machine {
+            #if DEBUG
+            CleanLaunch.hideWhatIsStored()
+            let summary: DebugSummary? = DebugSummary()
+            let recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
+            // Control and Shift together mark the recording without opening the menu, so a run can
+            // be marked with one hand on the trackpad. Two modifiers, not one: typing presses Shift
+            // often. A global monitor hears only keys sent to other apps, so a local one covers the
+            // app's window.
+            var chord = false
+            let watch: (NSEvent) -> Void = { [recording] event in
+                let held = event.modifierFlags.intersection([.control, .shift, .option, .command])
+                if held == [.control, .shift] {
+                    chord = true
+                } else if !held.isSubset(of: [.control, .shift]) {
+                    chord = false
+                } else if held.isEmpty, chord {
+                    chord = false
+                    recording?.mark()
+                }
+            }
+            let marker: Any? = [
+                NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged, handler: watch),
+                NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { watch($0); return $0 },
+            ]
+            #else
+            let summary: DebugSummary? = nil
+            let recording: Recording.Writer? = nil
+            let marker: Any? = nil
+            #endif
+
+            return Machine(
+                defaults: .standard,
+                systemOptions: SystemOptions(),
+                permission: .live(),
+                startTaps: { $0.start() },
+                stopTaps: { $0.stop() },
+                retryClock: Clock(),
+                bringToFront: { NSApp.takeTheForeground() },
+                log: DebugLog(),
+                recording: recording,
+                summary: summary,
+                marker: marker)
         }
     }
 }

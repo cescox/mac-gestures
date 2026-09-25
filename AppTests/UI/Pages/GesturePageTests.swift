@@ -5,7 +5,7 @@ final class GesturePageTests: UITestCase {
     /// A row claims the demonstration when the pointer reaches it, read through what the pad says
     /// it is performing. Needs the mouse held still: a moving one fails it with a wrong count.
     func testTheRowUnderThePointerPicksWhatThePadPerforms() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
 
         expect(window.pad, toRead: "Three Fingers, Resting")
 
@@ -20,7 +20,7 @@ final class GesturePageTests: UITestCase {
     }
 
     func testTheSwipesBoxIsUnderTheTapsAndASwipeRowIsPerformed() {
-        let window = XCUIApplication.launched().openSettings()
+        let window = XCUIApplication.launched().openTheWindow()
 
         XCTAssertTrue(window.staticTexts["Swipes"].isThere(), "no Swipes heading on the page")
         for direction in ["Swipe Left", "Swipe Right", "Swipe Up", "Swipe Down"] {

@@ -7,20 +7,35 @@ import SwiftUI
 ///
 /// Named as System Settings names its own list of these.
 struct OpenAtLoginSwitch: View {
+    /// A line under the switch's name saying why. Part of the switch's label, never laid out beside
+    /// it: a hidden label is still read by VoiceOver and fails the accessibility audit.
+    var reason: String? = nil
+
     @State private var isRegistered = LoginItem.isRegistered
 
     var body: some View {
         Toggle(
-            Self.title,
             isOn: Binding(
                 get: { isRegistered },
                 // `LoginItem` answers with the state the system reached, not the one asked for.
-                set: { isRegistered = LoginItem.setRegistered($0) }))
-            .onAppearOrActivate { isRegistered = LoginItem.isRegistered }
+                set: { isRegistered = LoginItem.setRegistered($0) })
+        ) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(Self.title)
+                if let reason {
+                    Text(reason)
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            // Out to the far edge, so the switch sits at the trailing end of its row.
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .onAppearOrActivate { isRegistered = LoginItem.isRegistered }
     }
 
-    /// Not `private`: where the label is laid out apart, it says the same.
-    static let title = String(
+    private static let title = String(
         localized: "Open at Login",
         comment: """
             The switch that starts the app when you log in, on General and at the end of onboarding. \

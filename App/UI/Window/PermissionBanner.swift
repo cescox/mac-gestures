@@ -1,18 +1,26 @@
 import SwiftUI
 
 /// The strip across the top of every page while macOS is not allowing the app to watch the
-/// trackpad, and the button that goes where it is fixed.
-/// Shown whatever the switch says. Tinted so it does not read as one more section of a grouped
-/// form.
+/// trackpad: what is wrong, and the button that goes where it is fixed. Shown whatever the switch
+/// says, as `Listening.state` reports the permission ahead of it. Tinted so it does not read as
+/// one more section of a grouped form, with the symbol and words carrying the same news. Nothing
+/// to dismiss: the strip leaves when the permission is granted.
 struct PermissionBanner: View {
     /// Half the system's own padding, which makes this a strip rather than a card.
     private static let vertical: CGFloat = 8
+
+    /// How much of the symbol's yellow the strip takes behind the words.
+    private static let tint = 0.15
 
     @Environment(AccessibilityPermission.self) private var permission
 
     var body: some View {
         HStack {
-            WarningSymbol()
+            // The one warning symbol the app draws. Hidden from VoiceOver: the words carry the
+            // news.
+            Image(systemName: "exclamationmark.triangle.fill")
+                .foregroundStyle(.yellow)
+                .accessibilityHidden(true)
                 .font(.title3)
             Text(AccessibilityPermission.trouble)
             Spacer()
@@ -23,19 +31,7 @@ struct PermissionBanner: View {
         .padding(.vertical, Self.vertical)
         // Stops at the titlebar: a background reaches into the safe area, which under a full-size
         // content view is the titlebar, and would tint the window's title.
-        .background(Color.yellow.opacity(WarningSymbol.tint), ignoresSafeAreaEdges: [])
+        .background(Color.yellow.opacity(Self.tint), ignoresSafeAreaEdges: [])
     }
 }
 
-/// The yellow triangle beside the permission banner. Decoration, always: the words beside it carry
-/// the news, and announcing the symbol too would open it with a triangle. The size is the caller's.
-private struct WarningSymbol: View {
-    /// How much of the same yellow the banner's strip takes behind the words.
-    static let tint = 0.15
-
-    var body: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .foregroundStyle(.yellow)
-            .accessibilityHidden(true)
-    }
-}

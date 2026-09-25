@@ -6,16 +6,16 @@ import SwiftUI
 /// forward. The wording is `SystemGestureCopy`'s.
 struct SystemGestureSheet: View {
     let gesture: Gesture
-    let option: SystemGesture
+    let option: SystemOption
 
-    @Environment(SystemGestures.self) private var systemGestures
+    @Environment(SystemOptions.self) private var systemOptions
     @Environment(BoundActions.self) private var boundActions
     @Environment(\.dismiss) private var dismiss
 
     /// The partner is the option sharing `option`'s key that is also on; the steps then name both.
     private var copy: SystemGestureCopy {
         SystemGestureCopy(
-            option: option, fingers: gesture.fingers, partner: systemGestures.partner(of: option),
+            option: option, fingers: gesture.fingers, partner: systemOptions.partner(of: option),
             bound: boundActions[gesture].map(OfferedActions.name(of:)))
     }
 

@@ -11,9 +11,8 @@ import Foundation
 /// owner that events went past unseen.
 @MainActor
 final class EventTap {
-    // `nonisolated(unsafe)`: `deinit` is not isolated and must take these out of the run loop.
-    private nonisolated(unsafe) var port: CFMachPort?
-    private nonisolated(unsafe) var runLoopSource: CFRunLoopSource?
+    private var port: CFMachPort?
+    private var runLoopSource: CFRunLoopSource?
 
     private let reenabled: @MainActor () -> Void
     private let drops: @MainActor (CGEvent) -> Bool
@@ -64,7 +63,7 @@ final class EventTap {
         CGEvent.tapEnable(tap: port, enable: true)
     }
 
-    deinit {
+    isolated deinit {
         if let runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)
         }

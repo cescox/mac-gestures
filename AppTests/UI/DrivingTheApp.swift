@@ -48,6 +48,11 @@ enum HeaderControl {
     static let onOff = "onOff"
 }
 
+/// The status menu's *Settings…* item, named for the selector it sends.
+enum StatusMenuControl {
+    static let settings = "openSettings"
+}
+
 /// The keys System Settings writes for the trackpad's gesture options. Passed on every launch,
 /// at zero unless asked: the argument domain overrides every `UserDefaults` domain, so the
 /// machine's own settings never leak into a test.
@@ -104,16 +109,15 @@ extension XCUIApplication {
     }
 
     /// The window, opened the only way anyone can: through the status item. Opening it raises the
-    /// policy to `.regular`, which is when the menu bar appears. Can fail when `StatusItem`
-    /// rebuilds an open menu between resolving Settings… and clicking it.
+    /// policy to `.regular`, which is when the menu bar appears.
     @discardableResult
-    func openSettings() -> XCUIElement {
+    func openTheWindow() -> XCUIElement {
         let item = statusItems.firstMatch
         item.click()
 
         // Waited on for a frame, not existence: a menu lays its items out a beat after adding them,
         // and a click sent in between raises an exception.
-        let settings = item.menus.firstMatch.menuItems["openSettings"]
+        let settings = item.menus.firstMatch.menuItems[StatusMenuControl.settings]
         XCTAssertTrue(settings.isReady(), "Settings… never became clickable")
         settings.click()
 
@@ -140,7 +144,6 @@ extension XCUIApplication {
 
     /// The first line under the *Debug* heading, in a menu already read. Nil in a release build,
     /// which has no heading.
-    /// Found by the heading, not counted to: the lines below it vary with the trackpads.
     static func stateLine(in lines: [String]) -> String? {
         guard let heading = lines.firstIndex(of: "Debug") else { return nil }
         return lines[lines.index(after: heading)...].first { !$0.isEmpty }
@@ -179,7 +182,7 @@ extension XCUIApplication {
     /// A bool the argument domain hands back as a bool, not a string.
     private static func plist(_ yes: Bool) -> String { yes ? "<true/>" : "<false/>" }
 
-    /// A number the argument domain hands back as a number; a bare `-Key 2` arrives as a string.
+    /// A number the argument domain hands back as a number.
     private static func plist(_ number: Int) -> String { "<integer>\(number)</integer>" }
 
     /// The marker `Onboarding` reads.
@@ -245,7 +248,7 @@ extension XCUIElement {
 
     /// What a screen reader reads for each row: a combined element's value, since its label is
     /// empty.
-    var rowAnnouncements: [String] {
+    var spokenRows: [String] {
         rows.map { $0.value as? String ?? "" }
     }
 
@@ -261,10 +264,8 @@ extension XCUIElement {
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", RowID.prefix))
     }
 
-    /// The row for one page, by identifier. The element inside the `OutlineRow`, which reports
-    /// itself disabled, and XCUITest refuses to click a disabled element.
-    /// Waited on for a frame: right after `openSettings()` the outline exists before its rows are
-    /// laid out.
+    /// The row for one page, by identifier: the element inside, not the `OutlineRow` around it,
+    /// which reports itself disabled, and XCUITest refuses to click a disabled element.
     func row(forPage id: String) -> XCUIElement {
         let row = outlines.firstMatch.descendants(matching: .any)[id]
         XCTAssertTrue(row.isReady(), "the row for \(id) never became clickable")
@@ -279,7 +280,7 @@ extension XCUIElement {
     /// Puts the pointer in the middle of the row carrying `text`, scrolled on screen first. Its
     /// frame is read off the element, since a hover cannot be sent to a disabled one.
     func hoverTheRow(reading text: String) {
-        let row = gestureRow(reading: text)
+        let row = scrollToTheRow(reading: text)
         let middle = CGPoint(x: row.frame.midX, y: row.frame.midY)
         coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: middle.x - frame.minX, dy: middle.y - frame.minY))
@@ -289,7 +290,8 @@ extension XCUIElement {
     /// Scrolls the row carrying `text` wholly into the form's frame. Both directions are tried,
     /// since natural scrolling decides which way a step goes. Checked by frame, not `isHittable`:
     /// the accessibility tree does not clip, so a row under the pad is still hittable.
-    func gestureRow(reading text: String) -> XCUIElement {
+    @discardableResult
+    func scrollToTheRow(reading text: String) -> XCUIElement {
         let row = staticTexts[text]
         XCTAssertTrue(row.isThere(), "no row reads \(text)")
         let form = scrollingForm(holding: row)

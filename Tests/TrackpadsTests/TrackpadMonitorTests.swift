@@ -97,6 +97,39 @@ private func tap(
         #expect(outcomes().isEmpty)
     }
 
+    // MARK: - What the scroll filter is told
+
+    /// A report is one trackpad's, so the next report replaces the count whichever trackpad sends
+    /// it.
+    @Test func eachReportTellsTheFilterHowManyTouchesItLeftDown() {
+        let (monitor, _, _) = watching()
+
+        monitor.reported([down(1), down(2), up(3)], at: 0)
+        let first = monitor.filter.touchesDown
+        monitor.reported([down(4, on: 2)], at: 0.010)
+
+        #expect(first == 2)
+        #expect(monitor.filter.touchesDown == 1)
+    }
+
+    @Test func theTimersReadLeavesTheCountAlone() {
+        let (monitor, _, _) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.read([], at: 1)
+
+        #expect(monitor.filter.touchesDown == 3)
+    }
+
+    @Test func aGapInTheStreamZeroesTheCount() {
+        let (monitor, _, _) = watching()
+
+        monitor.reported([down(1), down(2)], at: 0)
+        monitor.heard(.tapReenabled)
+
+        #expect(monitor.filter.touchesDown == 0)
+    }
+
     @Test func everyOutcomeReachesTheReport() async {
         let (monitor, timer, outcomes) = watching()
 
@@ -212,11 +245,10 @@ private func tap(
         #expect(monitor.date(of: 501) == first)
     }
 
-    /// The line is `anchorTolerance`. Parted by moving the stream's clock; a test cannot move the
-    /// reader's.
+    /// The line itself is `AnchorTests`'.
     @Test func thePairIsKeptUpToTheToleranceAndReReadPastIt() {
         let (monitor, _, _) = watching()
-        let tolerance = TrackpadMonitor.anchorTolerance
+        let tolerance = Anchor.tolerance
 
         monitor.read([down(1)], at: 500)
         let first = monitor.date(of: 501)

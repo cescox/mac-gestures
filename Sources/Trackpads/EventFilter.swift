@@ -29,26 +29,27 @@ enum ScrollPhase: Equatable, Sendable {
 
 /// A filtering tap that drops scrolls beginning under a claimed finger count, so a bound swipe does
 /// one thing. It is on only while it can matter: the window server waits on its answer for every
-/// scroll on the machine. The counts are told rather than asked for, since nothing arrives to ask
+/// scroll on the machine. Both counts are told rather than asked for, since nothing arrives to ask
 /// on while it is off.
 @MainActor
 final class EventFilter {
-    private let touchesDown: () -> Int
-    private var verdicts = Verdicts()
+    /// Everything the tap turns on.
+    private(set) var verdicts = Verdicts.unwatched(claimed: []) {
+        didSet { tap?.isEnabled = verdicts.wantsTheTap }
+    }
+
     /// The tap while running; dropping it stops it.
     private var tap: EventTap?
 
     /// A change reaches the next scroll, never the one under way.
-    var claimed: Set<Int> = [] {
-        didSet { followTheGlass() }
+    var claimed: Set<Int> {
+        get { verdicts.claimed }
+        set { verdicts.claimed = newValue }
     }
 
-    var wantsTheTap: Bool {
-        claimed.contains(touchesDown()) || verdicts.isTaking
-    }
-
-    init(touchesDown: @escaping () -> Int) {
-        self.touchesDown = touchesDown
+    var touchesDown: Int {
+        get { verdicts.touchesDown }
+        set { verdicts.touchesDown = newValue }
     }
 
     /// Creates the tap, filtering until `stop`. False if it could not be: without Accessibility
@@ -59,37 +60,17 @@ final class EventFilter {
         // Unowned: the tap lives inside this object, and its callbacks stop with it.
         tap = EventTap(
             .defaultTap, over: (1 as CGEventMask) << CGEventMask(CGEventType.scrollWheel.rawValue),
-            reenabled: { [unowned self] in tapReenabled() },
-            drops: { [unowned self] event in drops(ScrollPhase(of: event)) }
+            reenabled: { [unowned self] in verdicts.tapReenabled() },
+            drops: { [unowned self] event in verdicts.drops(ScrollPhase(of: event)) }
         )
-        followTheGlass()
+        tap?.isEnabled = verdicts.wantsTheTap
         return tap != nil
     }
 
-    /// Called wherever `wantsTheTap` can move. Switching off restarts the verdicts from
-    /// `unwatched`: every scroll while the tap is off reaches the app unseen.
-    func followTheGlass() {
-        guard let tap else { return }
-        let wanted = wantsTheTap
-        guard wanted != tap.isEnabled else { return }
-        tap.isEnabled = wanted
-        if !wanted { verdicts = .unwatched }
-    }
-
-    /// Every scroll is macOS's again from this moment; nothing was held back to replay.
+    /// Drops the tap, the verdicts and the fingers down; the claimed counts stand.
     func stop() {
         tap = nil
-        verdicts = Verdicts()
-    }
-
-    /// After macOS disabled the tap: what went past was never judged, so the verdicts start over.
-    func tapReenabled() {
-        verdicts = Verdicts()
-    }
-
-    private func drops(_ phase: ScrollPhase) -> Bool {
-        defer { followTheGlass() }
-        return verdicts.drops(phase, claimed: { claimed.contains(touchesDown()) })
+        verdicts = .unwatched(claimed: verdicts.claimed)
     }
 }
 
@@ -115,25 +96,59 @@ extension EventFilter {
             var isTaken: Bool { self == .taken || self == .takenExceptTheEnd }
         }
 
+        var claimed: Set<Int> {
+            didSet { decideTheTap() }
+        }
+
+        /// How many touches are down, on any trackpad: a scroll event does not say which sent it.
+        var touchesDown = 0 {
+            didSet { decideTheTap() }
+        }
+
+        /// Whether the tap should be on. Stored, not computed: the change to off is what resets
+        /// the scroll verdict.
+        private(set) var wantsTheTap = false
+
         private var scroll = Scroll.between
+        /// The verdict on the last scroll that moved the page, which momentum takes as it begins.
+        private var lastScrollTaken = false
+        private var momentumTaken = false
+
+        init(claimed: Set<Int> = []) {
+            self.claimed = claimed
+            decideTheTap()
+        }
 
         /// The verdicts once the tap has been off: nothing taken, and any scroll under way shown.
-        static var unwatched: Verdicts {
-            var verdicts = Verdicts()
+        static func unwatched(claimed: Set<Int>) -> Verdicts {
+            var verdicts = Verdicts(claimed: claimed)
             verdicts.scroll = .unwatched
             return verdicts
         }
 
         /// Whether any verdict still takes events, which keeps the tap on after the fingers go.
-        var isTaking: Bool { scroll.isTaken || momentumTaken || lastScrollTaken }
+        private var isTaking: Bool { scroll.isTaken || momentumTaken || lastScrollTaken }
 
-        /// The verdict on the last scroll that moved the page, which momentum takes as it begins.
-        private var lastScrollTaken = false
-        private var momentumTaken = false
+        private var isClaimed: Bool { claimed.contains(touchesDown) }
 
-        /// `claimed` is a closure so it runs only where a scroll is judged, never on every event
-        /// under a flick.
-        mutating func drops(_ phase: ScrollPhase, claimed: () -> Bool) -> Bool {
+        /// After macOS disabled the tap: what went past was never judged, so the verdicts start
+        /// over.
+        mutating func tapReenabled() {
+            scroll = .between
+            lastScrollTaken = false
+            momentumTaken = false
+            decideTheTap()
+        }
+
+        private mutating func decideTheTap() {
+            let wanted = isClaimed || isTaking
+            // The scroll alone: a tap no longer wanted has no verdict left taking.
+            if wantsTheTap && !wanted { scroll = .unwatched }
+            wantsTheTap = wanted
+        }
+
+        mutating func drops(_ phase: ScrollPhase) -> Bool {
+            defer { decideTheTap() }
             switch phase {
             // Not the trackpad's, so never taken, whatever is resting on the glass.
             case .none:
@@ -146,12 +161,12 @@ extension EventFilter {
                 case .unwatched: phase == .scrollBegan
                 case .between, .taken: false
                 }
-                scroll = !claimed() ? .shown : shownABeginning ? .takenExceptTheEnd : .taken
+                scroll = !isClaimed ? .shown : shownABeginning ? .takenExceptTheEnd : .taken
                 return scroll.isTaken
             case .scrolling:
                 switch scroll {
                 // A rejoin: the tap never saw this scroll begin.
-                case .between: scroll = claimed() ? .taken : .shown
+                case .between: scroll = isClaimed ? .taken : .shown
                 // Under way while the tap was off, so the app's from its beginning.
                 case .unwatched: scroll = .shown
                 case .shown, .taken, .takenExceptTheEnd: break

@@ -23,7 +23,7 @@ final class Listening {
     /// Asked of the permission on every read. The permission outranks the switch, so a missing one
     /// is never hidden while the app is off.
     var state: State {
-        guard permission.isTrusted else { return .permissionMissing }
+        guard permission.isAllowed else { return .permissionMissing }
         guard isOn else { return .switchedOff }
         return isListening ? .watching : .notStarted
     }
@@ -37,7 +37,7 @@ final class Listening {
     private let permission: AccessibilityPermission
     /// The permission's answer as last acted on, so a grant is told apart from a read that has not
     /// moved.
-    @ObservationIgnored private var heardTrusted: Bool
+    @ObservationIgnored private var heardAllowed: Bool
 
     /// Takes the retry rather than owning a timer. Builds and starts nothing: `attempt` is the
     /// caller's to make once the graph exists. `isOn` starts wherever the caller says, so a
@@ -54,12 +54,12 @@ final class Listening {
         self.clock = clock
         self.isOn = isOn
         self.permission = permission
-        heardTrusted = permission.isTrusted
+        heardAllowed = permission.isAllowed
 
         onEveryChange(self) { listening in
-            let trusted = listening.permission.isTrusted
-            defer { listening.heardTrusted = trusted }
-            if trusted, !listening.heardTrusted { listening.permissionGranted() }
+            let allowed = listening.permission.isAllowed
+            defer { listening.heardAllowed = allowed }
+            if allowed, !listening.heardAllowed { listening.permissionGranted() }
         }
     }
 
@@ -79,7 +79,7 @@ final class Listening {
     /// raises the Input Monitoring prompt. The grant starts the tap this refused.
     func attempt() {
         guard isOn else { return }
-        guard permission.isTrusted else { return clock.cancel() }
+        guard permission.isAllowed else { return clock.cancel() }
         guard !isListening else { return }
         isListening = start()
 
@@ -106,5 +106,52 @@ final class Listening {
         clock.cancel()
         stop()
         isListening = false
+    }
+}
+
+extension Listening.State {
+    /// One line per state, the one mapping the menu and the menu bar icon share.
+    var name: String {
+        switch self {
+        case .switchedOff:
+            return String(
+                localized: "Off",
+                comment: """
+                    That the app is switched off. Under the app's name at the top of the status-bar menu \
+                    beside the switch, and spoken after the app's name as the menu bar icon's \
+                    description. The app is not watching the trackpad because the person turned it \
+                    off — this is not a fault and nothing offers a remedy.
+                    """
+            )
+        case .permissionMissing:
+            return String(
+                localized: "Not seeing your trackpad",
+                comment: """
+                    Under the app's name at the top of the status-bar menu, beside the switch, and \
+                    spoken after the app's name as the menu bar icon's description, while macOS \
+                    is not allowing the app to watch the trackpad, whether the app is switched on or \
+                    off. The menu item directly below offers the remedy, so this one only names \
+                    the situation.
+                    """
+            )
+        case .notStarted:
+            return String(
+                localized: "Not started",
+                comment: """
+                    Under the app's name at the top of the status-bar menu, beside the switch, when the app \
+                    is switched on and allowed but its trackpad tap did not start. Rare, and \
+                    retried every second, so the line usually replaces itself.
+                    """
+            )
+        case .watching:
+            return String(
+                localized: "Watching your trackpad",
+                comment: """
+                    Under the app's name at the top of the status-bar menu, beside the switch, when the app \
+                    is on and working. Says what the app is doing rather than that it is "on", which \
+                    the switch beside it already shows.
+                    """
+            )
+        }
     }
 }
