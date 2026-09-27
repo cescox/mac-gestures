@@ -115,7 +115,8 @@ final class Window: NSWindowController {
                 .environment(assembly.settingsStore)
                 .environment(assembly.boundActions)
                 .environment(assembly.systemOptions)
-                .environment(\.recording, assembly.recording))
+                .environment(\.recording, assembly.recording)
+                .environment(\.debugLog, assembly.debugLog))
     }
 
     /// Opens the window and brings it forward, taking activation for the reason
@@ -183,4 +184,7 @@ extension EnvironmentValues {
     /// The recording General offers, or nil in a release build. An entry of its own: it is not
     /// observable, so it cannot go in by type.
     @Entry var recording: Recording.Writer?
+
+    /// The log General offers a switch for, or nil in a release build.
+    @Entry var debugLog: DebugLog?
 }

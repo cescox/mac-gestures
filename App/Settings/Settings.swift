@@ -6,8 +6,8 @@ struct Settings: Equatable, Sendable {
     var thresholds = Thresholds()
     var isOn = true
 
-    /// On while the app is being built, off before it ships: a release must not write every contact
-    /// to the system log by default.
+    /// On, because the log is the one account of a tap gone wrong. Only a debug build has one to
+    /// write.
     var isLogging = true
 
     /// Whether the app keeps every reading the trackpad delivers. Off, because it writes to disk

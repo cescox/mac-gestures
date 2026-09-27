@@ -27,6 +27,8 @@ final class Assembly {
 
     var recording: Recording.Writer? { machine.recording }
 
+    var debugLog: DebugLog? { machine.log }
+
     private var window: Window?
 
     private(set) lazy var statusMenu = StatusMenu(
@@ -42,8 +44,8 @@ final class Assembly {
         let loaded = SettingsStore.load(from: machine.defaults)
 
         let log = machine.log
-        log.isOn = loaded.isLogging
-        log.report(Trackpad.all())
+        log?.isOn = loaded.isLogging
+        log?.report(Trackpad.all())
         let recording = machine.recording
         recording?.isOn = loaded.isRecording
         let summary = machine.summary
@@ -64,7 +66,7 @@ final class Assembly {
         let performer = Performer(
             boundActions: boundActions,
             perform: Posting.perform,
-            withheld: log.report(withheld:by:at:)
+            withheld: { log?.report(withheld: $0, by: $1, at: $2) }
         )
         let outcomes = outcomes
         // The loaded thresholds, not the shipped defaults: the engine never judges by unchosen
@@ -74,15 +76,15 @@ final class Assembly {
             clock: Clock(),
             stream: { readings, samples, time in
                 recording?.take(readings, at: time)
-                log.report(samples, at: time)
+                log?.report(samples, at: time)
                 summary?.record(samples)
             },
             notice: { notice in
-                log.report(notice)
+                log?.report(notice)
                 summary?.record(notice)
             }
         ) { outcome in
-            log.report(outcome)
+            log?.report(outcome)
             recording?.mark(outcome)
             outcomes.heard(outcome)
             performer.heard(outcome)
@@ -111,7 +113,7 @@ final class Assembly {
             pushThresholds: { monitor.set(thresholds: $0) },
             pushMultiTap: { boundActions.isMultiTapOn = $0 },
             pushOn: { $0 ? listening.switchOn() : listening.switchOff() },
-            pushLogging: { log.isOn = $0 },
+            pushLogging: { log?.isOn = $0 },
             pushRecording: { recording?.isOn = $0 }
         )
 
@@ -172,7 +174,8 @@ extension Assembly {
         let stopTaps: @MainActor (TrackpadMonitor) -> Void
         let retryClock: Scheduling
         let bringToFront: @MainActor () -> Void
-        let log: DebugLog
+        /// Debug builds only; nil in a release build.
+        let log: DebugLog?
         /// Nil in a release build, and when Application Support cannot be reached.
         let recording: Recording.Writer?
         /// Debug builds only.
@@ -184,6 +187,7 @@ extension Assembly {
             #if DEBUG
             CleanLaunch.hideWhatIsStored()
             let summary: DebugSummary? = DebugSummary()
+            let log: DebugLog? = DebugLog()
             let recording = Recording.inApplicationSupport().map { Recording.Writer($0) }
             // Control and Shift together mark the recording without opening the menu, so a run can
             // be marked with one hand on the trackpad. Two modifiers, not one: typing presses Shift
@@ -207,6 +211,7 @@ extension Assembly {
             ]
             #else
             let summary: DebugSummary? = nil
+            let log: DebugLog? = nil
             let recording: Recording.Writer? = nil
             let marker: Any? = nil
             #endif
@@ -219,7 +224,7 @@ extension Assembly {
                 stopTaps: { $0.stop() },
                 retryClock: Clock(),
                 bringToFront: { NSApp.takeTheForeground() },
-                log: DebugLog(),
+                log: log,
                 recording: recording,
                 summary: summary,
                 marker: marker)

@@ -457,18 +457,6 @@
         }
       }
     },
-    "Debug Logging": {
-      "comment": "General's toggle: whether the app records what it sees in the system log.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Debug Logging"
-          }
-        }
-      }
-    },
     "Done": {
       "comment": "Closes Tuning's Advanced sheet.",
       "extractionState": "manual",
@@ -1357,18 +1345,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Record Keys…"
-          }
-        }
-      }
-    },
-    "Records what %@ sees in the system log. Open Console and search for %@ to read it.": {
-      "comment": "The line under General's Debug Logging toggle. Console is the macOS app that reads the system log, and keeps its name in every language. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Records what %@ sees in the system log. Open Console and search for %@ to read it."
           }
         }
       }

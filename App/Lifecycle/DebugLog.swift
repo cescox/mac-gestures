@@ -3,8 +3,8 @@ import OSLog
 import Recognition
 import Trackpads
 
-/// General's *Debug Logging*: what the app sees and decides, written to the system log. Lines
-/// leave through a closure so a test can check them.
+/// General's *Debug Logging*: what the app sees and decides, written to the system log. Debug
+/// builds only. Lines leave through a closure so a test can check them.
 @MainActor
 final class DebugLog {
     /// Whether anything is written. Switching off forgets which trackpads have been seen, so a log
@@ -19,13 +19,12 @@ final class DebugLog {
     /// The last shape logged for each trackpad; its absence marks a first mention.
     private var lastLogged: [TrackpadNumber: String] = [:]
 
-    /// Writes through `os_log` under the app's own identifier. Every line is `.public`: a redacted
-    /// line would say nothing.
+    /// The subsystem every line is written under.
+    static let subsystem = Bundle.main.bundleIdentifier ?? "unbundled"
+
+    /// Every line is `.public`: a redacted contact would say nothing.
     convenience init() {
-        let logger = Logger(
-            subsystem: Bundle.main.bundleIdentifier ?? "unbundled",
-            category: "debug"
-        )
+        let logger = Logger(subsystem: Self.subsystem, category: "debug")
         self.init { logger.notice("\($0, privacy: .public)") }
     }
 

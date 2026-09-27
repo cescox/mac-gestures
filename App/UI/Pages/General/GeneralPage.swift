@@ -12,6 +12,8 @@ struct GeneralPage: View {
     @Environment(SettingsStore.self) private var settingsStore
     /// Nil in a release build, and where Application Support cannot be reached; nil draws no row.
     @Environment(\.recording) private var recording
+    /// Nil in a release build. Nil draws no row at all.
+    @Environment(\.debugLog) private var debugLog
 
     /// The trackpad list, held here because a view with nothing to draw contributes nothing to a
     /// `Form`, so the cards could not hang their own first reading. SwiftUI may evaluate this
@@ -28,13 +30,13 @@ struct GeneralPage: View {
                 Form {
                     Section {
                         OpenAtLoginSwitch()
-                        debugLogging
-                        recordingTouches
                     }
                 }
                 .boxed()
 
                 trackpads
+
+                debugSection
             }
         }
         .onAppearOrActivate {
@@ -53,7 +55,11 @@ struct GeneralPage: View {
         )
 
         return VStack(alignment: .leading, spacing: 8) {
-            Text(title).font(.headline)
+            Text(title)
+                .font(.headline)
+                // In by as much as a grouped form insets its section headings, so it lines up with
+                // the other headings of a group in the window. No API reports it.
+                .padding(.leading, 10)
 
             TrackpadCards(attached: attached.trackpads)
                 // A container, not an element: as an element the grid has no description, which the
@@ -65,45 +71,54 @@ struct GeneralPage: View {
         .scenePadding([.horizontal, .top])
     }
 
-    /// The logging switch, with where the lines land.
-    private var debugLogging: some View {
-        VStack(alignment: .leading) {
-            Toggle(
-                String(
-                    localized: "Debug Logging",
-                    comment: "General's toggle: whether %@ records what it sees in the system log."
-                ),
-                isOn: Bindable(settingsStore).settings.isLogging
-            )
-            Text(
-                "Records what \(Bundle.main.name) sees in the system log. Open Console and search for \(Bundle.main.name) to read it.",
-                comment: """
-                    The line under General's Debug Logging toggle. Console is the macOS app that \
-                    reads the system log, and keeps its name in every language. %@ is the app's name.
-                    """
-            )
-            .font(.caption)
-            .foregroundStyle(.secondary)
-            .fixedSize(horizontal: false, vertical: true)
+    /// The scaffolding, in a box of its own under a heading that says so. A release build has
+    /// neither the log nor the recording, so this draws nothing, heading included. Its strings are
+    /// `verbatim` literals, so none reaches the string catalog.
+    @ViewBuilder private var debugSection: some View {
+        if debugLog != nil || recording != nil {
+            Form {
+                Section {
+                    debugLogging
+                    recordingTouches
+                } header: {
+                    // A literal: the heading of scaffolding.
+                    Text(verbatim: "Debug")
+                }
+            }
+            .boxed()
+            // Gives back the space `boxed()` takes: a grouped form still paints its background
+            // there, over the trackpads' names.
+            .scenePadding(.top)
         }
     }
 
-    /// The recording switch, what it costs, and the way to be rid of it. Scaffolding: a nil
-    /// recording draws nothing, and its strings are `verbatim` literals so none reaches the string
-    /// catalog.
+    /// The logging switch, with where the lines land.
+    @ViewBuilder private var debugLogging: some View {
+        if debugLog != nil {
+            VStack(alignment: .leading) {
+                // Literals, like the rest of `debugSection`: no release build shows them.
+                Toggle(isOn: Bindable(settingsStore).settings.isLogging) {
+                    Text(verbatim: "Debug Logging")
+                }
+                Text(verbatim: "Writes what the app sees and decides to the system log, under \(DebugLog.subsystem).")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
     @ViewBuilder private var recordingTouches: some View {
         if let recording {
             VStack(alignment: .leading) {
+                // Literals, like the rest of `debugSection`: no release build shows them.
                 Toggle(isOn: Bindable(settingsStore).settings.isRecording) {
                     Text(verbatim: "Debug Recording")
                 }
                 Text(verbatim: """
-                    Writes everything the trackpad reports, and every tap \(Bundle.main.name) accepts or \
-                    refuses, so a tap that went wrong can be read afterwards. Kept for \
-                    \(recording.retention.days) days or \(kept(recording.retention.bytes)), whichever \
-                    comes first. While it is on, the menu bar offers Mark This in the Recording — \
-                    for the moment when nothing was recognised at all, which leaves no other \
-                    trace in the file.
+                    Keeps what the trackpad reports and what \(Bundle.main.name) decides, for the last \
+                    \(recording.retention.days) days, up to \(kept(recording.retention.bytes)). \
+                    Tap ⌃⇧ to mark what just happened.
                     """)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -121,9 +136,9 @@ struct GeneralPage: View {
                             recording.purge()
                             bytes = 0
                         } label: {
-                            Text(verbatim: "Delete")
+                            Text(verbatim: "Delete Recording")
                         }
-                        Text(verbatim: "keeping \(kept(bytes))")
+                        Text(verbatim: "\(kept(bytes)) on disk")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
