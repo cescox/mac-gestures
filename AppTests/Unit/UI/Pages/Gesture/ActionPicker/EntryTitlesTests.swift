@@ -4,12 +4,12 @@ import Testing
 @MainActor @Suite struct EntryTitlesTests {
     @Test func anEntryWithNoCombinationDrawsOnlyItsName() {
         let mute = PickerFixture.groups[1].entries[0]
-        #expect(EntryPopUp.label(for: mute, under: PickerFixture.aqua).string == "Mute")
+        #expect(mute.label(under: PickerFixture.aqua).string == "Mute")
     }
 
     @Test func anEntryWithACombinationDrawsOneKeycap() {
         let copy = PickerFixture.groups[0].entries[0]
-        let label = EntryPopUp.label(for: copy, under: PickerFixture.aqua)
+        let label = copy.label(under: PickerFixture.aqua)
         var keycaps = 0
         label.enumerateAttribute(.attachment, in: NSRange(location: 0, length: label.length)) { value, _, _ in
             if value != nil { keycaps += 1 }
@@ -22,21 +22,21 @@ import Testing
     /// inside it: the widest name carrying a long combination is the one that collides.
     @Test func everyKeycapClearsItsOwnNameByTheGap() {
         let font = NSFont.menuFont(ofSize: 0)
-        let stop = EntryPopUp.columnStop(for: PickerFixture.groups)
+        let stop = ActionPicker.Entry.columnStop(for: PickerFixture.groups)
 
         for entry in PickerFixture.groups.flatMap(\.entries) {
             guard let keycap = entry.keycap else { continue }
             let name = (entry.name as NSString).size(withAttributes: [.font: font]).width
-            #expect(stop - EntryPopUp.keycapWidth(for: keycap) - name >= EntryPopUp.gap)
+            #expect(stop - ActionPicker.Entry.keycapWidth(for: keycap) - name >= ActionPicker.Entry.gap)
         }
     }
 
     /// AppKit greys the name it draws and leaves the keycap, an image, at full strength.
     @Test func aDisabledEntryDimsItsKeycapWithItsName() {
         var copy = PickerFixture.groups[0].entries[0]
-        let plain = EntryPopUp.entryTitle(for: copy, column: .default, highlighted: false, under: PickerFixture.aqua)
+        let plain = copy.menuTitle(column: .default, highlighted: false, under: PickerFixture.aqua)
         copy.isEnabled = false
-        let greyed = EntryPopUp.entryTitle(for: copy, column: .default, highlighted: false, under: PickerFixture.aqua)
+        let greyed = copy.menuTitle(column: .default, highlighted: false, under: PickerFixture.aqua)
 
         #expect(plain.keycapPixels() != greyed.keycapPixels())
     }
@@ -45,8 +45,8 @@ import Testing
         let entry = PickerFixture.groups[0].entries[0]
         let column = NSParagraphStyle.default
 
-        let plain = EntryPopUp.entryTitle(for: entry, column: column, highlighted: false, under: PickerFixture.aqua)
-        let lit = EntryPopUp.entryTitle(for: entry, column: column, highlighted: true, under: PickerFixture.aqua)
+        let plain = entry.menuTitle(column: column, highlighted: false, under: PickerFixture.aqua)
+        let lit = entry.menuTitle(column: column, highlighted: true, under: PickerFixture.aqua)
 
         #expect(plain.string == lit.string)
         #expect(plain.keycapPixels() != lit.keycapPixels())
@@ -56,7 +56,7 @@ import Testing
     /// glyph until the two nearly meet.
     @Test func theLitKeycapDarkensTheHighlightUnderIt() {
         let entry = PickerFixture.groups[0].entries[0]
-        let lit = EntryPopUp.entryTitle(for: entry, column: .default, highlighted: true, under: PickerFixture.aqua)
+        let lit = entry.menuTitle(column: .default, highlighted: true, under: PickerFixture.aqua)
         let highlight = NSColor.systemBlue
 
         let tile = try! #require(Self.tile(of: lit, over: highlight))
@@ -79,8 +79,8 @@ import Testing
     @Test func aKeycapIsColouredForTheAppearanceItWasBuiltUnder() {
         let entry = PickerFixture.groups[0].entries[0]
 
-        let light = EntryPopUp.label(for: entry, under: PickerFixture.aqua)
-        let dark = EntryPopUp.label(for: entry, under: Self.darkAqua)
+        let light = entry.label(under: PickerFixture.aqua)
+        let dark = entry.label(under: Self.darkAqua)
 
         #expect(light.keycapPixels(drawnUnder: Self.darkAqua) == light.keycapPixels(drawnUnder: PickerFixture.aqua))
         #expect(light.keycapPixels(drawnUnder: PickerFixture.aqua) != dark.keycapPixels(drawnUnder: PickerFixture.aqua))
@@ -91,8 +91,8 @@ import Testing
     @Test func onlyACappedLabelIsDrawnToTruncate() {
         let entry = PickerFixture.groups[0].entries[0]
 
-        #expect(Self.truncation(in: EntryPopUp.label(for: entry, capped: true, under: PickerFixture.aqua)) == .byTruncatingTail)
-        #expect(Self.truncation(in: EntryPopUp.label(for: entry, capped: false, under: PickerFixture.aqua)) == nil)
+        #expect(Self.truncation(in: entry.label(capped: true, under: PickerFixture.aqua)) == .byTruncatingTail)
+        #expect(Self.truncation(in: entry.label(capped: false, under: PickerFixture.aqua)) == nil)
     }
 
     private static func truncation(in text: NSAttributedString) -> NSLineBreakMode? {

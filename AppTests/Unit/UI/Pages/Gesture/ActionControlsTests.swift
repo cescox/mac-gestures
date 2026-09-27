@@ -115,5 +115,19 @@ import Testing
         #expect(ActionControls.Asking(picking: copy, with: .pointer, after: asking) == nil)
     }
 
+    /// The keyboard stays on the pop-up rather than on the − the + became, where a second
+    /// Space would take off what was just picked.
+    @Test func aPickThatIsTheWholeAnswerHandsItsInputToThePopUp() throws {
+        let copy = try #require(OfferedActions.offer(id: "copy"))
+
+        #expect(ActionControls.answeredWith(picking: copy, with: .keyboard) == .keyboard)
+        #expect(ActionControls.answeredWith(picking: copy, with: .pointer) == .pointer)
+    }
+
+    /// Two controls taking the keyboard at once would leave it with whichever landed last.
+    @Test func aPickThatAsksHandsThePopUpNothing() {
+        #expect(ActionControls.answeredWith(picking: Self.openApp, with: .keyboard) == nil)
+    }
+
     private static let openApp = OfferedActions.offer(id: Action.Kind.openApp.rawValue)!
 }

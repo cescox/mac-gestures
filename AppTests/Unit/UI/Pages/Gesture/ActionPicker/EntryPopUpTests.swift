@@ -1,8 +1,9 @@
 import AppKit
 import Testing
 
-/// The pop-up that draws the label and pops the entries by hand. The keyboard and VoiceOver rules
-/// are invisible to a mouse user: a control can look finished and open a menu of one item.
+/// The pop-up that draws the label and pops the entries by hand: what it draws, and every way it
+/// opens. The list it pops is `EntriesMenuTests`'. The keyboard and VoiceOver rules are invisible
+/// to a mouse user.
 @MainActor @Suite struct EntryPopUpTests {
     /// Space, Return and VoiceOver's press arrive at `performClick`, not `mouseDown`, and would
     /// open a menu holding only the label, so activation has to present the entries itself.
@@ -11,10 +12,10 @@ import Testing
         button.show("paste-text")
 
         var presented: (menu: NSMenu, anchor: NSMenuItem?)?
-        button.present = { menu, anchor, _, _ in presented = (menu, anchor) }
+        button.entries.present = { menu, anchor, _, _ in presented = (menu, anchor) }
         button.performClick(nil)
 
-        #expect(presented?.menu === button.entries)
+        #expect(presented?.menu === Self.list(of: button))
         #expect((presented?.anchor?.representedObject as? String) == "paste-text")
     }
 
@@ -23,12 +24,12 @@ import Testing
     @Test func theArrowKeysPresentTheEntriesRatherThanTheLabel() {
         let button = Self.button()
         var presented: NSMenu?
-        button.present = { menu, _, _, _ in presented = menu }
+        button.entries.present = { menu, _, _, _ in presented = menu }
 
         for arrow in [Self.downArrow, Self.upArrow] {
             presented = nil
             button.keyDown(with: arrow)
-            #expect(presented === button.entries)
+            #expect(presented === Self.list(of: button))
         }
     }
 
@@ -42,10 +43,10 @@ import Testing
         for (name, action) in actions {
             let button = Self.button()
             var presented: NSMenu?
-            button.present = { menu, _, _, _ in presented = menu }
+            button.entries.present = { menu, _, _, _ in presented = menu }
 
             #expect(action(button)() == true, "\(name) was not answered")
-            #expect(presented === button.entries, "\(name) opened the wrong menu")
+            #expect(presented === Self.list(of: button), "\(name) opened the wrong menu")
         }
     }
 
@@ -65,41 +66,12 @@ import Testing
     @Test func theButtonDrawsPressedWhileTheEntriesAreUp() {
         let button = Self.button()
         var whileOpen: Bool?
-        button.present = { _, _, _, _ in whileOpen = button.isHighlighted }
+        button.entries.present = { _, _, _, _ in whileOpen = button.isHighlighted }
 
         button.performClick(nil)
 
         #expect(whileOpen == true)
         #expect(button.isHighlighted == false)
-    }
-
-    /// A menu built fresh for a different selection must not keep the old tick.
-    @Test func onlyTheEntryOnShowIsTicked() {
-        let button = Self.button()
-        button.show("mute")
-
-        let ticked = button.entries.items.filter { $0.state == .on }
-        #expect(ticked.compactMap { $0.representedObject as? String } == ["mute"])
-    }
-
-    /// A keycap is a bitmap and cannot follow the row it sits on: macOS turns a highlighted row's
-    /// text white but not its glyphs, so both the row left and the row entered are drawn again.
-    @Test func theKeycapFollowsTheRowThePointerIsOn() throws {
-        let button = Self.button()
-        let entries = button.entries
-        let copy = try #require(Self.item("copy", in: entries))
-        let paste = try #require(Self.item("paste-text", in: entries))
-        let plain = (copy: Self.keycap(of: copy), paste: Self.keycap(of: paste))
-
-        button.menu(entries, willHighlight: copy)
-        #expect(Self.keycap(of: copy) != plain.copy)
-
-        button.menu(entries, willHighlight: paste)
-        #expect(Self.keycap(of: copy) == plain.copy)
-        #expect(Self.keycap(of: paste) != plain.paste)
-
-        button.menu(entries, willHighlight: nil)
-        #expect(Self.keycap(of: paste) == plain.paste)
     }
 
     @Test func anUnknownSelectionDrawsNothing() {
@@ -109,7 +81,7 @@ import Testing
         #expect(button.shownID == "no-such-entry")
         #expect(button.menu?.items.first?.attributedTitle?.length == 0)
         #expect(button.menu?.items.first?.accessibilityLabel() == nil)
-        #expect(button.entries.items.allSatisfy { $0.state == .off })
+        #expect(Self.list(of: button).items.allSatisfy { $0.state == .off })
     }
 
     /// A detail control appears with nothing chosen in it yet, and a blank control with a chevron
@@ -121,6 +93,19 @@ import Testing
 
         #expect(button.menu?.items.first?.attributedTitle?.string == "Add Action")
         #expect(button.menu?.items.first?.accessibilityLabel() == "Add Action")
+    }
+
+    /// The width is measured once per title, so whatever changes the title must measure it again.
+    @Test func aNewPromptIsDrawnAndMeasured() {
+        let button = Self.button()
+        button.prompt = "Add"
+        button.show("")
+        let short = button.intrinsicContentSize.width
+
+        button.prompt = "Add an Action to This Gesture"
+
+        #expect(button.menu?.items.first?.attributedTitle?.string == "Add an Action to This Gesture")
+        #expect(button.intrinsicContentSize.width > short, "the width stayed at the old prompt's")
     }
 
     @Test func anEntryOnShowOutranksThePrompt() {
@@ -137,7 +122,7 @@ import Testing
     @Test func aPickerAskedToOpenItselfDoesSoOnceItHasAWindowAndOnceOnly() async throws {
         let button = Self.button()
         var opened = 0
-        button.present = { _, _, _, _ in opened += 1 }
+        button.entries.present = { _, _, _, _ in opened += 1 }
 
         button.openOnce()
         await waitForTheNextTurns()
@@ -176,7 +161,7 @@ import Testing
     @Test func aPickerAskedToOpenAfterTakingTheFocusStillOpens() async throws {
         let button = Self.button()
         var opened = 0
-        button.present = { _, _, _, _ in opened += 1 }
+        button.entries.present = { _, _, _, _ in opened += 1 }
         let window = NSWindow.parking(button)
 
         button.focusOnce()
@@ -189,161 +174,48 @@ import Testing
         #expect(opened == 1)
     }
 
-    /// Every new request opens the list, hidden or not; one already answered opens nothing. Waits
-    /// as `openOnce` does: nothing pops a menu into a view no window holds yet.
-    @Test func aPickerAskedToOpenFromOutsideDoesSoForEveryNewRequest() async throws {
-        let button = Self.button()
-        var opened = 0
-        button.present = { _, _, _, _ in opened += 1 }
-
-        Self.ask(button, with: .pointer)
-        await waitForTheNextTurns()
-        #expect(opened == 0, "opened with no window to open in")
-
-        let window = NSWindow.parking(button)
-        button.isHidden = true
-
-        Self.ask(button, with: .pointer)
-        await waitForTheNextTurns()
-        let answered = button.openRequest
-        button.openRequest = answered
-        Self.ask(button, with: .pointer)
-        await waitForTheNextTurns()
-        #expect(opened == 2)
-        withExtendedLifetime(window) {}
-    }
-
-    @Test func everyEntryIsWiredToThePick() {
-        let button = Self.button()
-        button.viewDidChangeEffectiveAppearance()
-        let choosable = button.entries.items.filter { $0.representedObject is String }
-
-        #expect(choosable.count == 3)
-        #expect(choosable.allSatisfy { $0.target as? EntryPopUp === button })
-        #expect(choosable.allSatisfy { $0.action == #selector(EntryPopUp.picked(_:)) })
-    }
-
-    /// With nothing in force, a list opened from the keyboard lands on its first entry, or the
-    /// keyboard has nothing to move from.
-    @Test func aListOpenedFromTheKeyboardLandsOnItsFirstEntry() async throws {
-        let button = Self.button()
-        button.prompt = "Choose…"
-        button.show("")
-        var anchors: [String?] = []
-        button.present = { _, anchor, _, _ in anchors.append(anchor?.representedObject as? String) }
-        let window = NSWindow.parking(button)
-
-        button.performClick(nil)
-        try #require(window.makeFirstResponder(button))
-        button.performClick(nil)
-        window.makeFirstResponder(nil)
-        Self.ask(button, with: .keyboard)
-        await waitForTheNextTurns()
-        Self.ask(button, with: .pointer)
-        await waitForTheNextTurns()
-
-        #expect(anchors == [nil, "copy", "copy", nil])
-    }
-
     /// Read off the window as the list opens: the keyboard opens a control it has the focus on, and
     /// a click never gives a pop-up the focus.
     @Test func aPickSaysWhetherTheKeyboardOrThePointerMadeIt() throws {
         let button = Self.button()
         var picks: [ActionPicker.Pick] = []
         button.onPick = { picks.append($0) }
-        button.present = { _, _, _, _ in }
+        button.entries.present = { _, _, _, _ in }
         let window = NSWindow.parking(button)
-        let mute = try #require(Self.item("mute", in: button.entries))
+        let mute = try #require(Self.item("mute", in: Self.list(of: button)))
 
         button.performClick(nil)
-        button.picked(mute)
+        button.entries.picked(mute)
         try #require(window.makeFirstResponder(button))
         button.performClick(nil)
-        button.picked(mute)
+        button.entries.picked(mute)
 
         #expect(picks.map(\.id) == ["mute", "mute"])
         #expect(picks.map(\.input) == [.pointer, .keyboard])
     }
 
-    /// A hidden picker never has the focus, so the window cannot say what made the pick; the
-    /// control keeps what asked for the list until the pick.
-    @Test func aPickFromAListTheKeyboardAskedOpenSaysKeyboardHiddenOrNot() async throws {
+    @Test func aPickIsShownBeforeItIsHandedOn() throws {
         let button = Self.button()
-        var picks: [ActionPicker.Pick] = []
-        button.onPick = { picks.append($0) }
-        button.present = { _, _, _, _ in }
-        let window = NSWindow.parking(button)
-        button.isHidden = true
-        let mute = try #require(Self.item("mute", in: button.entries))
+        var shownWhenPicked: String?
+        button.onPick = { _ in shownWhenPicked = button.menu?.items.first?.attributedTitle?.string }
+        let mute = try #require(Self.item("mute", in: Self.list(of: button)))
 
-        Self.ask(button, with: .keyboard)
-        await waitForTheNextTurns()
-        button.picked(mute)
-        Self.ask(button, with: .pointer)
-        await waitForTheNextTurns()
-        button.picked(mute)
+        button.entries.picked(mute)
 
-        #expect(picks.map(\.input) == [.keyboard, .pointer])
-        withExtendedLifetime(window) {}
+        #expect(shownWhenPicked == "Mute")
+        #expect(button.shownID == "mute")
     }
 
-    /// Before macOS 26.4 the delegate is not told the highlight has gone for the topmost open menu,
-    /// and this menu always is: the last row the pointer was on keeps the keycap drawn for a blue
-    /// background.
-    @Test func closingTheMenuLeavesNoRowDrawnLit() throws {
+    /// The control is as wide as what it shows: its width is measured once per title, not on every
+    /// layout pass, so a changed title has to be measured again.
+    @Test func theWidthFollowsTheLabel() {
         let button = Self.button()
-        let entries = button.entries
-        let copy = try #require(Self.item("copy", in: entries))
-        let plain = Self.keycap(of: copy)
-
-        button.menu(entries, willHighlight: copy)
-        button.menuDidClose(entries)
-
-        #expect(Self.keycap(of: copy) == plain)
-    }
-
-    /// With no entry in force the list is placed by its trailing edge, which has to be the +'s: the
-    /// + opened it from a hidden control.
-    @Test func aListWithNoEntryInForceEndsWhereThePlusEnds() throws {
-        let button = Self.button()
-        button.setFrameSize(NSSize(width: 80, height: 24))
-        button.listOverhang = 30
-        var origin: NSPoint?
-        button.present = { _, _, at, _ in origin = at }
-
-        button.performClick(nil)
-        #expect(origin == EntryPopUp.menuOrigin)
-
-        button.show("")
-        button.performClick(nil)
-        let listWidth = button.entries.size.width
-        #expect(origin == NSPoint(x: 80 + 30 - listWidth, y: EntryPopUp.menuOrigin.y))
-    }
-
-    /// AppKit keeps a pop-up's own menu at least as wide as its button; this one is popped by hand,
-    /// so it has to say so.
-    @Test func theEntriesAreNeverNarrowerThanTheButton() {
-        let button = Self.button()
-        button.setFrameSize(NSSize(width: 220, height: 24))
-        button.present = { _, _, _, _ in }
-
-        button.performClick(nil)
-
-        #expect(button.entries.minimumWidth == 220)
-    }
-
-    /// A keycap is a bitmap, so the entries are rebuilt when the appearance changes, and a fresh
-    /// menu has nothing ticked.
-    @Test func theTickSurvivesTheRebuildAnAppearanceChangeCauses() {
-        let button = Self.button()
-        let before = button.entries
         button.show("mute")
-
-        button.viewDidChangeEffectiveAppearance()
-
-        #expect(button.entries !== before, "nothing was rebuilt")
-        let ticked = button.entries.items.filter { $0.state == .on }
-        #expect(ticked.compactMap { $0.representedObject as? String } == ["mute"])
+        let short = button.intrinsicContentSize.width
+        button.show("paste-text")
+        #expect(button.intrinsicContentSize.width > short, "the width stayed at the shorter label's")
+        button.show("mute")
+        #expect(button.intrinsicContentSize.width == short)
     }
 
     @Test func newGroupsReplaceTheEntriesAndTheLabel() {
@@ -352,86 +224,23 @@ import Testing
             ActionPicker.Entry(id: "copy", name: "Duplicate", keycap: nil),
         ])]
 
-        #expect(button.entries.items.compactMap { $0.representedObject as? String } == ["copy"])
+        #expect(Self.list(of: button).items.compactMap { $0.representedObject as? String } == ["copy"])
         #expect(button.menu?.items.first?.attributedTitle?.string == "Duplicate")
     }
 
-    // MARK: - The list it pops
+    /// The list lands its entry over the title and draws every name at the same height; a title
+    /// whose keycap moved its name would show it jumping as the list opened.
+    @Test func aKeycapLeavesTheNameWhereItIsWithoutOne() throws {
+        let plain = try Self.nameRows(showing: ActionPicker.Entry(id: "a", name: "Return", keycap: nil))
+        let keyed = try Self.nameRows(showing: ActionPicker.Entry(id: "a", name: "Return", keycap: "↩"))
 
-    /// Once an item carries an `attributedTitle`, AppKit synthesises `title` from the drawn string,
-    /// so reading it to learn what was picked silently finds nothing.
-    @Test func everyEntryCarriesItsIdentityWhereItCanBeRead() {
-        let ids = Self.button().entries.items.compactMap { $0.representedObject as? String }
-        #expect(ids == ["copy", "paste-text", "mute"])
-    }
-
-    @Test func titleIsNotTheNameOnceAnEntryIsDrawn() {
-        #expect(Self.item("copy", in: Self.button().entries)?.title != "Copy")
-    }
-
-    /// Setting a key equivalent to show ⌘C also binds it, firing the entry whenever ⌘C is pressed
-    /// in the window.
-    @Test func noEntryBindsTheCombinationItDisplays() {
-        #expect(Self.button().entries.items.allSatisfy { $0.keyEquivalent.isEmpty })
-    }
-
-    @Test func headingsAreSectionHeaders() {
-        let headings = Self.button().entries.items.filter(\.isSectionHeader)
-
-        #expect(headings.map(\.title) == ["Editing", "Media"])
-        #expect(headings.allSatisfy { $0.representedObject == nil })
-    }
-
-    @Test func aLineSeparatesEachGroupFromTheOneBefore() {
-        let menu = Self.button().entries
-
-        #expect(menu.items.filter(\.isSeparatorItem).count == PickerFixture.groups.count - 1)
-        #expect(menu.items.first?.isSectionHeader == true)
-    }
-
-    @Test func aGroupWithNoHeadingDrawsItsLineAndNoHeading() {
-        let menu = Self.button(PickerFixture.groups + [
-            ActionPicker.Group(header: nil, entries: [
-                ActionPicker.Entry(id: "nothing", name: "Nothing", keycap: nil),
-            ]),
-        ]).entries
-
-        #expect(menu.items.filter(\.isSectionHeader).map(\.title) == ["Editing", "Media"])
-        #expect(menu.items.filter(\.isSeparatorItem).count == 2)
-        #expect(menu.items.last?.representedObject as? String == "nothing")
-    }
-
-    /// A menu item is announced from its accessibility title and the button's value from its label.
-    /// With only the label set, VoiceOver read the drawn title, keycap attachment and all.
-    @Test func everyEntryIsAnnouncedWithItsCombination() {
-        let copy = Self.item("copy", in: Self.button().entries)
-
-        #expect(copy?.accessibilityTitle() == "Copy, ⌘C")
-        #expect(copy?.accessibilityLabel() == "Copy, ⌘C")
-    }
-
-    @Test func anEmptyListDrawsNoEntries() {
-        #expect(Self.button([]).entries.items.isEmpty)
-        #expect(EntryPopUp.columnStop(for: []) == EntryPopUp.gap)
-    }
-
-    /// AppKit greys the item and refuses the pick; the id stays so the entry in force can still be
-    /// ticked.
-    @Test func aDisabledEntryIsGreyedAndKeepsItsIdentity() throws {
-        var shortcut = ActionPicker.Entry(id: "runShortcut", name: "Run Shortcut…", keycap: nil)
-        shortcut.isEnabled = false
-        let menu = Self.button([ActionPicker.Group(header: nil, entries: [shortcut])]).entries
-        let item = try #require(menu.items.first)
-
-        #expect(item.isEnabled == false)
-        #expect(item.representedObject as? String == "runShortcut")
-        #expect(menu.items.count == 1)
+        #expect(keyed == plain)
     }
 
     // MARK: -
 
-    /// Under light, whatever the machine is set to: a keycap the control redraws is coloured for
-    /// the control's appearance, and must match the entries'.
+    /// Under light, whatever the machine is set to: the list is built for the appearance it pops
+    /// under, and that must be the one `list(of:)` reads.
     private static func button(_ groups: [ActionPicker.Group] = PickerFixture.groups) -> EntryPopUp {
         let button = EntryPopUp()
         button.appearance = PickerFixture.aqua
@@ -440,17 +249,36 @@ import Testing
         return button
     }
 
-    private static func ask(_ button: EntryPopUp, with input: Input) {
-        button.openRequest = ActionPicker.OpenRequest(input: input, count: (button.openRequest?.count ?? 0) + 1)
+    private static func nameRows(showing entry: ActionPicker.Entry) throws -> ClosedRange<Int> {
+        let button = button([ActionPicker.Group(header: nil, entries: [entry])])
+        button.show(entry.id)
+        let window = NSWindow.parking(button)
+        window.appearance = PickerFixture.aqua
+        button.frame = NSRect(origin: .zero, size: button.intrinsicContentSize)
+        let name = (entry.name as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)])
+        let view = try #require(window.contentView)
+        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: bitmap)
+        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+        let columns = 0..<Int((button.frame.minX + name.width + 16) * scale)
+        let rows = (0..<bitmap.pixelsHigh).filter { y in
+            columns.contains { x in
+                // Ink over white: the view draws no background; the bezel is too faint to count.
+                guard let pixel = bitmap.colorAt(x: x, y: y) else { return false }
+                return pixel.alphaComponent * (1 - pixel.brightnessComponent) > 0.6
+            }
+        }
+        return try #require(rows.first) ... (try #require(rows.last))
+    }
+
+    private static func list(of button: EntryPopUp) -> NSMenu {
+        button.entries.menu(under: PickerFixture.aqua)
     }
 
     private static func item(_ id: String, in menu: NSMenu) -> NSMenuItem? {
         menu.items.first { ($0.representedObject as? String) == id }
     }
 
-    private static func keycap(of item: NSMenuItem) -> Data? {
-        item.attributedTitle?.keycapPixels()
-    }
 
     private static let downArrow = NSEvent.keyPress(125, typing: String(UnicodeScalar(NSDownArrowFunctionKey)!))
     private static let upArrow = NSEvent.keyPress(126, typing: String(UnicodeScalar(NSUpArrowFunctionKey)!))

@@ -22,9 +22,6 @@ struct GestureRow: View {
                     ActionControls(gesture: gesture)
                 }
             }
-            // One height whichever it shows: without it a macOS row stood shorter and the boxes
-            // moved.
-            .frame(minHeight: ActionPicker.height)
         } label: {
             Text(gesture.shortName)
         }
@@ -51,8 +48,13 @@ private struct SystemGestureNote: View {
 
     var body: some View {
         HStack {
-            // One `Text`, so a screen reader gets the sentence whole.
-            Text(Self.line)
+            // Over a picker's footprint, so the title lines up as with a picker; without it rows
+            // below moved.
+            ZStack(alignment: .trailing) {
+                ActionPicker.footprint
+                // One `Text`, so a screen reader gets the sentence whole.
+                Text(Self.line)
+            }
             // In the ±'s own slot, so the row is the height of every other and the glyph sits where
             // the ± does.
             ZStack {

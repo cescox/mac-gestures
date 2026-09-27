@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The control on a row that shows what is bound and lets it be changed. Closed it hugs what it
 /// shows; open it right-aligns combinations in a column, so `EntryPopUp` has a menu of one item,
-/// the label, and the entries pop by hand.
+/// the label, and an `EntriesMenu` is popped by hand.
 struct ActionPicker: View {
     /// `keycap` is already symbols for display, such as ⌥⇧⌘V: the caller writes combinations.
     struct Entry: Equatable {
@@ -30,13 +30,6 @@ struct ActionPicker: View {
         let input: Input
     }
 
-    /// A request to show the entries, and what made it. Each is a new value, so a second click
-    /// after the list was dismissed brings it back.
-    struct OpenRequest: Equatable {
-        let input: Input
-        let count: Int
-    }
-
     let groups: [Group]
     let selection: String
     let picked: (Pick) -> Void
@@ -48,15 +41,9 @@ struct ActionPicker: View {
     /// it opens its list at once and, from the keyboard, takes the keyboard first.
     var pickedWith: Input? = nil
 
-    var openRequest: OpenRequest? = nil
-
-    /// Laid out but not drawn, so a row with no entry is as tall as one with. Not `hidden()`: it
-    /// cannot follow a value without rebuilding the picker, which blinks.
-    var isHidden: Bool = false
-
-    /// How far past the trailing edge the list ends while no entry is in force; it aligns to the
-    /// edge of the + that opened it.
-    var listOverhang: CGFloat = 0
+    /// Whether a picked control shows its entries: true for a question, false for an answer. The
+    /// row's own pop-up is an answer, so opening it again would ask twice.
+    var opensWhenPicked = true
 
     /// Needed where entries are the person's own, such as Shortcuts, which can be named anything.
     var maxWidth: CGFloat? = nil
@@ -74,8 +61,17 @@ struct ActionPicker: View {
 
     private static let baseline: CGFloat = plain.firstBaselineOffsetFromTop
 
-    /// How tall the control is: AppKit's frame is taller than the bezel, and `GestureRow` holds
-    /// every row to it rather than to a number.
+    /// The room and baseline of a picker, drawn as nothing, for a row with none. Not a hidden
+    /// picker: a hosted AppKit control makes a page slow to open.
+    static var footprint: some View {
+        let baseline = Self.baseline
+        return Color.clear
+            .frame(width: 0, height: height)
+            .alignmentGuide(.firstTextBaseline) { _ in baseline }
+    }
+
+    /// How tall the control is: AppKit's frame is taller than the bezel, and every row holds a
+    /// picker or `footprint`, so every row is held to this rather than to a number.
     static let height: CGFloat = plain.intrinsicContentSize.height
 
     private static let plain: EntryPopUp = {
@@ -101,16 +97,13 @@ struct ActionPicker: View {
             // Before the groups and the selection, both of which draw the label.
             button.isCapped = picker.maxWidth != nil
             button.prompt = picker.prompt
-            button.isHidden = picker.isHidden
-            button.listOverhang = picker.listOverhang
             button.groups = picker.groups
             if button.shownID != picker.selection { button.show(picker.selection) }
             if let pickedWith = picker.pickedWith {
                 // The focus first, so the ring is on the control by the time its menu is up.
                 if pickedWith == .keyboard { button.focusOnce() }
-                if picker.hasEntries { button.openOnce() }
+                if picker.opensWhenPicked, picker.hasEntries { button.openOnce() }
             }
-            button.openRequest = picker.openRequest
         }
 
         /// A pop-up reports its widest item, never the one on show. Here the one item is the label,

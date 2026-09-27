@@ -4,7 +4,7 @@ import SwiftUI
 /// What one gesture is bound to, as the row's trailing half: what the picked entry still needs, the
 /// picker, and a round − or + button. The row holds a state the store cannot: between picking *Key
 /// Combination…* and pressing keys nothing is bound; only a bound action reaches the disk. An unset
-/// row ends in *Add Action…* and a +: a caption, not a control; clicking either opens the list.
+/// row builds no pop-up, costly to lay out; it holds the footprint.
 struct ActionControls: View {
     let gesture: Gesture
     @Environment(BoundActions.self) private var boundActions
@@ -13,12 +13,14 @@ struct ActionControls: View {
     /// The question the row is in the middle of; nil once the store can answer for itself.
     @State private var asking: Asking?
 
-    /// The latest press of the + or the caption, which asks the picker to open.
-    @State private var openRequest: ActionPicker.OpenRequest?
+    /// The list an unset row pops, kept across renders so one already built is not built again, and
+    /// the view behind the caption and the + it pops from.
+    @State private var list = EntriesMenu()
+    @State private var anchor = MenuAnchor.Holder()
 
-    /// Read off layout: the list of an unset row ends where the + ends, and the bordered style
-    /// decides the circle's size.
-    @State private var buttonWidth: CGFloat = 0
+    /// What made the pick that set the row, when that pick was the whole answer: a keyboard pick
+    /// leaves the keyboard on the pop-up it put there.
+    @State private var answeredWith: Input?
 
     /// An entry picked and not yet filled in, what picked it, and which asking it is. `count` makes
     /// one asking a different value from the next, so picking the entry already in force builds its
@@ -51,22 +53,27 @@ struct ActionControls: View {
                 }
                 .id(asking)
             }
-            // The caption stands where the picker is, so the list popped from its frame covers the
-            // words.
-            ZStack(alignment: .trailing) {
+            if let shown {
                 ActionPicker(
                     groups: Self.groups(shortcuts: shortcuts),
-                    selection: shown?.id ?? "",
+                    selection: shown.id,
                     picked: pick,
-                    openRequest: openRequest,
-                    isHidden: shown == nil,
-                    listOverhang: Self.gap + buttonWidth)
-                if shown == nil { caption }
+                    pickedWith: answeredWith,
+                    opensWhenPicked: false)
+            } else {
+                // Over the pop-up's footprint, so the row stands exactly as a row with one does.
+                ZStack(alignment: .trailing) {
+                    ActionPicker.footprint
+                    caption
+                }
             }
             // One button that changes its face: a swap builds the new one unpressed under a held
             // pointer.
             RowButton(removing: shown != nil, action: shown != nil ? clear : add)
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { buttonWidth = $0 }
+        }
+        // Behind the caption and the + together, so the list ends where the + ends.
+        .background {
+            if shown == nil { MenuAnchor(holder: anchor) }
         }
     }
 
@@ -100,6 +107,13 @@ struct ActionControls: View {
         guard let offer = OfferedActions.offer(id: pick.id) else { return }
         boundActions[gesture] = Self.action(picking: offer, over: shown, holding: bound)
         asking = Asking(picking: offer, with: pick.input, after: asking)
+        answeredWith = Self.answeredWith(picking: offer, with: pick.input)
+    }
+
+    /// What a pick hands the pop-up it leaves on the row: its input where the entry is the whole
+    /// answer, so a keyboard pick keeps the keyboard; nothing where it asks.
+    static func answeredWith(picking offer: OfferedActions.Offer, with input: Input) -> Input? {
+        offer.asks == nil ? input : nil
     }
 
     /// What a pick leaves bound. The entry already in force keeps what it holds: re-picking
@@ -114,13 +128,19 @@ struct ActionControls: View {
     private func clear() {
         boundActions[gesture] = nil
         asking = nil
+        answeredWith = nil
     }
 
-    /// Asks the picker to open, saying what pressed. An unset row's picker is hidden and never has
-    /// the focus, so this reads off the press rather than a focus binding.
+    /// Pops the list from behind the caption and the +, saying what pressed them. On the next turn
+    /// of the main queue, not inside the press: the list runs an event loop of its own until it
+    /// closes.
     private func add() {
-        openRequest = ActionPicker.OpenRequest(input: Input.current ?? .pointer,
-                                               count: (openRequest?.count ?? 0) + 1)
+        guard let view = anchor.view else { return }
+        let input = Input.current ?? .pointer
+        list.groups = Self.groups(shortcuts: shortcuts)
+        list.selection = ""
+        list.onPick = pick
+        DispatchQueue.main.async { list.popUp(from: view, openedWith: input) }
     }
 
     /// *Run Shortcut…* is greyed only while Shortcuts are known to be empty: a list still being
@@ -134,5 +154,30 @@ struct ActionControls: View {
                 return entry
             })
         }
+    }
+}
+
+/// A view that draws nothing, behind an unset row's caption and +, for the list to pop from: a
+/// SwiftUI button has no AppKit view, and a menu is placed by a view's frame.
+private struct MenuAnchor: NSViewRepresentable {
+    @MainActor final class Holder {
+        weak var view: NSView?
+    }
+
+    let holder: Holder
+
+    func makeNSView(context: Context) -> NSView {
+        let view = Anchor()
+        holder.view = view
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    /// Flipped, as a pop-up is; and never hit, so a click between the caption and the + lands on
+    /// nothing.
+    private final class Anchor: NSView {
+        override var isFlipped: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
     }
 }

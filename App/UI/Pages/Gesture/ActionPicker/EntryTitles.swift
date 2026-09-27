@@ -1,15 +1,15 @@
 import AppKit
 
 /// The titles an entry is drawn with: closed on the control, open in its list.
-extension EntryPopUp {
+@MainActor extension ActionPicker.Entry {
     private static let nameFont = NSFont.menuFont(ofSize: 0)
     private static let keycapFont = NSFont.menuFont(ofSize: NSFont.systemFontSize(for: .small))
 
     /// No tab stop: in a control sized to its content it collapses to the default interval, so the
-    /// gap would step with the name's length.
-    static func label(for entry: ActionPicker.Entry, capped: Bool = false,
-                      under appearance: NSAppearance) -> NSAttributedString {
-        var attributes: [NSAttributedString.Key: Any] = [.font: nameFont]
+    /// gap would step with the name's length. The keycap is centred on the line, as a pop-up
+    /// centres its title by height, or the name would drop as the list opens.
+    func label(capped: Bool = false, under appearance: NSAppearance) -> NSAttributedString {
+        var attributes: [NSAttributedString.Key: Any] = [.font: Self.nameFont]
         // Only where there is a ceiling: AppKit draws the ellipsis once the cell is narrower than
         // its title.
         if capped {
@@ -18,23 +18,25 @@ extension EntryPopUp {
             attributes[.paragraphStyle] = truncating
         }
         let text = NSMutableAttributedString(
-            string: entry.keycap == nil ? entry.name : "\(entry.name)   ",
+            string: keycap == nil ? name : "\(name)   ",
             attributes: attributes)
-        if let keycap = entry.keycap {
-            append(keycapImage(keycap, ink: .labelColor, under: appearance), to: text)
+        if let keycap {
+            Self.append(Self.keycapImage(keycap, ink: .labelColor, under: appearance), to: text,
+                        centredOn: (Self.nameFont.ascender + Self.nameFont.descender) / 2)
         }
         return text
     }
 
     /// The name carries no colour, so AppKit whitens it on the hovered row; the keycap is a bitmap,
     /// so it is drawn for the row it goes onto.
-    static func entryTitle(for entry: ActionPicker.Entry, column: NSParagraphStyle, highlighted: Bool,
-                           under appearance: NSAppearance) -> NSAttributedString {
-        let text = NSMutableAttributedString(string: "\(entry.name)\t", attributes: [.font: nameFont])
-        if let keycap = entry.keycap {
+    func menuTitle(column: NSParagraphStyle, highlighted: Bool,
+                   under appearance: NSAppearance) -> NSAttributedString {
+        let text = NSMutableAttributedString(string: "\(name)\t", attributes: [.font: Self.nameFont])
+        if let keycap {
             let ink: NSColor = highlighted ? .selectedMenuItemTextColor
-                : entry.isEnabled ? .labelColor : .disabledControlTextColor
-            append(keycapImage(keycap, ink: ink, lit: highlighted, under: appearance), to: text)
+                : isEnabled ? .labelColor : .disabledControlTextColor
+            Self.append(Self.keycapImage(keycap, ink: ink, lit: highlighted, under: appearance), to: text,
+                        centredOn: Self.nameFont.capHeight / 2)
         }
         text.addAttribute(.paragraphStyle, value: column, range: NSRange(location: 0, length: text.length))
         return text
@@ -88,12 +90,12 @@ extension EntryPopUp {
         }
     }
 
-    /// Centred on the capitals: an attachment lands on the baseline by default, which reads too
-    /// low.
-    private static func append(_ image: NSImage, to text: NSMutableAttributedString) {
+    /// An attachment sits on the baseline by default, which reads too low.
+    private static func append(_ image: NSImage, to text: NSMutableAttributedString,
+                               centredOn centre: CGFloat) {
         let attachment = NSTextAttachment()
         attachment.image = image
-        attachment.bounds = NSRect(x: 0, y: (nameFont.capHeight - image.size.height) / 2,
+        attachment.bounds = NSRect(x: 0, y: centre - image.size.height / 2,
                                    width: image.size.width, height: image.size.height)
         text.append(NSAttributedString(attachment: attachment))
     }
