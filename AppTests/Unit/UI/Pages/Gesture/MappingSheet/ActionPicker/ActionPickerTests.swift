@@ -1,9 +1,8 @@
 import SwiftUI
 import Testing
 
-/// The picker's own values, how wide it lets itself get, and what it does as a pick puts it on a
-/// row. What the control draws is in `EntryTitlesTests`, how it opens in `EntryPopUpTests`, and its
-/// list in `EntriesMenuTests`.
+/// The picker's own values and what it does as a pick puts it in a sheet. What the control draws is
+/// in `EntryTitlesTests`, how it opens in `EntryPopUpTests`, and its list in `EntriesMenuTests`.
 @MainActor @Suite struct ActionPickerTests {
     /// The keycap is an image, so the combination is said after the name rather than left to the
     /// drawing.
@@ -34,14 +33,32 @@ import Testing
         #expect(window.firstResponder === popUp)
     }
 
-    /// The row's pop-up holds what was just chosen, so opening its list again would ask twice.
-    @Test func aPickedPickerThatIsTheAnswerTakesTheKeyboardAndStaysClosed() async throws {
-        let (popUp, window, opened) = try await Self.landed(
-            ActionPicker(groups: PickerFixture.groups, selection: "copy", picked: { _ in },
-                         pickedWith: .keyboard, opensWhenPicked: false))
+    /// A hosted control that SwiftUI is not asked again stays at its old width, which drew a pick
+    /// of *Paste as Text* squeezed into the prompt's width and truncated.
+    @Test func aNewSelectionIsLaidOutAtItsOwnWidth() async throws {
+        @MainActor final class Model: ObservableObject { @Published var selection = "" }
+        struct Host: View {
+            @ObservedObject var model: Model
+            var body: some View {
+                ActionPicker(groups: PickerFixture.groups, selection: model.selection, picked: { _ in },
+                             prompt: "Choose…")
+                    .fixedSize()
+            }
+        }
+        let model = Model()
+        let host = NSHostingView(rootView: Host(model: model))
+        host.frame = NSRect(x: 0, y: 0, width: 400, height: 40)
+        let window = NSWindow.parking(host)
+        host.layoutSubtreeIfNeeded()
+        let popUp = try #require(Self.descendants(of: host).lazy.compactMap { $0 as? EntryPopUp }.first)
 
-        #expect(opened() == 0)
-        #expect(window.firstResponder === popUp)
+        model.selection = "paste-text"
+        await waitForTheNextTurns()
+        host.layoutSubtreeIfNeeded()
+
+        #expect(popUp.shownID == "paste-text")
+        #expect(popUp.frame.width == popUp.intrinsicContentSize.width, "laid out at a width it no longer has")
+        withExtendedLifetime(window) {}
     }
 
     /// Watched from before the landing, which is when a picked control acts.
@@ -53,7 +70,7 @@ import Testing
         let popUp = try #require(descendants(of: host).lazy.compactMap { $0 as? EntryPopUp }.first)
         final class Count { var value = 0 }
         let count = Count()
-        popUp.entries.present = { _, _, _, _ in count.value += 1 }
+        popUp.open = { _ in count.value += 1 }
         let window = NSWindow.parking(host)
         await waitForTheNextTurns()
         return (popUp, window, { count.value })

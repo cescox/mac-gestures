@@ -3,8 +3,7 @@ import XCTest
 /// What Apple's accessibility audit says about every screen a person can reach.
 @MainActor
 final class AccessibilityTests: UITestCase {
-    /// Every page in turn, then the status item's menu, in one launch.
-    /// Onboarding's permission step is audited below, in a launch that cannot work.
+    /// Every page in turn, a gesture's sheet, then the status item's menu, in one launch.
     func testWhatTheAppPutsOnScreenPassesApplesAudit() throws {
         let app = XCUIApplication.launched()
         let window = app.openTheWindow()
@@ -22,6 +21,20 @@ final class AccessibilityTests: UITestCase {
             }
         }
         try auditTheGesturePage(RowID.gesture(3))
+
+        window.buttons["Swipe Down"].firstMatch.click()
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.isThere(), "the row opened no sheet")
+        try XCTContext.runActivity(named: "gesture sheet, nothing chosen") { _ in
+            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+        }
+        sheet.popUpButtons.firstMatch.click()
+        app.menuItems[MappingSheetControl.keyCombination].click()
+        try XCTContext.runActivity(named: "gesture sheet, asking for keys") { _ in
+            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+        }
+        sheet.buttons[MappingSheetControl.cancel].click()
+
         for page in [RowID.gesture(4), RowID.gesture(5)] {
             window.row(forPage: page).click()
             try auditTheGesturePage(page)
@@ -106,9 +119,9 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(accepting)
         }
 
-        window.buttons[SystemGestureControl.moreInfo].firstMatch.click()
+        window.buttons.matching(NSPredicate(format: "value == %@", "Used by macOS")).firstMatch.click()
         let sheet = window.sheets.firstMatch
-        XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")
+        XCTAssertTrue(sheet.isThere(), "the row opened no sheet")
         try XCTContext.runActivity(named: "system gesture sheet") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }

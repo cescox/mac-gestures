@@ -31,7 +31,9 @@ extension NSAttributedString {
     var keycapImage: NSImage? {
         var image: NSImage?
         enumerateAttribute(.attachment, in: NSRange(location: 0, length: length)) { value, _, _ in
-            if let attachment = value as? NSTextAttachment { image = attachment.image }
+            if let attachment = value as? NSTextAttachment, let picture = attachment.image, picture.size.height > 1 {
+                image = picture
+            }
         }
         return image
     }

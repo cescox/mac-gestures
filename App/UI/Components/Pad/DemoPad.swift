@@ -9,6 +9,7 @@ struct DemoPad: View {
     let performing: Gesture?
     /// Read live so a change reaches a demonstration already on screen.
     let multiTapInterval: TimeInterval
+    var isPaused = false
 
     /// What the pad shows: the last beat played, so a new script can start under fingers already
     /// there.
@@ -51,7 +52,11 @@ struct DemoPad: View {
             // A handle for UI tests; the name changes with the gesture. Safe here because the pad
             // is one element: an identifier on a SwiftUI view renames every descendant leaf.
             .accessibilityIdentifier("demoPad")
-            .task(id: demo.performance) {
+            .task(id: Playing(performance: demo.performance, isPaused: isPaused)) {
+                guard !isPaused else {
+                    dots = []
+                    return
+                }
                 if !dots.isEmpty {
                     try? await Task.sleep(for: .seconds(Self.pointerSettles))
                     if Task.isCancelled { return }
@@ -61,6 +66,11 @@ struct DemoPad: View {
                     await play(demo.performance)
                 }
             }
+    }
+
+    private struct Playing: Equatable {
+        let performance: [Demo.Beat]
+        let isPaused: Bool
     }
 
     private func play(_ beats: [Demo.Beat]) async {

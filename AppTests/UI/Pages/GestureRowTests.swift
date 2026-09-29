@@ -9,13 +9,12 @@ final class GestureRowTests: UITestCase {
         window.row(forPage: RowID.gesture(5)).click()
 
         window.scrollToTheRow(reading: "Swipe Down")
-        XCTAssertEqual(window.count(ofStaticTextsReading: Self.usedByMacOS), 2, "spaces on four fingers takes left and right, no more")
-        XCTAssertEqual(window.count(ofButtonsNamed: Self.addAction), 5, "the taps and the swipes up and down stay the app's")
+        XCTAssertEqual(window.count(ofButtonsValued: Self.usedByMacOS), 2, "spaces on four fingers takes left and right, no more")
+        XCTAssertEqual(window.count(ofButtonsValued: Self.addAction), 5, "the taps and the swipes up and down stay the app's")
 
-        window.scrollToTheRow(reading: "Swipe Left")
-        window.buttons[SystemGestureControl.moreInfo].firstMatch.click()
+        window.scrollToTheRow(reading: "Swipe Left").click()
         let sheet = window.sheets.firstMatch
-        XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")
+        XCTAssertTrue(sheet.isThere(), "the row opened no sheet")
         XCTAssertTrue(sheet.staticTexts["macOS is using this swipe"].isThere(), "the sheet is not headed for a swipe")
 
         sheet.buttons[SystemGestureControl.notNow].click()
@@ -30,20 +29,19 @@ final class GestureRowTests: UITestCase {
         expect(window.pad, toRead: "Three Fingers, 2 Taps")
 
         window.scrollToTheRow(reading: "Swipe Down")
-        XCTAssertEqual(window.count(ofStaticTextsReading: Self.usedByMacOS), 3, "Look up takes each tap count, and only those")
-        XCTAssertEqual(window.count(ofButtonsNamed: Self.addAction), 4, "the four swipes stay the app's")
+        XCTAssertEqual(window.count(ofButtonsValued: Self.usedByMacOS), 3, "Look up takes each tap count, and only those")
+        XCTAssertEqual(window.count(ofButtonsValued: Self.addAction), 4, "the four swipes stay the app's")
 
         // Scrolled back into view: the pad covers the first tap row after the scroll to the swipes.
-        window.scrollToTheRow(reading: "1 Tap")
-        window.buttons[SystemGestureControl.moreInfo].firstMatch.click()
+        window.scrollToTheRow(reading: "1 Tap").click()
         let sheet = window.sheets.firstMatch
-        XCTAssertTrue(sheet.isThere(), "the ⓘ opened no sheet")
+        XCTAssertTrue(sheet.isThere(), "the row opened no sheet")
         XCTAssertTrue(sheet.staticTexts["macOS is using three-finger taps"].isThere(), "the sheet is not headed for the taps as a whole")
         sheet.buttons[SystemGestureControl.notNow].click()
     }
 
     private static let usedByMacOS = "Used by macOS"
-    private static let addAction = "Add Action…"
+    private static let addAction = "Add Action"
 }
 
 extension XCUIElement {
@@ -53,7 +51,8 @@ extension XCUIElement {
         staticTexts.matching(NSPredicate(format: "value == %@", text)).count
     }
 
-    func count(ofButtonsNamed name: String) -> Int {
-        buttons.matching(NSPredicate(format: "label == %@", name)).count
+    /// A gesture row is a button named for its gesture, with what it does as its value.
+    func count(ofButtonsValued value: String) -> Int {
+        buttons.matching(NSPredicate(format: "value == %@", value)).count
     }
 }

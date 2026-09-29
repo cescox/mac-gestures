@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 
 // XCTest, not Swift Testing: UI automation is XCTest-only.
@@ -16,6 +17,8 @@ class UITestCase: XCTestCase {
         continueAfterFailure = false
     }
 
+    static let appIdentifier = String((Bundle(for: UITestCase.self).bundleIdentifier ?? "").dropLast(".uitests".count))
+
     /// The app's name, which the build writes into this bundle too.
     static let appName = Bundle(for: UITestCase.self)
         .object(forInfoDictionaryKey: "CFBundleDisplayName") as! String
@@ -31,11 +34,15 @@ enum RowID {
     static let general = "\(prefix)utility.general"
 }
 
-/// The ⓘ on a row macOS is using, and the button that puts away its sheet. Names, not identifiers:
-/// what a person reads and a screen reader announces.
+/// The sheet's button, named as a person and a screen reader read it.
 enum SystemGestureControl {
-    static let moreInfo = "More Info…"
     static let notNow = "Not Now"
+}
+
+/// The sheet's entry that asks for keys, and its cancel button, named as a person reads them.
+enum MappingSheetControl {
+    static let keyCombination = "Key Combination…"
+    static let cancel = "Cancel"
 }
 
 enum PadControl {
@@ -108,15 +115,29 @@ extension XCUIApplication {
         return app
     }
 
-    /// The window, opened the only way anyone can: through the status item. Opening it raises the
-    /// policy to `.regular`, which is when the menu bar appears.
+    /// The window, opened by opening the running app again. Not by clicking the status menu: a
+    /// click sent before the menu is laid out can land on another app's window.
     @discardableResult
     func openTheWindow() -> XCUIElement {
+        guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: UITestCase.appIdentifier).first,
+              let url = running.bundleURL
+        else {
+            XCTFail("the app is not running, so there is nothing to open again")
+            return windows.firstMatch
+        }
+        NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+
+        let window = windows.firstMatch
+        XCTAssertTrue(window.isThere(), "opening the app again showed no window")
+        return window
+    }
+
+    /// The window, opened through the status menu's *Settings…*. Only for testing that item; see
+    /// `openTheWindow`.
+    @discardableResult
+    func openTheWindowFromTheStatusMenu() -> XCUIElement {
         let item = statusItems.firstMatch
         item.click()
-
-        // Waited on for a frame, not existence: a menu lays its items out a beat after adding them,
-        // and a click sent in between raises an exception.
         let settings = item.menus.firstMatch.menuItems[StatusMenuControl.settings]
         XCTAssertTrue(settings.isReady(), "Settings… never became clickable")
         settings.click()
@@ -205,13 +226,14 @@ extension XCUIElement {
         exists || waitForExistence(timeout: timeout)
     }
 
-    /// Whether it can be clicked, waiting only if not yet: a view-drawn element joins the hierarchy
-    /// before it has a frame.
+    /// Whether it can be clicked, waiting only if not yet. Hittable is not enough: an element off
+    /// screen can be hittable with an empty frame, and a click there lands on something else.
     func isReady(within timeout: TimeInterval = timeout) -> Bool {
-        if isHittable { return true }
-        let hittable = XCTNSPredicateExpectation(
-            predicate: NSPredicate(format: "isHittable == true"), object: self)
-        return XCTWaiter().wait(for: [hittable], timeout: timeout) == .completed
+        let placed = { self.isHittable && !self.frame.isEmpty }
+        if placed() { return true }
+        let ready = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in placed() }, object: nil)
+        return XCTWaiter().wait(for: [ready], timeout: timeout) == .completed
     }
 }
 
@@ -292,7 +314,7 @@ extension XCUIElement {
     /// the accessibility tree does not clip, so a row under the pad is still hittable.
     @discardableResult
     func scrollToTheRow(reading text: String) -> XCUIElement {
-        let row = staticTexts[text]
+        let row = theRow(reading: text)
         XCTAssertTrue(row.isThere(), "no row reads \(text)")
         let form = scrollingForm(holding: row)
         let middle = form.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
@@ -307,6 +329,14 @@ extension XCUIElement {
         return row
     }
 
+    /// A gesture the app acts on is a button named by its label; one macOS is using, a line named
+    /// by its value.
+    private func theRow(reading text: String) -> XCUIElement {
+        descendants(matching: .any)
+            .matching(NSPredicate(format: "label == %@ OR value == %@", text, text))
+            .element(boundBy: 0)
+    }
+
     /// Whether `element` is partly out of its scrolling form's frame. False outside one.
     func isScrolledOff(_ element: XCUIElement) -> Bool {
         let form = scrollingForm(holding: element)
@@ -316,7 +346,7 @@ extension XCUIElement {
     /// The scrolling form `element` is in, found by its label, or by its value where a static
     /// text leaves the label empty.
     private func scrollingForm(holding element: XCUIElement) -> XCUIElement {
-        let reads = (element.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? element.label
+        let reads = element.label.isEmpty ? (element.value as? String) ?? "" : element.label
         return scrollViews.containing(.any, identifier: reads).firstMatch
     }
 }

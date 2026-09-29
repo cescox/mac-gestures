@@ -84,6 +84,16 @@ import Testing
         #expect(KeyCombination.Modifiers(flags: [.maskNumericPad, .maskShift]) == .shift)
     }
 
+    /// macOS adds fn to arrows and navigation keys by itself; kept, an fn nobody pressed would
+    /// post.
+    @Test func fnIsDroppedWhereMacOSAddsItByItself() {
+        let rightArrow: CGKeyCode = 124, f5: CGKeyCode = 96, forwardDelete: CGKeyCode = 117, letterF: CGKeyCode = 3
+        #expect(KeyCombination(key: rightArrow, modifiers: [.function, .option, .command]).modifiers == [.option, .command])
+        #expect(KeyCombination(key: f5, modifiers: .function).modifiers == [])
+        #expect(KeyCombination(key: forwardDelete, modifiers: .function).modifiers == [])
+        #expect(KeyCombination(key: letterF, modifiers: [.function, .control]).modifiers == [.function, .control])
+    }
+
     @Test func nothingHeldIsNoModifiers() {
         #expect(KeyCombination.Modifiers(flags: []) == [])
     }

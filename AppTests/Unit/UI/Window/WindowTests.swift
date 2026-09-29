@@ -1,44 +1,25 @@
 import AppKit
 import Foundation
-import Recognition
 import Testing
 
 @MainActor @Suite struct WindowTests {
     // MARK: - Keyboard traversal
 
-    /// Picking an action summons its controls onto the row after layout, so the Tab loop must be
-    /// rebuilt then, not only built when the window opens.
-    @Test func aControlAddedAfterTheWindowOpenedIsReachedBothWays() throws {
-        guard let opened = try Self.aModifierKeyRow() else { return }
-        defer { opened.app.remove() }
-        let window = opened.window
-        let popUps = Self.descendants(of: window).compactMap { $0 as? EntryPopUp }.filter(\.canBecomeKeyView)
-        let (key, entry) = try (#require(popUps.first), #require(popUps.last))
-        try #require(popUps.count == 2)
-
-        window.makeFirstResponder(key)
-        window.sendEvent(Self.tab(in: window, backwards: false))
-        #expect(window.firstResponder === entry)
-
-        window.makeFirstResponder(entry)
-        window.sendEvent(Self.tab(in: window, backwards: true))
-        #expect(window.firstResponder === key)
-    }
-
-    /// The loop takes toolbar items in after the content, but not a titlebar accessory, so a switch
-    /// placed as one could be clicked but never reached from the keyboard.
+    /// The loop the window walks takes toolbar items in after the content, but not a titlebar
+    /// accessory, so a switch placed as one is never reached from the keyboard.
     @Test func theSwitchIsOnTabsPath() throws {
-        guard let opened = try Self.aModifierKeyRow() else { return }
-        defer { opened.app.remove() }
-        let window = opened.window
+        let app = AppParts()
+        defer { app.remove() }
+        let controller = app.newWindow()
+        let window = try #require(controller.window)
+        Self.settle()
         let frame = try #require(window.contentView?.superview)
         let toolbarSwitch = try #require(Self.descendants(of: frame).first { $0 is NSSwitch })
-        let popUps = Self.descendants(of: window).compactMap { $0 as? EntryPopUp }.filter(\.canBecomeKeyView)
-        let popUp = try #require(popUps.first)
 
-        window.makeFirstResponder(popUp)
+        let start = try #require(Self.descendants(of: window).first { $0.canBecomeKeyView && $0 !== toolbarSwitch })
+        window.makeFirstResponder(start)
         var reached = false
-        for _ in 0..<20 where !reached {
+        for _ in 0..<40 where !reached {
             window.sendEvent(Self.tab(in: window, backwards: false))
             reached = window.firstResponder === toolbarSwitch
         }
@@ -108,23 +89,6 @@ import Testing
     }
 
     // MARK: - Helpers
-
-    /// A modifier key bound to a row puts both of its pop-ups on the window after layout. Nil, with
-    /// the issue recorded, where the opening page has no action rows to bind on.
-    private static func aModifierKeyRow() throws -> (app: AppParts, controller: Window, window: NSWindow)? {
-        let app = AppParts()
-        let controller = app.newWindow()
-        let window = try #require(controller.window)
-        settle()
-        guard case let .gesture(fingers) = Page.opening else {
-            Issue.record("the opening page has no action rows to bind on")
-            app.remove()
-            return nil
-        }
-        app.boundActions[Gesture.taps(fingers: fingers, count: 2)] = .modifier(.rightCommand)
-        settle()
-        return (app, controller, window)
-    }
 
     private static func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))

@@ -47,7 +47,7 @@ struct AdvancedSheet: View {
             Button {
                 dismiss()
             } label: {
-                Text("Done", comment: "Closes Tuning's Advanced sheet.")
+                Text("Done", comment: "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it.")
             }
             .keyboardShortcut(.defaultAction)
         }

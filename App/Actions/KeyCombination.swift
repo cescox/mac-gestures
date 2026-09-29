@@ -6,10 +6,18 @@ struct KeyCombination: Hashable, Sendable {
     let key: CGKeyCode
     let modifiers: Modifiers
 
+    /// fn is dropped from keys macOS reports it for by itself, so ⌥⌘→ does not read as fn⌥⌘→.
     init(key: CGKeyCode, modifiers: Modifiers = []) {
         self.key = key
-        self.modifiers = modifiers
+        self.modifiers = Self.fnByItself.contains(key) ? modifiers.subtracting(.function) : modifiers
     }
+
+    /// The arrows, F1 to F20, Home, End, Page Up/Down, Forward Delete and Help.
+    private static let fnByItself: Set<CGKeyCode> = [
+        123, 124, 125, 126,
+        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90,
+        115, 119, 116, 121, 117, 114,
+    ]
 
     /// A combination written the way a person says it. Nil where this keyboard has no such key.
     @MainActor

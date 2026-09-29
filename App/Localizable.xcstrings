@@ -133,6 +133,18 @@
         }
       }
     },
+    "%@, not found": {
+      "comment": "What VoiceOver reads for a gesture's action when the app it opens or the Shortcut it runs is no longer there. The value is the app's or the Shortcut's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, not found"
+          }
+        }
+      }
+    },
     "%lld Fingers": {
       "comment": "How many fingers a gesture is made of, on Tuning's readout — as \"3 Fingers\" in \"3 Fingers · 2 Taps\". Every count the trackpad reports reaches this, one included.",
       "extractionState": "manual",
@@ -253,6 +265,18 @@
         }
       }
     },
+    "Action": {
+      "comment": "Title of the row in a gesture's sheet holding the pop-up that chooses what the gesture does.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Action"
+          }
+        }
+      }
+    },
     "Actions set": {
       "comment": "Read out after a gesture's title on its sidebar row — \"Three Fingers, Actions set\" — while an action on that gesture runs. Never drawn on screen: the row draws a dot instead.",
       "extractionState": "manual",
@@ -265,8 +289,20 @@
         }
       }
     },
+    "Add Action": {
+      "comment": "On a gesture row nothing is bound to, in grey where the action would be, before the chevron; also what VoiceOver reads as the row's value. Clicking the row opens the sheet that chooses the action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Action"
+          }
+        }
+      }
+    },
     "Add Action…": {
-      "comment": "On a gesture row nothing is bound to: the dim caption beside the +, the +'s help tag, and what VoiceOver says for it. Clicking either opens the list of actions; the trailing ellipsis says a choice follows, and belongs in every translation.",
+      "comment": "Item in the secondary-click menu of a gesture row nothing is bound to. Opens the sheet that chooses the action; the ellipsis says a window follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -285,6 +321,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Add Middle Click"
+          }
+        }
+      }
+    },
+    "Address": {
+      "comment": "Title of the row in a gesture's sheet holding the field for the web address to open.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address"
           }
         }
       }
@@ -337,6 +385,18 @@
         }
       }
     },
+    "App": {
+      "comment": "Title of the row in a gesture's sheet holding the button that chooses the application to open.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App"
+          }
+        }
+      }
+    },
     "App Exposé": {
       "comment": "The macOS trackpad option that hands three- or four-finger swipes down to App Exposé, named in the sheet behind a gesture page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_APPEXPOSE.",
       "extractionState": "manual",
@@ -373,6 +433,30 @@
         }
       }
     },
+    "Cancel": {
+      "comment": "Closes a gesture's sheet without changing what the gesture does.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "Change Action…": {
+      "comment": "Item in the secondary-click menu of a gesture row with an action. Opens the sheet that changes it; the ellipsis says a window follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Action…"
+          }
+        }
+      }
+    },
     "Choose Gestures": {
       "comment": "Default button at the end of onboarding: closes the sheet onto the gesture page where the person chooses what their gestures do.",
       "extractionState": "manual",
@@ -385,8 +469,56 @@
         }
       }
     },
+    "Choose one of your shortcuts.": {
+      "comment": "Under the form in a gesture's sheet, after Run Shortcut is picked and before a Shortcut is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose one of your shortcuts."
+          }
+        }
+      }
+    },
+    "Choose the app to open.": {
+      "comment": "Under the form in a gesture's sheet, after Open App is picked and before an application is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the app to open."
+          }
+        }
+      }
+    },
+    "Choose the key to press on its own.": {
+      "comment": "Under the form in a gesture's sheet, after Modifier Key is picked and before a key is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose the key to press on its own."
+          }
+        }
+      }
+    },
+    "Choose what happens when you make this gesture.": {
+      "comment": "Under the form in a gesture's sheet while nothing is chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose what happens when you make this gesture."
+          }
+        }
+      }
+    },
     "Choose…": {
-      "comment": "Shown on a control that has appeared with nothing chosen in it yet: the button that opens the panel for picking which application an action launches, and the pop-ups listing modifier keys and the person's own Shortcuts.",
+      "comment": "Shown on a control in a gesture's sheet that has nothing chosen in it yet: the Action pop-up, the button that opens the panel for picking which application an action launches, and the pop-ups listing modifier keys and the person's own Shortcuts.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -405,6 +537,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Click it there, or open %@ again, to come back here."
+          }
+        }
+      }
+    },
+    "Clicks the middle mouse button where the pointer is.": {
+      "comment": "Under the form in a gesture's sheet bound to Middle Click.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clicks the middle mouse button where the pointer is."
           }
         }
       }
@@ -458,7 +602,7 @@
       }
     },
     "Done": {
-      "comment": "Closes Tuning's Advanced sheet.",
+      "comment": "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -689,6 +833,18 @@
         }
       }
     },
+    "Key": {
+      "comment": "Title of the row in a gesture's sheet holding the pop-up of modifier keys.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Key"
+          }
+        }
+      }
+    },
     "Key Combination…": {
       "comment": "Action: any key combination the person presses. The ellipsis says a recorder follows.",
       "extractionState": "manual",
@@ -738,7 +894,7 @@
       }
     },
     "Keys": {
-      "comment": "Heading over the single-key actions in the action picker.",
+      "comment": "The keys an action presses: the heading over single-key actions such as Escape and Return in the action list, and the title of the row in a gesture's sheet holding the key combination recorder.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -954,7 +1110,7 @@
       }
     },
     "More Info…": {
-      "comment": "Help tag and VoiceOver label of the round ⓘ ending the line that says macOS is using a gesture. Opens the sheet saying which setting has it and what to set it to; the ellipsis says another window follows.",
+      "comment": "Help tag of a gesture row while a macOS setting has that gesture. Clicking the row opens the sheet saying which setting has it and what to set it to; the ellipsis says another window follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1026,7 +1182,7 @@
       }
     },
     "No Shortcuts": {
-      "comment": "Dim words in place of the pop-up listing the person's own Shortcuts, on a row bound to a Shortcut when the Shortcuts app has none left to list.",
+      "comment": "Dim words in place of the pop-up listing the person's own Shortcuts, in a gesture's sheet bound to a Shortcut when the Shortcuts app has none left to list.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1205,6 +1361,30 @@
         }
       }
     },
+    "Opens the address in your default browser.": {
+      "comment": "Under the form in a gesture's sheet bound to opening a web address.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the address in your default browser."
+          }
+        }
+      }
+    },
+    "Opens the app, or brings it to the front if it’s already open.": {
+      "comment": "Under the form in a gesture's sheet bound to opening an application.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the app, or brings it to the front if it’s already open."
+          }
+        }
+      }
+    },
     "Pages": {
       "comment": "The name VoiceOver reads for the window's sidebar, which holds one row per page — the gestures the app offers, then the utility pages under them. Named for what it holds rather than \"Sidebar\", as macOS names its own.",
       "extractionState": "manual",
@@ -1301,6 +1481,78 @@
         }
       }
     },
+    "Press new keys…": {
+      "comment": "Shown in the key combination recorder while it is listening and already holds a combination, which stays in force unless new keys are pressed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press new keys…"
+          }
+        }
+      }
+    },
+    "Press the keys this gesture should press.": {
+      "comment": "Under the form in a gesture's sheet, after Key Combination is picked and before any keys are recorded.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press the keys this gesture should press."
+          }
+        }
+      }
+    },
+    "Presses %@ on its own, then lets go.": {
+      "comment": "Under the form in a gesture's sheet bound to a modifier key alone. The value is the key's name, such as Right Option.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presses %@ on its own, then lets go."
+          }
+        }
+      }
+    },
+    "Presses %@.": {
+      "comment": "Under the form in a gesture's sheet bound to a preset such as Copy. The value is the preset's key combination as symbols, such as ⌘C.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presses %@."
+          }
+        }
+      }
+    },
+    "Presses the %@ key.": {
+      "comment": "Under the form in a gesture's sheet bound to a media key. The value is the key's name, such as Play / Pause.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presses the %@ key."
+          }
+        }
+      }
+    },
+    "Presses these keys. To change them, click the keys and press new ones.": {
+      "comment": "Under the form in a gesture's sheet bound to a key combination the person recorded.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Presses these keys. To change them, click the keys and press new ones."
+          }
+        }
+      }
+    },
     "Previous Track": {
       "comment": "Action: the skip-back key.",
       "extractionState": "manual",
@@ -1349,14 +1601,38 @@
         }
       }
     },
-    "Remove Action": {
-      "comment": "Help tag and VoiceOver, for the − that takes the action back off a gesture row.",
+    "Remove": {
+      "comment": "Confirms taking a gesture's action off.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Remove Action"
+            "value": "Remove"
+          }
+        }
+      }
+    },
+    "Remove Action…": {
+      "comment": "Button at the leading edge of a gesture's sheet, and item in a gesture row's secondary-click menu, that takes the gesture's action off. The ellipsis says a confirmation follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove Action…"
+          }
+        }
+      }
+    },
+    "Remove the action from %@?": {
+      "comment": "Heading of the confirmation before a gesture's action is taken off. The value is the gesture's name on its page, such as Swipe Up or 2 Taps.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the action from %@?"
           }
         }
       }
@@ -1493,6 +1769,18 @@
         }
       }
     },
+    "Runs the shortcut from your Shortcuts library.": {
+      "comment": "Under the form in a gesture's sheet bound to one of the person's own Shortcuts.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Runs the shortcut from your Shortcuts library."
+          }
+        }
+      }
+    },
     "Screen": {
       "comment": "Heading over the whole-screen actions in the action picker.",
       "extractionState": "manual",
@@ -1554,7 +1842,7 @@
       }
     },
     "Shortcut": {
-      "comment": "VoiceOver, for the popup listing the person's own Shortcuts.",
+      "comment": "Title of the row in a gesture's sheet holding the pop-up of the person's own Shortcuts, and what VoiceOver names that pop-up.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1889,6 +2177,18 @@
         }
       }
     },
+    "The gesture will do nothing until you choose another action.": {
+      "comment": "Under the heading of the confirmation before a gesture's action is taken off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The gesture will do nothing until you choose another action."
+          }
+        }
+      }
+    },
     "The page behind is not affected.": {
       "comment": "Body of the alert confirming Tuning's Advanced reset. Says only what is not affected: the two switches and Tap speed on the page behind this sheet have a reset of their own.",
       "extractionState": "manual",
@@ -1921,6 +2221,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "They share one choice of fingers, so one moves the other. On four, macOS would take four- and five-finger swipes instead."
+          }
+        }
+      }
+    },
+    "This app is no longer on this Mac. Choose another, or remove the action.": {
+      "comment": "Under the form in a gesture's sheet bound to an application that is no longer where it was when it was chosen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This app is no longer on this Mac. Choose another, or remove the action."
+          }
+        }
+      }
+    },
+    "This shortcut is no longer in your Shortcuts library. Choose another, or remove the action.": {
+      "comment": "Under the form in a gesture's sheet bound to one of the person's own Shortcuts that has since been deleted or renamed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This shortcut is no longer in your Shortcuts library. Choose another, or remove the action."
           }
         }
       }
@@ -2045,6 +2369,18 @@
         }
       }
     },
+    "Type the web address to open.": {
+      "comment": "Under the form in a gesture's sheet, after Open URL is picked and before an address is typed.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type the web address to open."
+          }
+        }
+      }
+    },
     "Undo": {
       "comment": "Action: sends ⌘Z.",
       "extractionState": "manual",
@@ -2070,7 +2406,7 @@
       }
     },
     "Used by macOS": {
-      "comment": "In place of a gesture row's controls while a macOS setting has that gesture; the row's own label names the gesture. Kept short on purpose, so the row stays one line — which setting, and what to do, is behind the ⓘ beside it.",
+      "comment": "In place of a gesture row's action while a macOS setting has that gesture; the row's own label names the gesture. Kept short on purpose, so the row stays one line — which setting, and what to do, is behind the ⓘ beside it.",
       "extractionState": "manual",
       "localizations": {
         "en": {

@@ -1,7 +1,7 @@
 import AppKit
 
-/// The list a picker pops: entries grouped under headings, the one in force ticked, each
-/// combination a keycap in a column. Popped by hand because the closed control cannot share it.
+/// The list a picker opens: grouped entries, the one in force ticked, combinations as keycaps in
+/// a column. The pop-up takes it as its own menu, so AppKit opens and places it.
 @MainActor final class EntriesMenu: NSObject {
     var groups: [ActionPicker.Group] = [] {
         didSet { if groups != oldValue { built = nil } }
@@ -13,24 +13,17 @@ import AppKit
 
     var onPick: ((ActionPicker.Pick) -> Void)?
 
-    /// How the menu is put on screen; a closure so a test can watch without a menu opening.
-    var present: (NSMenu, NSMenuItem?, NSPoint, NSView) -> Void = { menu, anchor, origin, view in
-        menu.popUp(positioning: anchor, at: origin, in: view)
-    }
-
-    /// Where the list pops from, in the opener's coordinates, so the entry in force lands over the
-    /// name already showing. A menu insets names further than a button, hence the nudge left: it
-    /// puts this where a stock pop-up puts its own.
-    static let origin = NSPoint(x: -12, y: 0)
+    /// Read as the list opens, to learn what opened it.
+    weak var opener: NSView?
 
     private var built: (menu: NSMenu, appearance: NSAppearance, column: NSParagraphStyle)?
 
-    private var openedWith = Input.pointer
+    private(set) var openedWith = Input.pointer
 
     private var highlightedID: String?
 
-    /// Built when first asked for, since most lists are never opened, and again per appearance: a
-    /// keycap's colours are fixed in its bitmap.
+    /// Built on first ask, since each keycap costs a Text Input Services call, and again per
+    /// appearance: a keycap's colours are fixed in its bitmap.
     func menu(under appearance: NSAppearance) -> NSMenu {
         if let built, built.appearance.name == appearance.name { return built.menu }
         let column = ActionPicker.Entry.column(for: groups)
@@ -43,24 +36,6 @@ import AppKit
         tick(menu)
         built = (menu, appearance, column)
         return menu
-    }
-
-    /// Pops the list from `opener`, returning once it has closed. With no entry in force it hangs
-    /// from the opener's top, trailing edges aligned. From the keyboard it lights the first entry,
-    /// but only when that is the first row: under a heading it would lift the list.
-    func popUp(from opener: NSView, openedWith input: Input) {
-        openedWith = input
-        let menu = menu(under: opener.effectiveAppearance)
-        // Never narrower than the control it came from; AppKit does that only for a pop-up's own
-        // menu.
-        menu.minimumWidth = opener.bounds.width
-        if let inForce = menu.items.first(where: { ($0.representedObject as? String) == selection }) {
-            present(menu, inForce, Self.origin, opener)
-            return
-        }
-        let firstRow = menu.items.first
-        let lit = input == .keyboard && firstRow?.representedObject is String ? firstRow : nil
-        present(menu, lit, NSPoint(x: opener.bounds.width - menu.size.width, y: 0), opener)
     }
 
     @objc func picked(_ sender: NSMenuItem) {
@@ -79,8 +54,8 @@ import AppKit
     }
 
     /// Read an entry's id from `representedObject`, never `title`: with an `attributedTitle` AppKit
-    /// synthesises `title` from the drawn string. No `keyEquivalent`: it is live, and ⌘C shown
-    /// would fire on ⌘C.
+    /// synthesises `title` from the drawn string. No item carries an image, since one would reserve
+    /// an icon column for all. No `keyEquivalent`: it is live, and ⌘C shown would fire on ⌘C.
     private static func menu(for groups: [ActionPicker.Group], column: NSParagraphStyle,
                              under appearance: NSAppearance) -> NSMenu {
         let menu = NSMenu()
@@ -109,8 +84,14 @@ import AppKit
 }
 
 extension EntriesMenu: NSMenuDelegate {
-    /// A keycap is a bitmap, so it is drawn again for the ground it lands on; text turns white
-    /// itself.
+    /// A pointer click never focuses a pop-up (it answers false to `needsPanelToBecomeKey`), so
+    /// being first responder means the keyboard.
+    func menuWillOpen(_ menu: NSMenu) {
+        let focused = opener.map { $0.window?.firstResponder === $0 } ?? false
+        openedWith = focused ? .keyboard : .pointer
+    }
+
+    /// A keycap is a bitmap, so it is drawn again for the ground it lands on or leaves.
     func menu(_ menu: NSMenu, willHighlight item: NSMenuItem?) {
         draw(itemFor(highlightedID), highlighted: false)
         highlightedID = item?.representedObject as? String

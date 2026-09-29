@@ -264,9 +264,9 @@ import Testing
 
     // MARK: - What it shows
 
-    /// While listening it says so, whatever it holds: a recorder asked again over a combination is
-    /// waiting for a new one.
-    @Test func aListeningRecorderSaysPressKeysAndShowsItsCombinationAgainAfterwards() {
+    /// Over a combination it asks for *new* keys, because the old ones stay what Done stores until
+    /// new ones are pressed.
+    @Test func aListeningRecorderSaysPressNewKeysAndShowsItsCombinationAgainAfterwards() {
         let (window, field) = aFieldInAWindow()
         let held = KeyCombination(key: 12, modifiers: .command)
         field.combination = held
@@ -276,7 +276,7 @@ import Testing
 
         field.arm(pickedWith: .pointer)
         #expect(window.firstResponder === field)
-        #expect(field.stringValue.isEmpty && field.placeholderString == "Press keys…")
+        #expect(field.stringValue.isEmpty && field.placeholderString == "Press new keys…")
         #expect(field.accessibilityLabel() == RecordingField.spoken(held, listening: true))
 
         window.makeFirstResponder(nil)
@@ -305,10 +305,13 @@ import Testing
         let oneLine = field.intrinsicContentSize.height
 
         field.arm(pickedWith: .pointer)
-        #expect(field.placeholderString == "Press keys…")
+        #expect(field.placeholderString == "Press new keys…")
         #expect(field.intrinsicContentSize.height == oneLine)
 
         field.combination = nil
+        #expect(field.placeholderString == "Press keys…")
+        #expect(field.intrinsicContentSize.height == oneLine)
+
         window.makeFirstResponder(nil)
         #expect(field.placeholderString == "Record Keys…")
         #expect(field.intrinsicContentSize.height == oneLine)

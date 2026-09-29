@@ -60,7 +60,7 @@ import Testing
         #expect(OfferedActions.name(of: .modifier(.rightOption)) == "Right Option")
         #expect(OfferedActions.name(of: .runShortcut(name: "Lights Off")) == "Lights Off")
         #expect(OfferedActions.name(of: .openApp(URL(fileURLWithPath: "/System/Applications/Calculator.app"))) == "Calculator")
-        #expect(OfferedActions.name(of: .openURL(URL(string: "https://example.com")!)) == "https://example.com")
+        #expect(OfferedActions.name(of: .openURL(URL(string: "https://www.example.com/docs/a")!)) == "example.com/docs")
     }
 
     @Test func aCombinationNoPresetCarriesIsTheCustomEntry() throws {
@@ -81,15 +81,6 @@ import Testing
         action: Action, kind: Action.Kind
     ) {
         #expect(OfferedActions.offer(for: action)?.asks == kind)
-    }
-
-    @Test func onlyTheEntriesThatSendKeysCarryAKeycap() throws {
-        #expect(try #require(OfferedActions.offer(id: "pasteAsText")).keycap == "⌥⇧⌘V")
-        #expect(try #require(OfferedActions.offer(id: "escape")).keycap == "⎋")
-        #expect(try #require(OfferedActions.offer(id: "playPause")).keycap == "⏯")
-        #expect(try #require(OfferedActions.offer(id: "middleClick")).keycap == nil)
-        #expect(try #require(OfferedActions.offer(id: Action.Kind.keyCombination.rawValue)).keycap == nil)
-        #expect(OfferedActions.all.allSatisfy { $0.keycap != "" })
     }
 
     @Test func onlyTheFirstGroupGoesWithoutAHeading() {

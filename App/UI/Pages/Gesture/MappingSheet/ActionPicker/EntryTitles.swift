@@ -3,7 +3,6 @@ import AppKit
 /// The titles an entry is drawn with: closed on the control, open in its list.
 @MainActor extension ActionPicker.Entry {
     private static let nameFont = NSFont.menuFont(ofSize: 0)
-    private static let keycapFont = NSFont.menuFont(ofSize: NSFont.systemFontSize(for: .small))
 
     /// No tab stop: in a control sized to its content it collapses to the default interval, so the
     /// gap would step with the name's length. The keycap is centred on the line, as a pop-up
@@ -14,15 +13,25 @@ import AppKit
         // its title.
         if capped {
             let truncating = NSMutableParagraphStyle()
-            truncating.lineBreakMode = .byTruncatingTail
+            truncating.lineBreakMode = .byTruncatingMiddle
             attributes[.paragraphStyle] = truncating
         }
-        let text = NSMutableAttributedString(
-            string: keycap == nil ? name : "\(name)   ",
-            attributes: attributes)
+        let text = NSMutableAttributedString()
+        if let icon, let image = Self.iconImage(icon, ink: .labelColor, under: appearance) {
+            Self.append(image, to: text, centredOn: (Self.nameFont.ascender + Self.nameFont.descender) / 2)
+            // A spacer of the row's gap: a space differs per font, and `kern` is not applied to an
+            // image.
+            Self.appendSpacer(to: text)
+        }
+        text.append(NSAttributedString(string: name, attributes: attributes))
         if let keycap {
-            Self.append(Self.keycapImage(keycap, ink: .labelColor, under: appearance), to: text,
+            Self.appendSpacer(to: text)
+            Self.append(Keycap.image(keycap, ink: .labelColor, under: appearance), to: text,
                         centredOn: (Self.nameFont.ascender + Self.nameFont.descender) / 2)
+        }
+        // The rule of a paragraph is its first character's, and a leading image has none.
+        if let style = attributes[.paragraphStyle] {
+            text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         }
         return text
     }
@@ -35,7 +44,7 @@ import AppKit
         if let keycap {
             let ink: NSColor = highlighted ? .selectedMenuItemTextColor
                 : isEnabled ? .labelColor : .disabledControlTextColor
-            Self.append(Self.keycapImage(keycap, ink: ink, lit: highlighted, under: appearance), to: text,
+            Self.append(Keycap.image(keycap, ink: ink, lit: highlighted, under: appearance), to: text,
                         centredOn: Self.nameFont.capHeight / 2)
         }
         text.addAttribute(.paragraphStyle, value: column, range: NSRange(location: 0, length: text.length))
@@ -53,41 +62,27 @@ import AppKit
     static func columnStop(for groups: [ActionPicker.Group]) -> CGFloat {
         let widest = groups.flatMap(\.entries).map { entry in
             let name = (entry.name as NSString).size(withAttributes: [.font: nameFont]).width
-            return name + (entry.keycap.map(keycapWidth) ?? 0)
+            return name + (entry.keycap.map(Keycap.width(for:)) ?? 0)
         }.max() ?? 0
         return widest + gap
-    }
-
-    static func keycapWidth(for keycap: String) -> CGFloat {
-        ceil((keycap as NSString).size(withAttributes: [.font: keycapFont]).width) + keycapInset.width * 2
     }
 
     /// The space macOS leaves between a name and its key equivalent, which keycaps stand in for.
     static let gap: CGFloat = 30
 
-    private static let keycapInset = NSSize(width: 6, height: 2)
-
-    /// The ink is the colour the surrounding text will be, and is resolved here under `appearance`:
-    /// drawing happens inside a Core Animation commit, where the current appearance is whatever the
-    /// thread last had. The tile is faded ink on a plain row, a darker highlight on a lit one,
-    /// since faded white would lift toward the glyph.
-    private static func keycapImage(_ keycap: String, ink: NSColor, lit: Bool = false,
-                                    under appearance: NSAppearance) -> NSImage {
+    private static func iconImage(_ icon: ActionLabel.Icon, ink: NSColor,
+                                  under appearance: NSAppearance) -> NSImage? {
         var ink = ink
         appearance.performAsCurrentDrawingAppearance { ink = ink.usingColorSpace(.sRGB) ?? ink }
-        let tile = lit ? NSColor.black.withAlphaComponent(0.15) : ink.withAlphaComponent(0.18)
-        let attributes: [NSAttributedString.Key: Any] = [.font: keycapFont, .foregroundColor: ink]
-        let inset = keycapInset
-        let textSize = (keycap as NSString).size(withAttributes: attributes)
-        let size = NSSize(width: keycapWidth(for: keycap),
-                          height: ceil(textSize.height) + inset.height * 2)
-        return NSImage(size: size, flipped: false) { rect in
-            NSBezierPath(roundedRect: rect, xRadius: 4, yRadius: 4).setClip()
-            tile.setFill()
-            rect.fill()
-            (keycap as NSString).draw(at: NSPoint(x: inset.width, y: inset.height), withAttributes: attributes)
-            return true
-        }
+        return icon.image(size: ActionLabel.iconSize, ink: ink)
+    }
+
+    /// Transparent: an attachment with no picture has no width.
+    private static func appendSpacer(to text: NSMutableAttributedString) {
+        let spacer = NSTextAttachment()
+        spacer.image = NSImage(size: NSSize(width: ActionLabel.faceGap, height: 1))
+        spacer.bounds = NSRect(x: 0, y: 0, width: ActionLabel.faceGap, height: 1)
+        text.append(NSAttributedString(attachment: spacer))
     }
 
     /// An attachment sits on the baseline by default, which reads too low.

@@ -63,8 +63,7 @@ final class Window: NSWindowController {
         split.addSplitViewItem(NSSplitViewItem(viewController: content))
 
         window.contentViewController = split
-        // Keeps Tab's order current as a page's controls come and go; SwiftUI does that only for a
-        // window it is the content of.
+        // Built once, the key view loop never reaches the toolbar's switch from the keyboard.
         window.autorecalculatesKeyViewLoop = true
         // Released on close, the window would be freed under a controller still holding it.
         window.isReleasedWhenClosed = false

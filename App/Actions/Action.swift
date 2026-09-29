@@ -71,6 +71,9 @@ enum Action: Hashable, Sendable {
             }
         }
 
+        /// The glyph on the key — ⌘ for either Command. The side is the name's to say.
+        var symbol: String { KeyCombination.Modifiers(flags: flag).symbols }
+
         /// The flag rides the key-down and is gone on key-up, which is how another process sees a
         /// hold.
         var keystrokes: [Keystroke] {

@@ -16,8 +16,8 @@ final class StatusItemTests: UITestCase {
     func testSettingsOpensTheOneWindow() {
         let app = XCUIApplication.launched()
 
-        XCTAssertEqual(app.openTheWindow().title, "Three Fingers")
-        XCTAssertEqual(app.openTheWindow().title, "Three Fingers")
+        XCTAssertEqual(app.openTheWindowFromTheStatusMenu().title, "Three Fingers")
+        XCTAssertEqual(app.openTheWindowFromTheStatusMenu().title, "Three Fingers")
 
         XCTAssertEqual(app.windows.count, 1)
     }

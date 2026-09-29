@@ -1,20 +1,29 @@
 import AppKit
 import SwiftUI
 
-/// The control on a row that shows what is bound and lets it be changed. Closed it hugs what it
-/// shows; open it right-aligns combinations in a column, so `EntryPopUp` has a menu of one item,
-/// the label, and an `EntriesMenu` is popped by hand.
+/// The pop-up a gesture's sheet chooses from. Closed it hugs its title; open it right-aligns
+/// combinations in a column, so `EntryPopUp` owns the real list and draws a title of its own.
 struct ActionPicker: View {
     /// `keycap` is already symbols for display, such as ⌥⇧⌘V: the caller writes combinations.
     struct Entry: Equatable {
         let id: String
-        let name: String
+        /// Not `let`, so a closed control can drop the list's ellipsis.
+        var name: String
         let keycap: String?
+        /// Drawn on the closed control only; the row shows the same icon.
+        var icon: ActionLabel.Icon? = nil
         /// Greyed where the answer is not there to give, but listed so the list keeps its shape.
         var isEnabled = true
+        /// Whether picking it asks for more: the ellipsis in the list, dropped when closed.
+        var asks = false
+        /// Not said where the keycap is the name drawn again.
+        var speaksKeycap = true
 
         /// The keycap is an image with nothing to read, so it is said after the name.
-        var spoken: String { keycap.map { Separator.spoken(name, $0) } ?? name }
+        var spoken: String {
+            guard speaksKeycap, let keycap else { return name }
+            return Separator.spoken(name, keycap)
+        }
     }
 
     /// Entries under one heading, with a line above every group but the first. A nil header is a
@@ -41,10 +50,6 @@ struct ActionPicker: View {
     /// it opens its list at once and, from the keyboard, takes the keyboard first.
     var pickedWith: Input? = nil
 
-    /// Whether a picked control shows its entries: true for a question, false for an answer. The
-    /// row's own pop-up is an answer, so opening it again would ask twice.
-    var opensWhenPicked = true
-
     /// Needed where entries are the person's own, such as Shortcuts, which can be named anything.
     var maxWidth: CGFloat? = nil
 
@@ -60,19 +65,6 @@ struct ActionPicker: View {
     }
 
     private static let baseline: CGFloat = plain.firstBaselineOffsetFromTop
-
-    /// The room and baseline of a picker, drawn as nothing, for a row with none. Not a hidden
-    /// picker: a hosted AppKit control makes a page slow to open.
-    static var footprint: some View {
-        let baseline = Self.baseline
-        return Color.clear
-            .frame(width: 0, height: height)
-            .alignmentGuide(.firstTextBaseline) { _ in baseline }
-    }
-
-    /// How tall the control is: AppKit's frame is taller than the bezel, and every row holds a
-    /// picker or `footprint`, so every row is held to this rather than to a number.
-    static let height: CGFloat = plain.intrinsicContentSize.height
 
     private static let plain: EntryPopUp = {
         let button = EntryPopUp()
@@ -99,15 +91,12 @@ struct ActionPicker: View {
             button.prompt = picker.prompt
             button.groups = picker.groups
             if button.shownID != picker.selection { button.show(picker.selection) }
-            if let pickedWith = picker.pickedWith {
-                // The focus first, so the ring is on the control by the time its menu is up.
-                if pickedWith == .keyboard { button.focusOnce() }
-                if picker.opensWhenPicked, picker.hasEntries { button.openOnce() }
-            }
+            // The focus before the entries: the ring is on the control by the time its menu is up.
+            button.pickedWith = picker.pickedWith
+            if picker.pickedWith != nil, picker.hasEntries { button.openOnce() }
         }
 
-        /// A pop-up reports its widest item, never the one on show. Here the one item is the label,
-        /// so that figure already carries the insets and chevron; only the ceiling is added.
+        /// Reports the title's width rather than AppKit's widest entry, capped at the ceiling.
         func sizeThatFits(_ proposal: ProposedViewSize, nsView: EntryPopUp, context: Context) -> CGSize? {
             var size = nsView.intrinsicContentSize
             if let ceiling = picker.maxWidth { size.width = min(size.width, ceiling) }

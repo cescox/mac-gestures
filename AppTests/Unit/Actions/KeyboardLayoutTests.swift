@@ -28,4 +28,16 @@ import Testing
         #expect(KeyboardLayout.key(for: "c") == KeyboardLayout.key(for: "c"))
         #expect(KeyboardLayout.name(for: 0) == KeyboardLayout.name(for: 0))
     }
+
+    /// The layout answers for them with a private-use character that draws as a missing glyph.
+    @Test func theFunctionKeysPastF12AreNamedToo() {
+        #expect(KeyboardLayout.name(for: 105) == "F13")
+        #expect(KeyboardLayout.name(for: 90) == "F20")
+    }
+
+    /// ß has no single capital, and *SS* would read as two keys pressed.
+    @Test func aLetterWithNoSingleCapitalKeepsItsOwnShape() {
+        #expect(KeyboardLayout.legend("a") == "A")
+        #expect(KeyboardLayout.legend("ß") == "ß")
+    }
 }

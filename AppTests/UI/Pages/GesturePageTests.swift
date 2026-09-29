@@ -24,7 +24,7 @@ final class GesturePageTests: UITestCase {
 
         XCTAssertTrue(window.staticTexts["Swipes"].isThere(), "no Swipes heading on the page")
         for direction in ["Swipe Left", "Swipe Right", "Swipe Up", "Swipe Down"] {
-            XCTAssertTrue(window.staticTexts[direction].isThere(), "no row reads \(direction)")
+            XCTAssertTrue(window.buttons[direction].isThere(), "no row reads \(direction)")
         }
 
         window.hoverTheRow(reading: "2 Taps")

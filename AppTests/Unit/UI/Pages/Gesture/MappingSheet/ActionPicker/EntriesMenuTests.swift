@@ -2,7 +2,7 @@ import AppKit
 import Testing
 
 /// The list a picker opens: what is in it, and what a pick of one hands back. Several rules here
-/// are invisible on screen.
+/// are invisible on screen and first showed up as some other bug.
 @MainActor @Suite struct EntriesMenuTests {
     // MARK: - What is in it
 
@@ -56,6 +56,12 @@ import Testing
 
         #expect(copy?.accessibilityTitle() == "Copy, ⌘C")
         #expect(copy?.accessibilityLabel() == "Copy, ⌘C")
+    }
+
+    /// A menu gives every item an icon column once one has an image, pushing every other name
+    /// right.
+    @Test func noItemCarriesAnImage() {
+        #expect(Self.menu(of: Self.entries(Self.withAnIcon)).items.allSatisfy { $0.image == nil })
     }
 
     @Test func anEmptyListDrawsNoEntries() {
@@ -162,104 +168,27 @@ import Testing
         #expect(choosable.allSatisfy { $0.action == #selector(EntriesMenu.picked(_:)) })
     }
 
-    /// A pick says what opened its list, because a control the keyboard picked is where the
-    /// keyboard should be.
+    /// The keyboard opens a control it has the focus on, so the opener says which made the pick.
     @Test func aPickSaysWhatOpenedTheList() throws {
         let entries = Self.entries()
         var picks: [ActionPicker.Pick] = []
         entries.onPick = { picks.append($0) }
-        entries.present = { _, _, _, _ in }
-        let mute = try #require(Self.item("mute", in: Self.menu(of: entries)))
+        let opener = Self.opener()
+        entries.opener = opener
+        let window = NSWindow.parking(opener)
+        let menu = Self.menu(of: entries)
+        let mute = try #require(Self.item("mute", in: menu))
 
-        entries.popUp(from: Self.opener(), openedWith: .keyboard)
+        try #require(window.makeFirstResponder(opener))
+        entries.menuWillOpen(menu)
         entries.picked(mute)
-        entries.popUp(from: Self.opener(), openedWith: .pointer)
+        window.makeFirstResponder(nil)
+        entries.menuWillOpen(menu)
         entries.picked(mute)
 
         #expect(picks == [ActionPicker.Pick(id: "mute", input: .keyboard),
                           ActionPicker.Pick(id: "mute", input: .pointer)])
-    }
-
-    // MARK: - Where it lands
-
-    @Test func theEntryInForceLandsOverTheOpener() {
-        let entries = Self.entries()
-        entries.selection = "paste-text"
-        var presented: (anchor: String?, origin: NSPoint)?
-        entries.present = { _, anchor, origin, _ in
-            presented = (anchor?.representedObject as? String, origin)
-        }
-
-        entries.popUp(from: Self.opener(), openedWith: .pointer)
-
-        #expect(presented?.anchor == "paste-text")
-        #expect(presented?.origin == EntriesMenu.origin)
-    }
-
-    @Test func aListWithNoEntryInForceEndsWhereTheOpenerEnds() {
-        let entries = Self.entries()
-        entries.selection = ""
-        var presented: (anchor: NSMenuItem?, origin: NSPoint)?
-        entries.present = { _, anchor, origin, _ in presented = (anchor, origin) }
-
-        entries.popUp(from: Self.opener(width: 80), openedWith: .pointer)
-
-        let listWidth = Self.menu(of: entries).size.width
-        #expect(presented?.anchor == nil)
-        #expect(presented?.origin == NSPoint(x: 80 - listWidth, y: 0))
-    }
-
-    /// A list with nothing lit gives the keyboard nothing to move from.
-    @Test func aListTheKeyboardOpenedLightsItsFirstEntryWhereThePointersLands() {
-        let entries = Self.entries(Self.headedBelowTheTop)
-        entries.selection = ""
-        var presented: (anchor: String?, origin: NSPoint)?
-        entries.present = { _, anchor, origin, _ in
-            presented = (anchor?.representedObject as? String, origin)
-        }
-
-        entries.popUp(from: Self.opener(width: 80), openedWith: .keyboard)
-
-        let listWidth = entries.menu(under: PickerFixture.aqua).size.width
-        #expect(presented?.anchor == "record")
-        #expect(presented?.origin == NSPoint(x: 80 - listWidth, y: 0))
-    }
-
-    /// Landing the first entry under a heading would lift the list by the heading's height.
-    @Test func aListWithAHeadingOnTopOpensUnlitForTheKeyboard() {
-        let entries = Self.entries()
-        entries.selection = ""
-        var presented: (anchor: NSMenuItem?, origin: NSPoint)?
-        entries.present = { _, anchor, origin, _ in presented = (anchor, origin) }
-
-        entries.popUp(from: Self.opener(width: 80), openedWith: .keyboard)
-
-        let listWidth = Self.menu(of: entries).size.width
-        #expect(presented?.anchor == nil)
-        #expect(presented?.origin == NSPoint(x: 80 - listWidth, y: 0))
-    }
-
-    /// AppKit widens a menu a pop-up owns; this one is popped by hand, so it has to be said.
-    @Test func theListIsNeverNarrowerThanTheOpener() {
-        let entries = Self.entries()
-        entries.present = { _, _, _, _ in }
-
-        entries.popUp(from: Self.opener(width: 220), openedWith: .pointer)
-
-        #expect(Self.menu(of: entries).minimumWidth == 220)
-    }
-
-    @Test func theListPoppedIsBuiltForTheOpenersAppearance() {
-        let entries = Self.entries()
-        var presented: NSMenu?
-        entries.present = { menu, _, _, _ in presented = menu }
-        let opener = Self.opener()
-        opener.appearance = NSAppearance(named: .darkAqua)
-
-        entries.popUp(from: opener, openedWith: .pointer)
-
-        #expect(presented === entries.menu(under: NSAppearance(named: .darkAqua)!))
-        #expect(presented !== Self.menu(of: entries))
+        withExtendedLifetime(window) {}
     }
 
     // MARK: -
@@ -271,24 +200,22 @@ import Testing
         return entries
     }
 
-    private static let headedBelowTheTop = [
-        ActionPicker.Group(header: nil, entries: [
-            ActionPicker.Entry(id: "record", name: "Key Combination…", keycap: nil),
-        ]),
-    ] + PickerFixture.groups
+    private static let withAnIcon: [ActionPicker.Group] = {
+        var mouse = ActionPicker.Entry(id: "middleClick", name: "Middle Click", keycap: nil)
+        mouse.icon = .symbol("computermouse")
+        return [ActionPicker.Group(header: "Pointer", entries: [mouse])] + PickerFixture.groups
+    }()
 
     private static func menu(of entries: EntriesMenu) -> NSMenu {
         entries.menu(under: PickerFixture.aqua)
     }
 
-    private static func opener(width: CGFloat = 80) -> NSView {
-        let opener = Flipped(frame: NSRect(x: 0, y: 0, width: width, height: 24))
-        opener.appearance = PickerFixture.aqua
-        return opener
+    private static func opener() -> NSView {
+        Focusable(frame: NSRect(x: 0, y: 0, width: 80, height: 24))
     }
 
-    private final class Flipped: NSView {
-        override var isFlipped: Bool { true }
+    private final class Focusable: NSView {
+        override var acceptsFirstResponder: Bool { true }
     }
 
     private static func ticked(in menu: NSMenu) -> [String] {

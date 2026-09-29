@@ -1,10 +1,12 @@
 import AppKit
 import SwiftUI
 
-/// Takes a key combination by having it pressed at it. It arms itself only when just chosen: one
-/// that appears with the sheet waits to be clicked, or the ⌘W meant to close it would be recorded.
-/// Bare keys are recorded; a lone modifier is not. Focus is not listening: Space asks it to,
-/// so Tab is not swallowed.
+/// Takes a key combination by having it pressed at it.
+///
+/// It arms itself only when just chosen; one that appears with the sheet waits to be clicked, or
+/// the Escape meant to cancel the sheet would be recorded. Bare keys are recorded, but a lone
+/// modifier is not (its own entry). Focus is not listening: Space asks it to, so Tab is not
+/// swallowed.
 struct KeyCombinationRecorder: NSViewRepresentable {
     let combination: KeyCombination?
 
@@ -18,7 +20,7 @@ struct KeyCombinationRecorder: NSViewRepresentable {
         RecordingField()
     }
 
-    /// Handed over on every render, or the field would call a stale closure.
+    /// Handed over on every render, or a field would call a stale closure.
     func updateNSView(_ field: RecordingField, context: Context) {
         field.recorded = recorded
         field.combination = combination
@@ -52,11 +54,15 @@ final class RecordingField: NSTextField {
     static let width: CGFloat = {
         let field = RecordingField()
         let combinations = KeyboardLayout.symbolKeys.map { KeyCombination(key: $0, modifiers: .all).symbols }
-        return (combinations + [waiting, empty]).map {
+        return (combinations + [waiting, waitingForNew, empty]).map {
             field.stringValue = $0
             return field.intrinsicContentSize.width
         }.max() ?? 0
     }()
+
+    private static let waitingForNew = String(
+        localized: "Press new keys…",
+        comment: "Shown in the key combination recorder while it is listening and already holds a combination, which stays in force unless new keys are pressed.")
 
     private static let waiting = String(
         localized: "Press keys…",
@@ -84,7 +90,7 @@ final class RecordingField: NSTextField {
     /// nothing says what to do next.
     private func show() {
         stringValue = listening ? "" : combination?.symbols ?? ""
-        placeholderString = listening ? Self.waiting : Self.empty
+        placeholderString = listening ? (combination == nil ? Self.waiting : Self.waitingForNew) : Self.empty
         setAccessibilityLabel(Self.spoken(combination, listening: listening))
     }
 
@@ -108,7 +114,7 @@ final class RecordingField: NSTextField {
     }
 
     /// The keyboard's whenever focus arrives, until a click or an arming says otherwise.
-    private var focus = Focus()
+    private var focus = KeyboardFocus()
 
     /// Accepting also puts it on Tab's path; disabled, it is off the path and refuses a click.
     override var acceptsFirstResponder: Bool { isEnabled }
@@ -130,9 +136,8 @@ final class RecordingField: NSTextField {
         if let pickedWith { arm(pickedWith: pickedWith) }
     }
 
-    /// Removed by the keypress that took the combination, it passes the focus on, or AppKit
-    /// hands the keyboard to nothing. Read off the current event: a click removal leaves no
-    /// ring.
+    /// Removed by the keypress that took the combination, it passes the focus on, or AppKit hands
+    /// the keyboard to nothing. Read off the current event: a click removal leaves no ring.
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         if newWindow == nil, let window, window.firstResponder === self, Input.current == .keyboard {
             window.selectKeyView(following: self)

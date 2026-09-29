@@ -3,31 +3,33 @@ import Testing
 
 @MainActor
 @Suite struct AddressFieldTests {
-    /// An address is bound only once it has a scheme: before the colon it is a word, and binding it
-    /// would fire a URL that opens nothing.
-    @Test func anAddressBindsOnlyOnceItHasAScheme() {
-        #expect(AddressField.address(from: "") == nil)
-        #expect(AddressField.address(from: "smb") == nil)
-        #expect(AddressField.address(from: "smb:") != nil)
+    /// A bare word, a scheme alone, an empty host, or a host with a port (which parses with the
+    /// host as its scheme) would each fire a URL that opens nothing.
+    @Test func anAddressIsSomethingThisMacCanOpen() {
+        for text in ["", "smb", "smb:", "https:", "https://", "apple.com:8080", "localhost:3000"] {
+            #expect(AddressField.address(from: text) == nil, "\(text)")
+        }
         #expect(AddressField.address(from: "smb://pop")?.absoluteString == "smb://pop")
+        #expect(AddressField.address(from: "https://apple.com")?.absoluteString == "https://apple.com")
+        #expect(AddressField.address(from: "mailto:someone@example.com") != nil)
     }
 
-    /// Binding waits for nothing: the write lands in memory, so an address typed and then quit is
-    /// kept.
-    @Test func everyKeystrokeThatParsesIsHandedOver() {
+    /// An address edited into something that is not one takes the old one back rather than leaving
+    /// it bound under text that no longer says it.
+    @Test func everyKeystrokeIsHandedOver() {
         let field = AddressTextField()
-        var typed: [URL] = []
+        var typed: [URL?] = []
         field.typed = { typed.append($0) }
 
         // AppKit passes the notification's object on as the field editor and rejects anything but a
         // text view.
         let fieldEditor = NSTextView()
-        for text in ["s", "smb", "smb:", "smb://pop"] {
+        for text in ["s", "smb:", "smb://pop", "smb://"] {
             field.stringValue = text
             field.textDidChange(Notification(name: NSText.didChangeNotification, object: fieldEditor))
         }
 
-        #expect(typed.map(\.absoluteString) == ["smb:", "smb://pop"])
+        #expect(typed.map { $0?.absoluteString } == [nil, nil, "smb://pop", nil])
     }
 
     @Test func itTakesTheKeyboardWhenItLandsInAWindowIfAsked() {

@@ -15,7 +15,13 @@ enum KeyboardLayout {
 
     /// What a key is called on a keycap, or nil for a keycode nothing produces.
     static func name(for key: CGKeyCode) -> String? {
-        symbols[key] ?? read().characters[key]?.uppercased()
+        symbols[key] ?? read().characters[key].map(legend)
+    }
+
+    /// A typed character as a keycap shows it, upper-cased unless that makes two, as ß does.
+    static func legend(_ character: String) -> String {
+        let capital = character.uppercased()
+        return capital.count == character.count ? capital : character
     }
 
     static var symbolKeys: [CGKeyCode] { Array(symbols.keys) }
@@ -28,6 +34,7 @@ enum KeyboardLayout {
         115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
         98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
+        105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
     ]
 
     private struct Keyboard {

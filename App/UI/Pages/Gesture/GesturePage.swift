@@ -18,16 +18,18 @@ struct GesturePage: View {
     /// Measured once for the page: the form pads rows alike.
     @State private var slots: [CGRect] = []
 
-    /// The person's Shortcuts by name, or nil until read. Read once per page, so the rows and the
-    /// pop-up cannot disagree; the child `shortcuts` process inherits the sandbox, with no
-    /// entitlement.
+    /// The pad is held still and empty while a sheet is open: the sheet has a pad of its own.
+    @State private var isSheetOpen = false
+
+    /// Nil until read or if unreadable. One read per page, not per row.
     @State private var shortcuts: [String]?
 
     var body: some View {
         PageLayout {
             DemoPad(
                 fingers: fingers, performing: highlighted,
-                multiTapInterval: settingsStore.settings.thresholds.multiTapInterval)
+                multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
+                isPaused: isSheetOpen)
         } content: {
             // One form for both boxes, so spacing, titles and footers are the grouped form's own.
             Form {
@@ -39,8 +41,9 @@ struct GesturePage: View {
             .environment(\.shortcuts, shortcuts)
             .coordinateSpace(.named(Self.rows))
             .onPreferenceChange(Slots.self) { slots = $0 }
+            .onPreferenceChange(SheetOpen.self) { isSheetOpen = $0 }
         }
-        .task { shortcuts = await Task.detached { Posting.shortcutNames() }.value }
+        .readingShortcuts(into: $shortcuts)
     }
 
     // MARK: - A box, as a section of the form
@@ -110,6 +113,11 @@ struct GesturePage: View {
         static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) { value += nextValue() }
     }
 
+    struct SheetOpen: PreferenceKey {
+        static var defaultValue: Bool { false }
+        static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
+    }
+
     /// Half the narrowest gap between two rows: a larger inset would light a row into its
     /// neighbour, which the form does not clip. Zero with fewer than two rows, redrawn with the
     /// layout.
@@ -120,7 +128,16 @@ struct GesturePage: View {
 }
 
 extension EnvironmentValues {
-    /// The person's Shortcuts by name, or nil while unread. Nil is the default on purpose: a
-    /// control outside a page then reads as still reading, not as a library with nothing in it.
+    /// The person's Shortcuts by name, or nil while unread or unreadable. Nil is the default so a
+    /// control nobody set it for reads as not knowing, not as an empty library.
     @Entry var shortcuts: [String]?
+}
+
+extension View {
+    /// Reads the person's Shortcuts as the view appears, or nil where unreadable. Off the main
+    /// actor: a child process reads the library, inheriting the sandbox with no entitlement or
+    /// prompt.
+    func readingShortcuts(into shortcuts: Binding<[String]?>) -> some View {
+        task { shortcuts.wrappedValue = await Task.detached { Posting.shortcutNames() }.value }
+    }
 }

@@ -1,3 +1,4 @@
+import os
 import AppKit
 
 /// The only code that reaches out of the app and does something to the rest of the Mac.
@@ -87,23 +88,40 @@ enum Posting {
         }
     }
 
-    /// The names in the person's own library. Empty where the tool cannot be run, so no error is
-    /// shown.
-    static func shortcutNames() -> [String] {
+    /// The names in the person's own library, or nil where it could not be read: read as empty, it
+    /// would grey *Run Shortcut…* and call every bound Shortcut missing.
+    static func shortcutNames() -> [String]? {
+        names(from: shortcuts, arguments: ["list"], timeout: readTimeout)
+    }
+
+    /// The lines a command prints, or nil if it cannot run, fails, or outlasts `timeout` seconds. A
+    /// command still going then is stopped, so a `shortcuts` that never answers cannot hang the
+    /// sheet.
+    static func names(from executable: String, arguments: [String], timeout: TimeInterval) -> [String]? {
         let process = Process()
         let output = Pipe()
-        process.executableURL = URL(fileURLWithPath: shortcuts)
-        process.arguments = ["list"]
+        process.executableURL = URL(fileURLWithPath: executable)
+        process.arguments = arguments
         process.standardOutput = output
         process.standardError = FileHandle.nullDevice
 
-        guard (try? process.run()) != nil else { return [] }
+        guard (try? process.run()) != nil else { return nil }
+        let timedOut = OSAllocatedUnfairLock(initialState: false)
+        DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+            guard process.isRunning else { return }
+            timedOut.withLock { $0 = true }
+            process.terminate()
+        }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
+        guard process.terminationStatus == 0, !timedOut.withLock({ $0 }) else { return nil }
 
         return String(decoding: data, as: UTF8.self)
             .split(separator: "\n").map(String.init).filter { !$0.isEmpty }
     }
+
+    /// Past any listing time, short of a wait anybody would sit through.
+    private static let readTimeout: TimeInterval = 10
 
     private static let shortcuts = "/usr/bin/shortcuts"
 

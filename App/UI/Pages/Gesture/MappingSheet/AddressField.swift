@@ -1,15 +1,15 @@
 import AppKit
 import SwiftUI
 
-/// The field a URL action's address is typed into. It holds what was typed: an address binds only
-/// once it parses, so reading it back would erase keystrokes before the scheme is finished. Focus
-/// ring is the keyboard's: clicked in, only the caret shows; Tabbed to, it rings. Return and Escape
-/// end editing. AppKit's field, because a SwiftUI one in a form draws as bare text.
+/// The field a URL action's address is typed into. It holds what was typed: reading the stored
+/// address back would erase keystrokes mid-host, since an address binds only once valid. The focus
+/// ring is the keyboard's: a click shows the caret alone, as in System Settings. AppKit's field,
+/// because a SwiftUI one in a form draws as bare text.
 struct AddressField: NSViewRepresentable {
     let address: String
     /// Which input picked the field, if it should take the keyboard on appearing.
     let pickedWith: Input?
-    let typed: @MainActor (URL) -> Void
+    let typed: @MainActor (URL?) -> Void
 
     func makeNSView(context: Context) -> AddressTextField {
         let field = AddressTextField()
@@ -23,16 +23,21 @@ struct AddressField: NSViewRepresentable {
         field.typed = typed
     }
 
-    /// An address is something with a scheme; binding a bare word would fire a URL that opens
-    /// nothing.
+    /// Every stage of typing an address fails, so none binds on the way: a word, a scheme alone,
+    /// `//` with no host, or a host and port with no scheme, which parses as a scheme.
     static func address(from text: String) -> URL? {
-        guard let url = URL(string: text), url.scheme != nil else { return nil }
+        guard let url = URL(string: text), url.scheme != nil,
+              let rest = (url as NSURL).resourceSpecifier, !rest.isEmpty,
+              !rest.hasPrefix("//") || url.host()?.isEmpty == false,
+              NSWorkspace.shared.urlForApplication(toOpen: url) != nil
+        else { return nil }
         return url
     }
 }
 
+/// Reports the address typed on every keystroke, or nil.
 final class AddressTextField: NSTextField, NSTextFieldDelegate {
-    var typed: (@MainActor (URL) -> Void)?
+    var typed: (@MainActor (URL?) -> Void)?
 
     var pickedWith: Input? {
         get { focus.asked }
@@ -41,7 +46,7 @@ final class AddressTextField: NSTextField, NSTextFieldDelegate {
 
     /// Cleared when editing ends, so a field returned to is read afresh: a click after a
     /// keyboard session shows no ring, and Tab after a click does.
-    private var focus = Focus()
+    private var focus = KeyboardFocus()
 
     init() {
         super.init(frame: .zero)
@@ -77,7 +82,7 @@ final class AddressTextField: NSTextField, NSTextFieldDelegate {
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        if let url = AddressField.address(from: stringValue) { typed?(url) }
+        typed?(AddressField.address(from: stringValue))
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {

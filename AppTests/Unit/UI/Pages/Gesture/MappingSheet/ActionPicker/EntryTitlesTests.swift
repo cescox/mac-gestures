@@ -12,7 +12,7 @@ import Testing
         let label = copy.label(under: PickerFixture.aqua)
         var keycaps = 0
         label.enumerateAttribute(.attachment, in: NSRange(location: 0, length: label.length)) { value, _, _ in
-            if value != nil { keycaps += 1 }
+            if let image = (value as? NSTextAttachment)?.image, image.size.height > 1 { keycaps += 1 }
         }
         #expect(keycaps == 1)
         #expect(label.string.hasPrefix("Copy"))
@@ -27,7 +27,7 @@ import Testing
         for entry in PickerFixture.groups.flatMap(\.entries) {
             guard let keycap = entry.keycap else { continue }
             let name = (entry.name as NSString).size(withAttributes: [.font: font]).width
-            #expect(stop - ActionPicker.Entry.keycapWidth(for: keycap) - name >= ActionPicker.Entry.gap)
+            #expect(stop - Keycap.width(for: keycap) - name >= ActionPicker.Entry.gap)
         }
     }
 
@@ -91,8 +91,19 @@ import Testing
     @Test func onlyACappedLabelIsDrawnToTruncate() {
         let entry = PickerFixture.groups[0].entries[0]
 
-        #expect(Self.truncation(in: entry.label(capped: true, under: PickerFixture.aqua)) == .byTruncatingTail)
+        #expect(Self.truncation(in: entry.label(capped: true, under: PickerFixture.aqua)) == .byTruncatingMiddle)
         #expect(Self.truncation(in: entry.label(capped: false, under: PickerFixture.aqua)) == nil)
+    }
+
+    /// The paragraph's rule is its first character's, so a label led by an icon or a keycap image
+    /// has to carry the truncation on that too.
+    @Test func aCappedLabelLedByAnIconIsCutInTheMiddleFromItsFirstCharacter() {
+        var entry = ActionPicker.Entry(id: "gone", name: "A Very Long Name", keycap: nil)
+        entry.icon = .warning
+        let label = entry.label(capped: true, under: PickerFixture.aqua)
+
+        let first = label.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
+        #expect(first?.lineBreakMode == .byTruncatingMiddle)
     }
 
     private static func truncation(in text: NSAttributedString) -> NSLineBreakMode? {

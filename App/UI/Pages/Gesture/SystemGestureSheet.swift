@@ -19,13 +19,16 @@ struct SystemGestureSheet: View {
             bound: boundActions[gesture].map(OfferedActions.name(of:)))
     }
 
-    /// Wide enough that the longest instruction breaks into two lines, not three.
-    private static let width: CGFloat = 420
+    /// Matches the action sheet's width, wide enough that the longest instruction wraps to two
+    /// lines.
+    private static let width: CGFloat = MappingSheet.width
 
     var body: some View {
         let copy = copy
-        SheetLayout(title: copy.title, width: Self.width) {
+        GestureSheetLayout(gesture: gesture, width: Self.width) {
             VStack(alignment: .leading, spacing: 12) {
+                Text(copy.title)
+                    .font(.headline)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(copy.leadIn)
                     // Numbers in a column of their own, so a wrapped step keeps its words under its
@@ -57,7 +60,6 @@ struct SystemGestureSheet: View {
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }
-        .multilineTextAlignment(.leading)
         // One named container, so VoiceOver lands on something with a name.
         .accessibilityElement(children: .contain)
         .accessibilityLabel(copy.title)

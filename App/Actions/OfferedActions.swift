@@ -14,16 +14,6 @@ enum OfferedActions {
         /// The kind of action it asks for: the control the row shows beside it once picked. Nil if
         /// none.
         let asks: Action.Kind?
-
-        /// The keycap drawn beside the name; nil rather than empty, so the row leaves no gap.
-        @MainActor
-        var keycap: String? {
-            switch action {
-            case let .keyCombination(combination): combination.symbols.isEmpty ? nil : combination.symbols
-            case let .mediaKey(mediaKey): mediaKey.symbol
-            default: nil
-            }
-        }
     }
 
     /// Entries under one heading; nil where there is none. A missing entry is dropped, not offered
@@ -77,7 +67,7 @@ enum OfferedActions {
                 combination("newTab", name: String(localized: "New Tab", comment: "Action: sends ⌘T."), "t", .command),
                 combination("reopenTab", name: String(localized: "Reopen Tab", comment: "Action: sends ⇧⌘T, which reopens the tab last closed."), "t", [.shift, .command]),
             ]),
-            Group(header: String(localized: "Keys", comment: "Heading over the single-key actions in the action picker."), offers: [
+            Group(header: String(localized: "Keys", comment: "The keys an action presses: the heading over single-key actions such as Escape and Return in the action list, and the title of the row in a gesture's sheet holding the key combination recorder."), offers: [
                 key("escape", name: String(localized: "Escape", comment: "Action: sends the Escape key."), 53),
                 key("return", name: String(localized: "Return", comment: "Action: sends the Return key."), 36),
             ]),
@@ -118,12 +108,24 @@ enum OfferedActions {
         case let .keyCombination(combination): combination.symbols
         case let .modifier(modifier): modifier.name
         case let .runShortcut(name): name
-        // What the Finder calls it: a file name and its displayed name differ when localised.
-        case let .openApp(url): FileManager.default.displayName(atPath: url.path)
-        case let .openURL(url): url.absoluteString
+        // What the Finder calls it, since file name and displayed name differ under localisation.
+        // Gone, the file's name without *.app* is the nearest thing.
+        case let .openApp(url):
+            FileManager.default.fileExists(atPath: url.path)
+                ? FileManager.default.displayName(atPath: url.path)
+                : url.deletingPathExtension().lastPathComponent
+        case let .openURL(url): site(of: url)
         // These are list entries outright, which `OfferedActionsTests` pins.
         case .mediaKey, .middleClick: offer(for: action)!.name
         }
+    }
+
+    /// An address as a person names it: the host without *www.*, and the first path component,
+    /// which tells two pages of one site apart.
+    static func site(of url: URL) -> String {
+        guard var host = url.host() else { return url.absoluteString }
+        if host.hasPrefix("www.") { host.removeFirst(4) }
+        return url.pathComponents.dropFirst().first.map { "\(host)/\($0)" } ?? host
     }
 
 
