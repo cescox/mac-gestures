@@ -10,6 +10,15 @@ public struct Displacement: Equatable, Sendable {
         self.dy = dy
     }
 
+    /// At least one, or the answer is not a number.
+    init(averaging each: [Displacement]) {
+        let count = Double(each.count)
+        self.init(
+            dx: Millimetres(each.reduce(0) { $0 + $1.dx.value } / count),
+            dy: Millimetres(each.reduce(0) { $0 + $1.dy.value } / count)
+        )
+    }
+
     public var distance: Millimetres {
         Millimetres((dx.value * dx.value + dy.value * dy.value).squareRoot())
     }

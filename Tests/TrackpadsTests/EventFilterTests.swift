@@ -1,5 +1,8 @@
+import CoreGraphics
 import Foundation
 import Testing
+
+import Recognition
 
 @testable import Trackpads
 
@@ -11,7 +14,7 @@ import Testing
     private static let momentum: [ScrollPhase] = [.momentumBegan, .momentum, .momentumEnded]
 
     @Test func aScrollThatBeginsUnderAClaimedCountIsDroppedWholeMomentumIncluded() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let beginning = verdicts.drops(.scrollBegan, claimed: true)
         let rest = verdicts.drops(Self.afterTheBeginning + Self.momentum, claimed: false)
@@ -21,7 +24,7 @@ import Testing
     }
 
     @Test func aScrollThatBeginsUnderAnUnclaimedCountPassesWholeEvenIfAThirdFingerLands() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let beginning = verdicts.drops(.scrollBegan, claimed: false)
         let rest = verdicts.drops(Self.afterTheBeginning + Self.momentum, claimed: true)
@@ -31,7 +34,7 @@ import Testing
     }
 
     @Test func aChangeToTheClaimedCountsReachesTheNextScrollNotTheOneUnderWay() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let first = [verdicts.drops(.scrollBegan, claimed: false)]
             + verdicts.drops(Self.afterTheBeginning, claimed: true)
@@ -45,7 +48,7 @@ import Testing
     }
 
     @Test func momentumAfterAPassedScrollPassesAndTheNextScrollIsJudgedAfresh() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let passed = verdicts.drops(Self.scroll + Self.momentum, claimed: false)
         let dropped = verdicts.drops(Self.scroll, claimed: true)
@@ -57,7 +60,7 @@ import Testing
     /// The app was shown that beginning, so it is shown the end too and is not left holding a
     /// scroll it was told had begun.
     @Test func aScrollIsJudgedAgainAtItsBeganOnceEveryFingerHasLanded() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let mayBegin = verdicts.drops(.scrollMayBegin, claimed: false)
         let scroll = verdicts.drops(Self.scroll, claimed: true)
@@ -70,7 +73,7 @@ import Testing
 
     /// An end on its own would be a scroll the app never heard start.
     @Test func aScrollDroppedFromItsFirstEventIsDroppedToItsEnd() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let mayBegin = verdicts.drops(.scrollMayBegin, claimed: true)
         let scroll = verdicts.drops(Self.scroll, claimed: true)
@@ -80,7 +83,7 @@ import Testing
     }
 
     @Test func momentumKeepsItsOwnVerdictWhenTheNextStrokeBeginsUnderIt() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let scroll = verdicts.drops(Self.scroll, claimed: true)
         let momentumBegan = verdicts.drops(.momentumBegan, claimed: true)
@@ -96,7 +99,7 @@ import Testing
     }
 
     @Test func aTouchThatComesToNothingNeitherFreesTheMomentumNorTheMomentumResumedAfterIt() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         _ = verdicts.drops(Self.scroll, claimed: true)
         _ = verdicts.drops(.momentumBegan, claimed: true)
@@ -109,7 +112,7 @@ import Testing
     }
 
     @Test func anEventWithNoPhasePassesWhateverIsOnTheGlass() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         let wheel = verdicts.drops(.none, claimed: true)
 
@@ -119,12 +122,12 @@ import Testing
     /// Momentum arriving first passes: a glide it rejoins mid-way belongs to a stroke it never saw.
     @Test func aReenabledTapJudgesTheScrollAfreshAtTheEventItRejoins() {
         // Shown, and the tap on because a third finger has landed since.
-        var takenAtTheRejoin = EventFilter.Verdicts(claimed: [3])
+        var takenAtTheRejoin = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
         _ = takenAtTheRejoin.drops(.scrollBegan, claimed: false)
         _ = takenAtTheRejoin.drops(.scrolling, claimed: true)
-        var shownAtTheRejoin = EventFilter.Verdicts(claimed: [3])
+        var shownAtTheRejoin = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
         _ = shownAtTheRejoin.drops(.scrollBegan, claimed: true)
-        var coasting = EventFilter.Verdicts(claimed: [3])
+        var coasting = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
         _ = coasting.drops(Self.scroll, claimed: true)
 
         takenAtTheRejoin.tapReenabled()
@@ -144,17 +147,17 @@ import Testing
     @Test func nothingClaimedWantsNoTapWhateverIsDown() {
         var verdicts = EventFilter.Verdicts()
 
-        verdicts.touchesDown = 3
+        verdicts.handFingers = 3
 
         #expect(!verdicts.wantsTheTap)
     }
 
     @Test func aClaimedCountWantsTheTapOnlyWhileItIsDown() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
-        verdicts.touchesDown = 2
+        verdicts.handFingers = 2
         let underTwo = verdicts.wantsTheTap
-        verdicts.touchesDown = 3
+        verdicts.handFingers = 3
 
         #expect(!underTwo)
         #expect(verdicts.wantsTheTap)
@@ -162,18 +165,18 @@ import Testing
 
     @Test func claimingTheCountAlreadyDownWantsTheTapAtOnce() {
         var verdicts = EventFilter.Verdicts()
-        verdicts.touchesDown = 3
+        verdicts.handFingers = 3
 
-        verdicts.claimed = [3]
+        verdicts.claims.scrolls = [3]
 
         #expect(verdicts.wantsTheTap)
     }
 
     @Test func aTakenScrollIsHeldUntilTheNextScrollMovesThePage() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         _ = verdicts.drops(Self.scroll, claimed: true)
-        verdicts.touchesDown = 0
+        verdicts.handFingers = 0
         let betweenStrokeAndMomentum = verdicts.wantsTheTap
         _ = verdicts.drops(Self.momentum, claimed: false)
         // macOS may resume the momentum after a touch that comes to nothing, so it is still held.
@@ -186,7 +189,7 @@ import Testing
     }
 
     @Test func aShownScrollTakesNothing() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
 
         _ = verdicts.drops(Self.scroll + Self.momentum, claimed: false)
 
@@ -196,17 +199,17 @@ import Testing
     /// Every scroll event while the tap is off reaches the app and none reaches this, so a scroll
     /// rejoined later has been the app's from its beginning.
     @Test func aTapSwitchedOffRejoinsTheScrollUnderWayAsTheApps() {
-        var verdicts = EventFilter.Verdicts(claimed: [3])
-        verdicts.touchesDown = 3
+        var verdicts = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
+        verdicts.handFingers = 3
 
-        verdicts.touchesDown = 0
+        verdicts.handFingers = 0
         let rejoined = verdicts.drops([.scrolling, .scrollEnded], claimed: true)
 
         #expect(rejoined == [false, false])
     }
 
     @Test func aScrollUnderWayWhileTheTapWasOffStaysTheApps() {
-        var verdicts = EventFilter.Verdicts.unwatched(claimed: [3])
+        var verdicts = EventFilter.Verdicts.unwatched(claims: Claims(scrolls: [3]))
 
         let rest = verdicts.drops([.scrolling, .scrolling, .scrollEnded], claimed: true)
 
@@ -214,7 +217,7 @@ import Testing
     }
 
     @Test func aScrollWhoseMayBeginWentPastIsTakenAndItsEndShown() {
-        var verdicts = EventFilter.Verdicts.unwatched(claimed: [3])
+        var verdicts = EventFilter.Verdicts.unwatched(claims: Claims(scrolls: [3]))
 
         let scroll = verdicts.drops(Self.scroll, claimed: true)
 
@@ -222,7 +225,7 @@ import Testing
     }
 
     @Test func aScrollSeenFromItsMayBeginIsTakenWhole() {
-        var verdicts = EventFilter.Verdicts.unwatched(claimed: [3])
+        var verdicts = EventFilter.Verdicts.unwatched(claims: Claims(scrolls: [3]))
 
         let scroll = verdicts.drops([.scrollMayBegin] + Self.scroll, claimed: true)
 
@@ -230,28 +233,209 @@ import Testing
     }
 }
 
+/// The count is read when the button goes down and never again.
+@Suite struct EventFilterPressTests {
+    @Test func aPressPassesWhenNoCountIsClaimed() {
+        var verdicts = EventFilter.Verdicts()
+
+        let press = verdicts.drops([.down, .dragged, .up], fingers: 3)
+
+        #expect(press == [false, false, false])
+        #expect(!verdicts.wantsTheTap)
+    }
+
+    @Test func aPressUnderAClaimedCountIsTakenWholeAndTheNextIsJudgedAfresh() {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        let taken = verdicts.drops([.down, .dragged, .up], fingers: 3)
+        let next = verdicts.drops([.down, .up], fingers: 2)
+
+        #expect(taken == [true, true, true])
+        #expect(next == [false, false])
+    }
+
+    @Test(arguments: [4, 5])
+    func aPressUnderAnUnclaimedCountPasses(_ fingers: Int) {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        let press = verdicts.drops([.down, .up], fingers: fingers)
+
+        #expect(press == [false, false])
+    }
+
+    /// The mouse button is never taken: a press with one or two fingers is pointing or
+    /// tap-to-click.
+    @Test(arguments: [1, 2])
+    func aPressWithFewerFingersThanAClickPassesWhateverIsClaimed(_ fingers: Int) {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [1, 2, 3]))
+
+        let press = verdicts.drops([.down, .dragged, .up], fingers: fingers)
+
+        #expect(press == [false, false, false])
+    }
+
+    @Test func aFingerLiftingBeforeTheReleaseDoesNotLetTheReleaseThrough() {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        let press = verdicts.drops(.down, fingers: 3)
+        let release = verdicts.drops(.up, fingers: 0)
+
+        #expect(press)
+        #expect(release)
+    }
+
+    /// An app handed a release it saw no press for is left holding a stray event.
+    @Test func clearingTheBindingRestoresTheNextPressAndNeverTheOneUnderWay() {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        let press = verdicts.drops(.down, fingers: 3)
+        verdicts.claims.clicks = []
+        let release = verdicts.drops(.up, fingers: 3)
+        let next = verdicts.drops([.down, .up], fingers: 3)
+
+        #expect(press)
+        #expect(release)
+        #expect(next == [false, false])
+    }
+
+    @Test func bindingMidPressLeavesThePressUnderWayTheApps() {
+        var verdicts = EventFilter.Verdicts()
+
+        let press = verdicts.drops(.down, fingers: 3)
+        verdicts.claims.clicks = [3]
+        let release = verdicts.drops(.up, fingers: 3)
+
+        #expect(!press)
+        #expect(!release)
+    }
+
+    @Test func aScrollClaimTakesNoPressAndAPressClaimTakesNoScroll() {
+        var scrolling = EventFilter.Verdicts(claims: Claims(scrolls: [3]))
+        var pressing = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        let press = scrolling.drops(.down, fingers: 3)
+        pressing.handFingers = 3
+        let scroll = pressing.drops(.scrollBegan)
+
+        #expect(!press)
+        #expect(!scroll)
+    }
+
+    // MARK: - Watching only while it can matter
+
+    @Test func aClaimedCountWantsTheTapOnlyWhileItIsDown() {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        verdicts.handFingers = 2
+        let underTwo = verdicts.wantsTheTap
+        verdicts.handFingers = 3
+
+        #expect(!underTwo)
+        #expect(verdicts.wantsTheTap)
+    }
+
+    /// A taken press keeps the tap on until its release, which has to be dropped too.
+    @Test func aTakenPressHoldsTheTapUntilItsRelease() {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        _ = verdicts.drops(.down, fingers: 3)
+        verdicts.handFingers = 0
+        let afterTheFingers = verdicts.wantsTheTap
+        _ = verdicts.drops(.up, fingers: 0)
+
+        #expect(afterTheFingers)
+        #expect(!verdicts.wantsTheTap)
+    }
+
+    @Test func aReenabledTapForgetsThePressUnderWay() {
+        var verdicts = EventFilter.Verdicts(claims: Claims(clicks: [3]))
+
+        _ = verdicts.drops(.down, fingers: 3)
+        verdicts.tapReenabled()
+        let release = verdicts.drops(.up, fingers: 3)
+
+        #expect(!release)
+    }
+}
+
 @Suite @MainActor struct EventFilterTapTests {
-    @Test func stoppingForgetsTheGlassAndKeepsTheClaimedCounts() {
+    @Test func stoppingForgetsTheGlassAndKeepsTheClaims() {
         let filter = EventFilter()
-        filter.claimed = [3]
-        filter.touchesDown = 3
+        let claims = Claims(scrolls: [3], clicks: [4])
+        filter.claims = claims
+        filter.handFingers = 3
 
         filter.stop()
         let afterTheStop = filter.verdicts.wantsTheTap
-        filter.touchesDown = 3
+        filter.handFingers = 3
 
         #expect(!afterTheStop)
+        #expect(filter.claims == claims)
         #expect(filter.verdicts.wantsTheTap)
+    }
+
+    /// The owner is told of a press once as the button goes down, and of the release once, never
+    /// for the drags a taken press brings.
+    @Test func aTakenPressIsToldOnceAtItsDownAndOnceAtItsRelease() throws {
+        let filter = EventFilter()
+        filter.claims = Claims(clicks: [3])
+        var pressed = 0
+        var released = 0
+        func drops(_ type: CGEventType) throws -> Bool {
+            filter.drops(
+                try Self.event(type), pressed: { _ in pressed += 1 },
+                released: { _ in released += 1 })
+        }
+
+        filter.handFingers = 3
+        let taken = try [CGEventType.leftMouseDown, .leftMouseDragged, .leftMouseUp].map(drops)
+        filter.handFingers = 4
+        let passed = try [CGEventType.leftMouseDown, .leftMouseUp].map(drops)
+
+        #expect(taken == [true, true, true])
+        #expect(passed == [false, false])
+        #expect(pressed == 1)
+        #expect(released == 1)
+    }
+
+    @Test func aTakenPressIsToldWithWhatTheEventStates() throws {
+        let filter = EventFilter()
+        filter.claims = Claims(clicks: [3])
+        filter.handFingers = 3
+        let event = try Self.event(.leftMouseDown)
+        event.setIntegerValueField(.mouseEventClickState, value: 2)
+        var told: [Press] = []
+
+        _ = filter.drops(event, pressed: { told.append($0) }, released: { _ in })
+
+        #expect(told.map(\.button) == [0])
+        #expect(told.map(\.clicks) == [2])
+    }
+
+    private static func event(_ type: CGEventType) throws -> CGEvent {
+        try #require(CGEvent(
+            mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: .left))
     }
 }
 
 extension EventFilter.Verdicts {
     fileprivate mutating func drops(_ phase: ScrollPhase, claimed: Bool) -> Bool {
-        touchesDown = claimed ? 3 : 2
+        handFingers = claimed ? 3 : 2
         return drops(phase)
     }
 
     fileprivate mutating func drops(_ phases: [ScrollPhase], claimed: Bool) -> [Bool] {
         phases.map { drops($0, claimed: claimed) }
+    }
+}
+
+extension EventFilter.Verdicts {
+    fileprivate mutating func drops(_ press: PressPhase, fingers: Int) -> Bool {
+        handFingers = fingers
+        return drops(press)
+    }
+
+    fileprivate mutating func drops(_ presses: [PressPhase], fingers: Int) -> [Bool] {
+        presses.map { drops($0, fingers: fingers) }
     }
 }

@@ -18,7 +18,10 @@ struct Domains {
     }
 
     func turnOn(_ option: SystemOption) {
-        trackpad.defaults.set(option.onValue, forKey: option.key)
+        switch option.onValue {
+        case let .number(number): trackpad.defaults.set(number, forKey: option.key)
+        case let .bool(isOn): trackpad.defaults.set(isOn, forKey: option.key)
+        }
         if let dockSwitch = option.dockSwitch {
             dock.defaults.set(true, forKey: dockSwitch.key)
         }

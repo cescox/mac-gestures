@@ -18,11 +18,30 @@ import Testing
         SystemGestureCopy(option: option, fingers: fingers, partner: partner, bound: bound)
     }
 
+    /// Three Finger Drag is not in the Trackpad pane, so the path goes through Accessibility. What
+    /// is bound is kept, like any other.
+    @Test func threeFingerDragIsSentToAccessibilityNotTheTrackpadPane() {
+        let drag = copy(.threeFingerDrag, on: 3, bound: "Middle Click")
+
+        #expect(drag.steps[0].text.contains("Accessibility › Pointer Control"))
+        #expect(!drag.steps[0].text.contains("Trackpad ›"))
+        #expect(drag.steps[0].text.contains("Trackpad Options"))
+        #expect(drag.steps[1].text.contains("Use trackpad for dragging"))
+        #expect(drag.steps[1].text.contains("Dragging style"))
+        #expect(drag.steps[1].text.contains("Three Finger Drag"))
+        #expect(drag.waiting?.contains("Middle Click") == true)
+        // One sheet for the click and every swipe: its words cover both, whichever row opened it.
+        #expect(drag.title.contains("clicks and swipes"))
+        #expect(drag.why.contains("click or swipe"))
+    }
+
     /// Every swipe option takes its finger count and every count above it, so on the Four and Five
     /// Fingers pages the other count frees nothing: the instruction is Off alone.
     @Test(arguments: [4, 5])
     func onMoreFingersThanTheChoiceOnlyOffIsOffered(fingers: Int) {
-        let swipeOptions = SystemOption.allCases.filter { $0 != .lookUp && $0 != .pagesWithThreeFingers }
+        let swipeOptions = SystemOption.allCases.filter {
+            $0 != .lookUp && $0 != .pagesWithThreeFingers && $0 != .threeFingerDrag
+        }
         let alone = swipeOptions.map { copy($0, on: fingers) }
         let together = Self.pairs.flatMap { [copy($0, on: fingers, with: $1), copy($1, on: fingers, with: $0)] }
         for copy in alone + together {

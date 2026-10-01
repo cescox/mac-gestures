@@ -61,6 +61,10 @@ private func tap(
 }
 
 @Suite @MainActor struct TrackpadMonitorTests {
+    private static let aPress = Press(at: 0.01, button: 0, clicks: 1, flags: 0)
+
+    private static let pastTheDrift = 20 + Thresholds().drift.value + 4
+
     private func watching(
         clock: HandWoundClock = HandWoundClock(), thresholds: Thresholds = Thresholds()
     ) -> (TrackpadMonitor, HandWoundClock, () -> [Outcome]) {
@@ -101,15 +105,15 @@ private func tap(
 
     /// A report is one trackpad's, so the next report replaces the count whichever trackpad sends
     /// it.
-    @Test func eachReportTellsTheFilterHowManyTouchesItLeftDown() {
+    @Test func eachReportTellsTheFilterHowManyFingersItLeftDown() {
         let (monitor, _, _) = watching()
 
         monitor.reported([down(1), down(2), up(3)], at: 0)
-        let first = monitor.filter.touchesDown
+        let first = monitor.filter.handFingers
         monitor.reported([down(4, on: 2)], at: 0.010)
 
         #expect(first == 2)
-        #expect(monitor.filter.touchesDown == 1)
+        #expect(monitor.filter.handFingers == 1)
     }
 
     @Test func theTimersReadLeavesTheCountAlone() {
@@ -118,7 +122,30 @@ private func tap(
         monitor.reported([down(1), down(2), down(3)], at: 0)
         monitor.read([], at: 1)
 
-        #expect(monitor.filter.touchesDown == 3)
+        #expect(monitor.filter.handFingers == 3)
+    }
+
+    /// Time passing can take a hand off the glass: the filter must hear it then, or it would hold a
+    /// gone hand, tap on, and take the next press of any button as that hand's click.
+    @Test func aHandOnATrackpadThatLeftIsTakenOffTheFilterOnceTheEngineLetsItGo() {
+        let (monitor, timer, _) = watching()
+
+        monitor.reported([down(1, on: 2), down(2, on: 2), down(3, on: 2)], at: 0)
+        monitor.heard(.trackpadLeft)
+        while timer.setFor != nil { timer.fire() }
+
+        #expect(monitor.filter.handFingers == 0)
+    }
+
+    /// A timer's read never raises the count: only a report can say fingers are down.
+    @Test func aTimersReadNeverRaisesTheCount() {
+        let (monitor, _, _) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.heard(.tapReenabled)
+        monitor.read([], at: 0.010)
+
+        #expect(monitor.filter.handFingers == 0)
     }
 
     @Test func aGapInTheStreamZeroesTheCount() {
@@ -127,7 +154,17 @@ private func tap(
         monitor.reported([down(1), down(2)], at: 0)
         monitor.heard(.tapReenabled)
 
-        #expect(monitor.filter.touchesDown == 0)
+        #expect(monitor.filter.handFingers == 0)
+    }
+
+    /// A thumb resting since before the fingers landed is no part of what scrolled or pressed.
+    @Test func eachReportTellsTheFilterTheHandThatLandedLast() {
+        let (monitor, _, _) = watching()
+
+        monitor.reported([down(1)], at: 0)
+        monitor.reported([down(1), down(2), down(3), down(4)], at: 1)
+
+        #expect(monitor.filter.handFingers == 3)
     }
 
     @Test func everyOutcomeReachesTheReport() async {
@@ -158,6 +195,152 @@ private func tap(
 
         #expect(outcomes().taps.count == 2)
         #expect(outcomes().fired == [Gesture.taps(fingers: 3, count: 2)])
+    }
+
+    // MARK: - A press the filter took
+
+    /// Gives up the main actor until a click is reported, bounded so a missing click fails the test
+    /// instead of hanging it.
+    private static func untilAClickIsReported(in outcomes: () -> [Outcome]) async {
+        for _ in 0 ..< 100 {
+            if outcomes().fired.contains(where: { $0.kind == .click }) { return }
+            await Task.yield()
+        }
+    }
+
+    @Test func aPressIsReportedAsAClickOfThatManyFingersAtItsRelease() async {
+        let (monitor, _, outcomes) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        await Self.untilAClickIsReported(in: outcomes)
+        #expect(outcomes().isEmpty)
+
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().fired == [Gesture.click(fingers: 3)])
+    }
+
+    /// A slid press is no click, as a button does nothing when the pointer leaves it before
+    /// release.
+    @Test func aPressWhoseFingersSlidWhileItWasHeldReportsNothingAtItsRelease() async {
+        let (monitor, _, outcomes) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        monitor.reported((1 ... 3).map { down($0, at: Self.pastTheDrift) }, at: 0.2)
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().isEmpty)
+    }
+
+    /// The engine keeps the slide after the strokes have settled away.
+    @Test func aSlideIsRememberedAfterTheFingersHaveLifted() async {
+        let (monitor, timer, outcomes) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        monitor.reported((1 ... 3).map { down($0, at: Self.pastTheDrift) }, at: 0.2)
+        monitor.reported((1 ... 3).map { up($0, at: Self.pastTheDrift) }, at: 0.3)
+        while timer.setFor != nil { timer.fire() }
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().isEmpty)
+    }
+
+    @Test func aPressAfterASlidPressIsAClickAgain() async {
+        let (monitor, _, outcomes) = watching()
+        let slid = (1 ... 3).map { down($0, at: Self.pastTheDrift) }
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        monitor.reported(slid, at: 0.2)
+        monitor.released(at: 0.3)
+        monitor.pressed(Self.aPress)
+        monitor.reported(slid, at: 0.35)
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().fired == [Gesture.click(fingers: 3)])
+    }
+
+    /// The fingers of a click lift inside the tap window and would be a tap had the engine not been
+    /// told.
+    @Test func theStrokeOfAClickNeverAlsoBecomesATap() async {
+        let (monitor, timer, outcomes) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        monitor.reported([up(1), up(2), up(3)], at: 0.070)
+        while timer.setFor != nil { timer.fire() }
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().count == 1)
+        #expect(outcomes().fired == [Gesture.click(fingers: 3)])
+    }
+
+    /// Waited for as a reported press is, so a report queued by mistake would be seen.
+    @Test func aPressBeforeTheFirstReportIsNotReported() async {
+        let (monitor, _, outcomes) = watching()
+
+        monitor.pressed(Self.aPress)
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().isEmpty)
+    }
+
+    @Test func aReleaseWithNoPressHeldIsNotReported() async {
+        let (monitor, _, outcomes) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.released(at: 0.4)
+        await Self.untilAClickIsReported(in: outcomes)
+
+        #expect(outcomes().isEmpty)
+    }
+
+    /// The sensor tells the engine of every press, so an unbound click's fingers are never a tap.
+    @Test func aPressWithAHandOfThreeIsNeverATapWhetherOrNotAClickIsBound() {
+        let (monitor, timer, outcomes) = watching()
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        monitor.reported([up(1), up(2), up(3)], at: 0.070)
+        while timer.setFor != nil { timer.fire() }
+
+        #expect(outcomes().isEmpty)
+    }
+
+    /// The sensor hears the presses nothing took and the filter those it did; a recording needs
+    /// both.
+    @Test func everyPressIsHandedOnWhichPathItArrivedBy() async {
+        var heard: [Press] = []
+        let monitor = TrackpadMonitor(
+            thresholds: Thresholds(), clock: HandWoundClock(),
+            pressed: { heard.append($0) }, report: { _ in }
+        )
+        let other = Press(at: 0.5, button: 0, clicks: 2, flags: 0)
+
+        monitor.reported([down(1), down(2), down(3)], at: 0)
+        monitor.pressed(Self.aPress)
+        monitor.pressed(other)
+
+        #expect(heard == [Self.aPress, other])
+    }
+
+    @Test func theClaimsReachTheFilter() {
+        let (monitor, _, _) = watching()
+        let claims = Claims(scrolls: [3], clicks: [4, 5])
+
+        monitor.set(claims: claims)
+
+        #expect(monitor.claims == claims)
+        #expect(monitor.filter.claims == claims)
     }
 
     @Test func theTimerIsWoundForTheDeadlineLessTheReadThatMovedIt() throws {

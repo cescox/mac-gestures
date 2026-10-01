@@ -1,8 +1,8 @@
 import enum Recognition.Direction
 import enum Recognition.Gesture
 
-/// What the product lets someone bind an action to: which finger counts, how many taps deep, and
-/// which ways a swipe may go — laid out for a page as boxes of rows.
+/// What the product lets someone bind an action to: which finger counts, how many taps deep, which
+/// ways a swipe may go, and the click — laid out for a page as boxes of rows.
 ///
 /// The engine decides none of this: a gesture outside the offer finds nothing to run.
 enum OfferedGestures {
@@ -31,9 +31,11 @@ enum OfferedGestures {
         }
     }
 
-    /// The boxes of one finger count's page, in drawn order: the taps, then the swipes.
+    /// The boxes of one finger count's page in drawing order: the click, then the taps, then the
+    /// swipes.
     static func boxes(fingers: Int) -> [Box] {
         [
+            Box(kind: .click, gestures: [.click(fingers: fingers)]),
             Box(kind: .taps, gestures: tapCounts.map { .taps(fingers: fingers, count: $0) }),
             Box(kind: .swipe, gestures: directions.map { .swipe(fingers: fingers, $0) }),
         ]

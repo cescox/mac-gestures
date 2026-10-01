@@ -6,15 +6,15 @@ public extension Recording {
     /// mark is what the engine concluded when the file was made, so it is never read: replaying it
     /// would hand the engine its own answers.
     enum Reader {
-        public struct Event {
-            public let readings: [Reading]
-            public let at: Instant
+        public enum Event {
+            case report([Reading], at: Instant)
+            case press(Press)
         }
 
         /// What a file can hold that cannot be replayed. Skipping any would be a silent miscount,
         /// so each stops the run.
         public enum Unreadable: Error {
-            /// A line that is none of the three shapes. Skipping it would replay what is left as if
+            /// A line that is none of the four shapes. Skipping it would replay what is left as if
             /// nothing had been lost, and a silence scores as a pass.
             case line(Int)
             case unstatedTrackpad(Int)
@@ -42,10 +42,15 @@ public extension Recording {
                     guard let size = sizes[report.trackpad] else {
                         throw Unreadable.unstatedTrackpad(report.trackpad)
                     }
-                    events.append(Event(
-                        readings: try report.touches.map { try reading($0, on: report.trackpad, size) },
+                    events.append(.report(
+                        try report.touches.map { try reading($0, on: report.trackpad, size) },
                         at: Instant(report.at)
                     ))
+                case let .press(press):
+                    events.append(.press(Press(
+                        at: Instant(press.at), button: press.button, clicks: press.clicks,
+                        flags: press.flags
+                    )))
                 case .mark:
                     break
                 }

@@ -1,6 +1,6 @@
 # Gestures
 
-Gestures turns a tap or a swipe on your Mac's trackpad into an action you chose. Tap with three, four or five fingers, once, twice or three times, or swipe with them left, right, up or down, and it runs whatever you assigned to that gesture: any keyboard shortcut, a single key or modifier on its own, a media key, a middle click, one of your Shortcuts, an app, or a web address.
+Gestures turns a tap, a swipe or a click on your Mac's trackpad into an action you chose. Make it with three, four or five fingers and it runs whatever you assigned to that gesture: any keyboard shortcut, a single key or modifier on its own, a media key, a middle click, one of your Shortcuts, an app, or a web address.
 
 It sits in the menu bar with no Dock icon, and it is set up in one window shaped like System Settings. Nothing is bound on a fresh install; a resting palm or a parked thumb is never a tap. Built-in trackpad or Magic Trackpad, macOS 14 or later.
 

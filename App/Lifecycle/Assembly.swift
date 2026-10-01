@@ -79,6 +79,7 @@ final class Assembly {
                 log?.report(samples, at: time)
                 summary?.record(samples)
             },
+            pressed: { press in recording?.take(press) },
             notice: { notice in
                 log?.report(notice)
                 summary?.record(notice)
@@ -120,7 +121,9 @@ final class Assembly {
         // Last, because each watch takes the assembly whole. Claimed counts are told to the monitor
         // before `start()` attempts the tap, and whenever they move.
         onEveryChange(self) { assembly in
-            assembly.trackpadMonitor.set(claimed: assembly.boundActions.claimed)
+            let bound = assembly.boundActions
+            assembly.trackpadMonitor.set(
+                claims: Claims(scrolls: bound.claimedScrolls, clicks: bound.claimedClicks))
         }
     }
 

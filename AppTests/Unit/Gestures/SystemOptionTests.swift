@@ -1,6 +1,9 @@
+import enum Recognition.Direction
+import enum Recognition.Gesture
 import Testing
 
-/// Which choice of an option's row, other than Off, frees a gesture of a given finger count.
+/// What each option takes, which choice of its row other than Off frees a gesture, and where it is
+/// changed.
 @Suite struct SystemOptionTests {
     @Test(arguments: 3...5)
     func lookUpAndPagesAnswerTheirChoiceForAnyCount(fingers: Int) {
@@ -23,10 +26,38 @@ import Testing
         }
     }
 
+    /// Three fingers moving drag what is under the pointer, so no tap and nothing of four or five.
+    @Test func threeFingerDragTakesTheThreeFingerClickAndEveryThreeFingerSwipe() {
+        let drag = SystemOption.threeFingerDrag
+
+        #expect(drag.takes(.click(fingers: 3)))
+        for direction in Direction.allCases {
+            #expect(drag.takes(.swipe(fingers: 3, direction)), "\(direction)")
+            #expect(!drag.takes(.swipe(fingers: 4, direction)), "\(direction)")
+        }
+        #expect(!drag.takes(.click(fingers: 4)))
+        #expect(!drag.takes(.taps(fingers: 3, count: 1)))
+    }
+
+    /// Every other choice frees the click, so none is offered singly: the sheet says "anything
+    /// but".
+    @Test(arguments: 3...5)
+    func threeFingerDragAnswersNoSingleChoice(fingers: Int) {
+        #expect(SystemOption.threeFingerDrag.otherChoice(freeing: fingers) == nil)
+    }
+
     @Test(arguments: 3...5)
     func theFourFingerSwipeOptionsAnswerNothingButOff(fingers: Int) {
         for option in [SystemOption.spacesWithFourFingers, .missionControlWithFourFingers, .appExposeWithFourFingers] {
             #expect(option.otherChoice(freeing: fingers) == nil, "\(option) on \(fingers)")
         }
+    }
+
+    /// Each link opens the tab or page the option sits on, by an anchor macOS answers to.
+    @Test func eachOptionsLinkOpensWhereItSits() {
+        let prefix = "x-apple.systempreferences:"
+        #expect(SystemOption.lookUp.location.url.absoluteString == prefix + "com.apple.preference.trackpad?PointAndClick")
+        #expect(SystemOption.spacesWithThreeFingers.location.url.absoluteString == prefix + "com.apple.preference.trackpad?MoreGestures")
+        #expect(SystemOption.threeFingerDrag.location.url.absoluteString == prefix + "com.apple.preference.universalaccess?PointerControl")
     }
 }

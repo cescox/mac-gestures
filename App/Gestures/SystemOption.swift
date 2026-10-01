@@ -9,6 +9,8 @@ enum SystemOption: CaseIterable, Sendable {
     /// *Look up & data detectors*, set to *Tap with Three Fingers*. macOS also moves it itself, so
     /// it is watched, not checked at bind time.
     case lookUp
+    /// *Dragging style*, set to *Three Finger Drag* in Accessibility › Pointer Control.
+    case threeFingerDrag
     /// *Swipe between pages*, set to *Swipe with Three Fingers* or *Swipe with Two or Three
     /// Fingers*, which write the same value.
     case pagesWithThreeFingers
@@ -31,6 +33,7 @@ enum SystemOption: CaseIterable, Sendable {
     var key: String {
         switch self {
         case .lookUp: "TrackpadThreeFingerTapGesture"
+        case .threeFingerDrag: "TrackpadThreeFingerDrag"
         case .pagesWithThreeFingers, .spacesWithThreeFingers: "TrackpadThreeFingerHorizSwipeGesture"
         case .spacesWithFourFingers: "TrackpadFourFingerHorizSwipeGesture"
         case .missionControlWithThreeFingers, .appExposeWithThreeFingers: "TrackpadThreeFingerVertSwipeGesture"
@@ -38,12 +41,19 @@ enum SystemOption: CaseIterable, Sendable {
         }
     }
 
-    /// Two options sharing a key at different values are two: the three-finger horizontal key is
-    /// *pages* at one and *spaces* at two.
-    var onValue: Int {
+    /// What a trackpad key holds. A bool and 1 are different values, though `defaults read` prints
+    /// both alike.
+    enum Value: Equatable, Sendable {
+        case number(Int)
+        case bool(Bool)
+    }
+
+    /// The value under which the option is on; options sharing a key differ by it.
+    var onValue: Value {
         switch self {
-        case .pagesWithThreeFingers: 1
-        default: 2
+        case .threeFingerDrag: .bool(true)
+        case .pagesWithThreeFingers: .number(1)
+        default: .number(2)
         }
     }
 
@@ -67,6 +77,10 @@ enum SystemOption: CaseIterable, Sendable {
     func takes(_ gesture: Gesture) -> Bool {
         switch self {
         case .lookUp: gesture.isTap(fingers: 3)
+        // Three fingers moving are the drag.
+        case .threeFingerDrag:
+            gesture == .click(fingers: 3)
+                || gesture.isSwipe(fingers: 3...3, in: Set(Direction.allCases))
         // Four fingers under this choice scroll rather than go back.
         case .pagesWithThreeFingers: gesture.isSwipe(fingers: 3...3, in: [.left, .right])
         case .spacesWithThreeFingers: gesture.isSwipe(fingers: 3..., in: [.left, .right])
@@ -75,6 +89,69 @@ enum SystemOption: CaseIterable, Sendable {
         case .appExposeWithThreeFingers: gesture.isSwipe(fingers: 3..., in: [.down])
         case .missionControlWithFourFingers: gesture.isSwipe(fingers: 4..., in: [.up])
         case .appExposeWithFourFingers: gesture.isSwipe(fingers: 4..., in: [.down])
+        }
+    }
+
+    /// Where in System Settings an option is changed. Every anchor must be one macOS answers to: an
+    /// unknown one opens the pane wherever it was left.
+    enum Location: Sendable {
+        /// The Trackpad pane's Point & Click tab, where Look up is.
+        case pointAndClick
+        /// The Trackpad pane's More Gestures tab, where every swipe option is.
+        case moreGestures
+        /// Accessibility's Pointer Control, which holds Three Finger Drag.
+        case pointerControl
+
+        var url: URL {
+            switch self {
+            case .pointAndClick:
+                SystemSettings.link(to: "com.apple.preference.trackpad?PointAndClick")
+            case .moreGestures:
+                SystemSettings.link(to: "com.apple.preference.trackpad?MoreGestures")
+            case .pointerControl:
+                SystemSettings.link(to: "com.apple.preference.universalaccess?PointerControl")
+            }
+        }
+
+        var name: String {
+            switch self {
+            case .pointAndClick:
+                String(
+                    localized: "Point & Click",
+                    comment: """
+                        The tab of the Trackpad pane that Look up & data detectors sits on, named \
+                        in the sheet behind a gesture page's note, on the path to the setting. \
+                        Must match System Settings › Trackpad in this language: the Trackpad \
+                        extension's string Point & Click.
+                        """)
+            case .moreGestures:
+                String(
+                    localized: "More Gestures",
+                    comment: """
+                        The tab of the Trackpad pane that the swipe options sit on, named in the \
+                        sheet behind a gesture page's note, on the path to the setting. Must \
+                        match System Settings › Trackpad in this language: the Trackpad \
+                        extension's string More Gestures.
+                        """)
+            case .pointerControl:
+                String(
+                    localized: "Pointer Control",
+                    comment: """
+                        The page of the Accessibility pane that Three Finger Drag sits under, \
+                        named in the sheet behind the Three Fingers page's Click and swipe rows, \
+                        on the path to the setting. Must match System Settings › Accessibility in \
+                        this language: the Accessibility extension's search term \
+                        AX_FEATURE_POINTERCONTROL.
+                        """)
+            }
+        }
+    }
+
+    var location: Location {
+        switch self {
+        case .lookUp: .pointAndClick
+        case .threeFingerDrag: .pointerControl
+        default: .moreGestures
         }
     }
 
@@ -90,6 +167,17 @@ enum SystemOption: CaseIterable, Sendable {
                     the sheet behind the Three Fingers page's note and in the log line for a tap \
                     withheld for it. Must match System Settings › Trackpad › Point & Click in this \
                     language: the Trackpad extension's string GNAME_LOOKUP.
+                    """)
+        case .threeFingerDrag:
+            String(
+                localized: "Three Finger Drag",
+                comment: """
+                    The macOS accessibility choice that makes three fingers moving drag things, \
+                    named in the sheet behind the Three Fingers page's Click and swipe rows and in \
+                    the log line for a click or swipe withheld for it. Must match the choice of \
+                    the Dragging style pop-up behind System Settings › Accessibility › Pointer \
+                    Control › Trackpad Options… in this language: the Accessibility extension's \
+                    string pointerControl.trackpadOptions.draggingStyle.threeFinger.
                     """)
         case .pagesWithThreeFingers:
             String(
@@ -133,30 +221,6 @@ enum SystemOption: CaseIterable, Sendable {
         }
     }
 
-    /// The heading it sits under in the Trackpad pane. A link reaches the pane and no deeper.
-    var heading: String {
-        switch self {
-        case .lookUp:
-            String(
-                localized: "Point & Click",
-                comment: """
-                    The heading of the Trackpad pane that Look up & data detectors sits under, \
-                    named in the sheet behind a gesture page's note, on the path to the setting. \
-                    Must match System Settings › Trackpad in this language: the Trackpad \
-                    extension's string Point & Click.
-                    """)
-        default:
-            String(
-                localized: "More Gestures",
-                comment: """
-                    The heading of the Trackpad pane that the swipe options sit under, named in \
-                    the sheet behind a gesture page's note, on the path to the setting. Must match \
-                    System Settings › Trackpad in this language: the Trackpad extension's string \
-                    More Gestures.
-                    """)
-        }
-    }
-
     /// The choice of the option's row, other than Off, under which macOS lets go of a gesture of
     /// `fingers`, or nil where only Off frees it. A swipe option's four-finger choice takes four
     /// and five as well, so it frees three alone.
@@ -171,6 +235,9 @@ enum SystemOption: CaseIterable, Sendable {
                     in System Settings › Trackpad › Point & Click in this language: the Trackpad \
                     extension's string GNAME_LOOKUP_FORCECLICK.
                     """)
+        // Every other dragging style frees it, which no single name says.
+        case .threeFingerDrag:
+            nil
         case .pagesWithThreeFingers:
             String(
                 localized: "Scroll Left or Right with Two Fingers",

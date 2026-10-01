@@ -48,7 +48,7 @@ struct MiddleClickStep: View {
             .buttonStyle(.link)
             if showsLookUpSteps {
                 NumberedSteps(steps: Self.lookUpSteps)
-                OpenTrackpadSettingsButton()
+                OpenSettingsButton(location: SystemOption.lookUp.location)
             }
         }
     }

@@ -529,6 +529,18 @@
         }
       }
     },
+    "Click": {
+      "comment": "A gesture of pressing the trackpad down until it clicks, with the page's number of fingers, as against touching it lightly, which is a tap. The name of its row on a gesture page, and the second half of \"3 Fingers · Click\" on Tuning's readout.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click"
+          }
+        }
+      }
+    },
     "Click it there, or open %@ again, to come back here.": {
       "comment": "Under \"%@ stays in the menu bar\" at the end of onboarding; \"it\" is the menu bar icon. Opening the app again is the second way because macOS can hide menu bar icons. %@ is the app's name.",
       "extractionState": "manual",
@@ -1098,7 +1110,7 @@
       }
     },
     "More Gestures": {
-      "comment": "The heading of the Trackpad pane that the swipe options sit under, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string More Gestures.",
+      "comment": "The tab of the Trackpad pane that the swipe options sit on, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string More Gestures.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1301,6 +1313,18 @@
         }
       }
     },
+    "Open Pointer Control Settings…": {
+      "comment": "Button that opens System Settings at Accessibility's Pointer Control — on the sheet behind the note on the Three Fingers page's Click and swipe rows while Three Finger Drag is on. \"Pointer Control\" is the page's title, which must match System Settings › Accessibility in this language. The ellipsis says another window follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Pointer Control Settings…"
+          }
+        }
+      }
+    },
     "Open System Settings": {
       "comment": "Default button on onboarding's permission step: opens System Settings at the list where the app is switched on, and macOS may then ask to let the app control the computer. No ellipsis, as macOS's own dialog names the same button.",
       "extractionState": "manual",
@@ -1313,8 +1337,20 @@
         }
       }
     },
+    "Open System Settings › Accessibility › **%@**, and click **Trackpad Options**.": {
+      "comment": "The first step on the sheet for Three Finger Drag, which is not in the Trackpad pane: where the setting is. The value is \"Pointer Control\", the page of the Accessibility pane it sits under; the separators are yours. \"Trackpad Options\" is the button there that opens the sheet holding the setting, which reads \"Trackpad Options…\" — written without its ellipsis, which would run into the full stop — and must match System Settings › Accessibility › Pointer Control in this language: the Accessibility extension's string pointerControl.trackpadOptions. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings › Accessibility › **%@**, and click **Trackpad Options**."
+          }
+        }
+      }
+    },
     "Open System Settings › Trackpad › **%@**.": {
-      "comment": "The first step on the sheet: where the setting is. The value is the heading of the Trackpad pane — \"Point & Click\" or \"More Gestures\" — as System Settings spells it; the separators are yours. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "comment": "The first step on the sheet: where the setting is. The value is the tab of the Trackpad pane — \"Point & Click\" or \"More Gestures\" — as System Settings spells it; the separators are yours. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1446,7 +1482,7 @@
       }
     },
     "Point & Click": {
-      "comment": "The heading of the Trackpad pane that Look up & data detectors sits under, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string Point & Click.",
+      "comment": "The tab of the Trackpad pane that Look up & data detectors sits on, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string Point & Click.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1465,6 +1501,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pointer"
+          }
+        }
+      }
+    },
+    "Pointer Control": {
+      "comment": "The page of the Accessibility pane that Three Finger Drag sits under, named in the sheet behind the Three Fingers page's Click and swipe rows, on the path to the setting. Must match System Settings › Accessibility in this language: the Accessibility extension's search term AX_FEATURE_POINTERCONTROL.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointer Control"
           }
         }
       }
@@ -2033,18 +2081,6 @@
         }
       }
     },
-    "Swipes": {
-      "comment": "Heading of the box of swipe rows on a gesture page, above the four directions a swipe of that many fingers is bound on.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Swipes"
-          }
-        }
-      }
-    },
     "Switch on **%@** in the list. macOS asks for Touch ID or your password.": {
       "comment": "Second numbered step on onboarding's permission step: what to do in the list of apps under System Settings › Privacy & Security. The asterisks set the app's name in bold, as the list shows it. %@ is the app's name.",
       "extractionState": "manual",
@@ -2165,18 +2201,6 @@
         }
       }
     },
-    "Taps": {
-      "comment": "Heading of the box of tap rows on a gesture page, above the rows a tap of that many fingers is bound on.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Taps"
-          }
-        }
-      }
-    },
     "The gesture will do nothing until you choose another action.": {
       "comment": "Under the heading of the confirmation before a gesture's action is taken off.",
       "extractionState": "manual",
@@ -2249,6 +2273,18 @@
         }
       }
     },
+    "Three Finger Drag": {
+      "comment": "The macOS accessibility choice that makes three fingers moving drag things, named in the sheet behind the Three Fingers page's Click and swipe rows and in the log line for a click or swipe withheld for it. Must match the choice of the Dragging style pop-up behind System Settings › Accessibility › Pointer Control › Trackpad Options… in this language: the Accessibility extension's string pointerControl.trackpadOptions.draggingStyle.threeFinger.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three Finger Drag"
+          }
+        }
+      }
+    },
     "Three Fingers": {
       "comment": "Title of the three-finger gesture page: its sidebar row, the window while it shows, and the first half of what VoiceOver reads for the pad demonstrating a gesture on it.",
       "extractionState": "manual",
@@ -2274,7 +2310,7 @@
       }
     },
     "To use them in %@:": {
-      "comment": "Opens the steps on the sheet headed \"macOS is using three-finger taps\"; \"them\" is those taps. Ends in a colon; the numbered steps follow. %@ is the app's name.",
+      "comment": "Opens the steps on the sheets headed \"macOS is using three-finger taps\" and \"macOS is using three-finger clicks and swipes\"; \"them\" is those taps, or those clicks and swipes. Ends in a colon; the numbered steps follow. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2365,6 +2401,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn off “**%@**”."
+          }
+        }
+      }
+    },
+    "Turn off “**Use trackpad for dragging**”, or set “**Dragging style**” to anything but “**%@**”.": {
+      "comment": "The second step on the sheet for Three Finger Drag: turning off dragging altogether frees the three-finger click and swipes, and so does every other choice of the Dragging style pop-up. Both names must match the sheet behind System Settings › Accessibility › Pointer Control › Trackpad Options… in this language: the Accessibility extension's strings pointerControl.trackpadOptions.draggingEnabled and pointerControl.trackpadOptions.draggingStyle. The value is the choice to move away from. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “**Use trackpad for dragging**”, or set “**Dragging style**” to anything but “**%@**”."
           }
         }
       }
@@ -2465,6 +2513,18 @@
         }
       }
     },
+    "While it is on, moving three fingers drags what is under the pointer, so a click or swipe here would run on every drag.": {
+      "comment": "The explanation on the sheet while Three Finger Drag has the three-finger click and swipes: why one bound here would run whenever three fingers drag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While it is on, moving three fingers drags what is under the pointer, so a click or swipe here would run on every drag."
+          }
+        }
+      }
+    },
     "Wide": {
       "comment": "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.",
       "extractionState": "manual"
@@ -2529,6 +2589,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS is using this swipe"
+          }
+        }
+      }
+    },
+    "macOS is using three-finger clicks and swipes": {
+      "comment": "Heading of the sheet behind the ⓘ on the Click row or any swipe row of the Three Fingers page while Dragging style is on Three Finger Drag: three fingers moving drag, so the click and every swipe are macOS's, whichever row opened the sheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using three-finger clicks and swipes"
           }
         }
       }

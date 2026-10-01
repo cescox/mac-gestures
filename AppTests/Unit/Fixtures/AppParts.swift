@@ -41,7 +41,12 @@ import Recordings
             marker: nil))
     }
 
-    func newWindow() -> Window { assembly.newWindow() }
+    /// A window over the app's objects at a first launch's size. The saved frame is forgotten
+    /// first, or it would open at whatever size an earlier test left.
+    func newWindow() -> Window {
+        UserDefaults.standard.removeObject(forKey: WindowFrame.key)
+        return assembly.newWindow()
+    }
 
     func owedOnboarding() -> Onboarding? { assembly.owedOnboarding() }
 

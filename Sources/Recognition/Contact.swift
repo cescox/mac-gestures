@@ -28,6 +28,10 @@ public struct Contact: Sendable {
     /// stroke, which is derived again on every read: a published swipe cannot be recomputed away.
     var swiped: Bool = false
 
+    /// Whether this contact was of the hand that made a click, which its stroke can never also be a
+    /// tap for. Kept here for the reason `swiped` is.
+    var clicked: Bool = false
+
     /// When its touch last came back after the trackpad let it go on a clear pad, once its stroke's
     /// window had closed. Provisional: a touch that stays gone a dropout interval with a tap is
     /// read back as a landing. A hidden contact's return is never in question.

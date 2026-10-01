@@ -56,7 +56,7 @@ struct SystemGestureSheet: View {
         } buttons: {
             Spacer()
             Button(Self.notNow) { dismiss() }
-            OpenTrackpadSettingsButton()
+            OpenSettingsButton(location: option.location)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }

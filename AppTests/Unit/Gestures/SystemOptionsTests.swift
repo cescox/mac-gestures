@@ -43,6 +43,37 @@ import Testing
         }
     }
 
+    /// Accessibility keeps *Three Finger Drag* as a boolean, which `defaults read` hides by
+    /// printing 1.
+    @Test func threeFingerDragStoredTrueHasTheThreeFingerClick() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(true, forKey: "TrackpadThreeFingerDrag")
+
+        #expect(domains.options().owner(of: Gesture.click(fingers: 3)) == SystemOption.threeFingerDrag)
+    }
+
+    /// A number, even 1, is not what Accessibility writes, so the three-finger click stays the
+    /// app's.
+    @Test(arguments: [false, 0, 1, 2] as [any Sendable])
+    func threeFingerDragStoredAnyOtherWayLeavesTheClickToTheApp(stored: any Sendable) {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(stored, forKey: "TrackpadThreeFingerDrag")
+
+        #expect(domains.options().owner(of: Gesture.click(fingers: 3)) == nil)
+    }
+
+    /// Three fingers moving drag before anything else can act on them.
+    @Test func threeFingerDragOwnsTheThreeFingerSwipesBeforeAnySwipeOption() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(true, forKey: "TrackpadThreeFingerDrag")
+        domains.trackpad.defaults.set(Self.pagesOn, forKey: Self.threeFingerHorizontal)
+
+        #expect(domains.options().owner(of: Gesture.swipe(fingers: 3, .left)) == SystemOption.threeFingerDrag)
+    }
+
     /// macOS acts on four and five fingers under that choice too.
     @Test func spacesOnThreeFingersTakesTheHorizontalPairOfThreeFingersAndMore() {
         let domains = Domains()

@@ -12,7 +12,8 @@ final class Window: NSWindowController {
         static let width: CGFloat = 723
         static let minimumHeight: CGFloat = 470
         /// A gesture page's fit with the permission bar showing, which a first launch always is.
-        static let height: CGFloat = 708
+        /// This window's own figure, not System Settings'.
+        static let height: CGFloat = 667
         static let sidebarThickness: CGFloat = 215
     }
 

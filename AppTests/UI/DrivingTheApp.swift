@@ -76,6 +76,10 @@ enum TrackpadKey: String, CaseIterable {
     case fourFingerVertical = "TrackpadFourFingerVertSwipeGesture"
 
     static let on = 2
+
+    /// *Three Finger Drag*, a bool, so not a case. Always passed off: on, it takes the three-finger
+    /// click and swipes.
+    static let threeFingerDrag = "TrackpadThreeFingerDrag"
 }
 
 /// The Dock's switch for each vertical option, passed off unless asked, like `TrackpadKey`.
@@ -103,6 +107,7 @@ extension XCUIApplication {
         for key in TrackpadKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(trackpad[key] ?? 0)]
         }
+        app.launchArguments += ["-\(TrackpadKey.threeFingerDrag)", plist(false)]
         for key in DockKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(dock[key] ?? false)]
         }

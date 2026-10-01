@@ -84,6 +84,29 @@ import Recognition
         #expect(Dictionary(grouping: taps, by: { $0 }).mapValues(\.count) == [4: 12, 5: 41])
     }
 
+    /// Every press is made with the fingers the file names, never the resting thumb or a brushing
+    /// palm. The count is the file's, not the engine's.
+    @Test(arguments: [
+        Clicking(recording: "click-3f", fingers: 3, presses: 20),
+        Clicking(recording: "click-4f", fingers: 4, presses: 20),
+        Clicking(recording: "click-5f", fingers: 5, presses: 20),
+        Clicking(recording: "click-3f-thumb-resting", fingers: 3, presses: 20),
+        Clicking(recording: "click-3f-palm-brushing", fingers: 3, presses: 20),
+    ])
+    func aPressIsMadeWithTheFingersAndNotTheThumbOrPalm(_ clicking: Clicking) throws {
+        var recogniser = Recogniser(thresholds: .guarded)
+        var hands: [Int] = []
+
+        for event in try Replay.of(clicking.recording) {
+            switch event {
+            case let .samples(samples, at): _ = recogniser.read(samples, at: at)
+            case .press: hands.append(recogniser.hand?.fingers ?? 0)
+            }
+        }
+
+        #expect(hands == Array(repeating: clicking.fingers, count: clicking.presses))
+    }
+
     /// A thumb lands well inside the width and nothing else of a tap nears an edge. Swipes of one
     /// finger are left out: a lone contact sliding along the edge is what the guard can silence.
     @Test(arguments: try Replay.corpus().filter { $0 != "tap-4f-x1-palm-brushing" })
@@ -139,7 +162,8 @@ import Recognition
 
         for recording in try Replay.corpus() {
             for event in try Replay.of(recording) {
-                let down = event.samples.filter { $0.phase == .down }
+                guard case let .samples(samples, _) = event else { continue }
+                let down = samples.filter { $0.phase == .down }
                 for (index, one) in down.enumerated() {
                     for other in down[(index + 1)...] where one.trackpad == other.trackpad {
                         apart = min(apart, one.position.distance(to: other.position))
@@ -164,7 +188,10 @@ extension Recogniser {
     fileprivate mutating func replay(_ recording: String) throws -> [Outcome] {
         var outcomes: [Outcome] = []
         for event in try Replay.of(recording) {
-            outcomes += read(event.samples, at: event.at)
+            switch event {
+            case let .samples(samples, at): outcomes += read(samples, at: at)
+            case let .press(at): pressed(at: at)
+            }
         }
         return outcomes + everythingStillOwed()
     }
@@ -192,6 +219,12 @@ struct SwipeRun: Sendable {
 struct OrdinaryRun: Sendable {
     let recording: String
     let swipes: [Gesture]
+}
+
+struct Clicking: Sendable {
+    let recording: String
+    let fingers: Int
+    let presses: Int
 }
 
 /// One stretch of ordinary use with a finger resting through it, and how many taps of each size it

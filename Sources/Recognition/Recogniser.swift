@@ -2,8 +2,8 @@ import Foundation
 
 /// Given what the stream reported and a time, says what happened. No clock, no run loop, no I/O.
 /// One door in: settle whatever fell due at this time, then take whatever arrived. What is on the
-/// trackpads is the `Glass`'s to keep; this fires each swipe and decides what each settled stroke
-/// was, and what count of taps it reached.
+/// trackpads is the `Glass`'s to keep; this fires each swipe, decides what each settled stroke was
+/// and what count of taps it reached, and at the button's release whether a press was a click.
 public struct Recogniser {
     /// A touch reported gone and back within this is one contact, not two.
     public static let dropoutInterval = Glass.dropoutInterval
@@ -17,6 +17,10 @@ public struct Recogniser {
     /// The latest time any read has carried. Time must not run backwards, or passed deadlines
     /// re-arm.
     private var latest: Instant?
+
+    /// The press under way that `released(at:)` answers. Nil with the button up, or for a hand too
+    /// small to click.
+    private var press: HeldPress?
 
     /// The gesture being counted, and the instant it fires. Never started while multiple taps are
     /// off.
@@ -42,6 +46,9 @@ public struct Recogniser {
         // person has already seen the action happen.
         let swipes = trackpads.take(samples, at: now).map {
             Outcome.fired(.swipe(fingers: $0.fingers, $0.displacement.direction), at: now)
+        }
+        if let held = press, !held.slid, trackpads.movedTogether(since: held.hand) {
+            press?.slid = true
         }
         return owed + swipes + everythingOwed(by: now)
     }
@@ -75,10 +82,43 @@ public struct Recogniser {
         latest.map { max($0, time) } ?? time
     }
 
+    /// Told that the trackpad was pressed at `time`: a hand of a click's finger count is never a
+    /// tap, and any other hand is left as it was. Answers nothing and moves no deadline.
+    public mutating func pressed(at time: Instant) {
+        press = nil
+        guard let hand, Gesture.clickFingerCounts.contains(hand.fingers) else { return }
+        trackpads.mark(hand, \.clicked)
+        press = HeldPress(hand: hand, at: noEarlierThanLatest(time))
+    }
+
+    /// Told that the press's button came up at `time`: the click, unless the hand slid past the
+    /// drift while it was held. Decided here, not at the press: nothing earlier can say it will not
+    /// slide. The slide is read on every report and kept, since the fingers lift before the button
+    /// comes up.
+    public mutating func released(at time: Instant) -> [Outcome] {
+        defer { press = nil }
+        guard let press, !press.slid else { return [] }
+        return [.fired(.click(fingers: press.hand.fingers), at: noEarlierThanLatest(time))]
+    }
+
+    private struct HeldPress {
+        /// The hand as it was when the button went down, which the slide is measured from.
+        let hand: Stroke
+        let at: Instant
+        var slid = false
+    }
+
+    /// The hand on the glass as of the last read, or nil with nothing down. A press that arrives as
+    /// the fingers land is judged by the hand before them.
+    public var hand: Stroke? {
+        latest.flatMap(trackpads.hand(at:))
+    }
+
     /// Drops every stroke on the glass without judging one, for when the numbers it is keyed on
     /// have been dropped: judging would read a resting hand as a clean tap. The gesture being
     /// counted is kept.
     public mutating func forgetTheGlass() {
+        press = nil
         trackpads = Glass(thresholds: thresholds)
     }
 

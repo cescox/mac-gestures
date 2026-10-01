@@ -122,7 +122,8 @@ public extension Recording {
         }
 
         /// Writes what the engine just settled as a line, at the instant it settled. Respelled in
-        /// the wire's own words, so a rename in `Recognition` does not change the file.
+        /// the wire's own words, so a rename in `Recognition` does not change the file. A click is
+        /// a mark of its own: the wire does not carry the button, so replay never yields one.
         public func mark(_ outcome: Outcome) {
             switch outcome {
             case let .accepted(tap, at):
@@ -132,6 +133,8 @@ public extension Recording {
                     at: at.value, mark: "travelled",
                     reason: String(format: "%.1f mm", stroke.travel.value)
                 ))
+            case let .fired(.click(fingers), at):
+                append(Line.Mark(at: at.value, mark: "click", fingers: fingers))
             case let .fired(.taps(fingers, count), at):
                 append(Line.Mark(at: at.value, mark: "gesture", fingers: fingers, taps: count))
             case let .fired(.swipe(fingers, direction), at):
@@ -139,6 +142,14 @@ public extension Recording {
                     at: at.value, mark: "gesture", fingers: fingers, direction: direction.rawValue
                 ))
             }
+        }
+
+        /// The trackpad's button going down, written whether or not anything is bound to it. Not an
+        /// instant of the touches, so it does not move where a mark lands.
+        public func take(_ press: Press) {
+            append(.press(Line.Press(
+                at: press.at.value, button: press.button, clicks: press.clicks, flags: press.flags
+            )))
         }
 
         /// Somebody said "look here". Lands on the last instant the stream mentioned, not on now,
@@ -153,10 +164,14 @@ public extension Recording {
         }
 
         private func append(_ marked: Line.Mark) {
+            append(.mark(marked))
+        }
+
+        private func append(_ line: Line) {
             lock.lock()
             defer { lock.unlock() }
             guard on else { return }
-            pending.append(.mark(marked))
+            pending.append(line)
         }
 
         /// Writes what is buffered, now. A test calls it instead of owning a timer.

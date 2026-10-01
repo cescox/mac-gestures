@@ -2,9 +2,9 @@
 import enum Recognition.Gesture
 import SwiftUI
 
-/// A gesture page: the pad with this page's fingers on it, and two boxes of rows an action is bound
-/// on, the taps then the swipes. The pad follows the row the pointer is on, resting until one is
-/// reached; it is pinned and the rows scroll under it.
+/// A gesture page: the pad with this page's fingers on it, and boxes of rows an action is bound on:
+/// the click, the taps, then the swipes. The pad follows the row the pointer is on, resting until
+/// one is reached; it is pinned and the rows scroll under it.
 struct GesturePage: View {
     let fingers: Int
 
@@ -31,7 +31,7 @@ struct GesturePage: View {
                 multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
                 isPaused: isSheetOpen)
         } content: {
-            // One form for both boxes, so spacing, titles and footers are the grouped form's own.
+            // One form for every box, so spacing and footers are the grouped form's own.
             Form {
                 ForEach(OfferedGestures.boxes(fingers: fingers), id: \.kind) { box in
                     section(box)
@@ -48,8 +48,7 @@ struct GesturePage: View {
 
     // MARK: - A box, as a section of the form
 
-    /// One box, the taps or the swipes, as a section: a title, one row per gesture the catalogue
-    /// offers, and a footer where it has left rows out. A row it leaves out is not shown, never
+    /// No heading: every row names its own kind. A row the offer leaves out is not shown, never
     /// dimmed; its binding stays stored and the footer says where the switch is.
     private func section(_ box: OfferedGestures.Box) -> some View {
         let shown = box.shown(isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
@@ -58,31 +57,10 @@ struct GesturePage: View {
             ForEach(shown, id: \.self) { gesture in
                 GestureRow(gesture: gesture, highlighted: $highlighted, inset: inset)
             }
-        } header: {
-            Text(Self.title(box.kind))
         } footer: {
             if shown.count < box.gestures.count {
                 multiTapOff
             }
-        }
-    }
-
-    private static func title(_ kind: Gesture.Kind) -> String {
-        switch kind {
-        case .taps:
-            String(
-                localized: "Taps",
-                comment: """
-                    Heading of the box of tap rows on a gesture page, above the rows a tap of that \
-                    many fingers is bound on.
-                    """)
-        case .swipe:
-            String(
-                localized: "Swipes",
-                comment: """
-                    Heading of the box of swipe rows on a gesture page, above the four directions \
-                    a swipe of that many fingers is bound on.
-                    """)
         }
     }
 

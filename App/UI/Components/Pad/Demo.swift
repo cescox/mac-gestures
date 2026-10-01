@@ -23,6 +23,7 @@ struct Demo {
     private static let swipeSettling: TimeInterval = 0.20
     private static let swipePressing: TimeInterval = 0.20
     private static let swipeHolding: TimeInterval = 0.20
+    private static let clickPressing: TimeInterval = 0.5
     private static let resting: TimeInterval = 0.93
 
     /// From one tap's start to the next. Derived from `multiTapInterval`, never macOS's own number:
@@ -38,6 +39,8 @@ struct Demo {
         switch performing {
         case nil:
             [Beat(dots: fingers(at: stage.hand), then: stage.arrival)]
+        case .click:
+            click
         case let .taps(_, count):
             taps(count)
         case let .swipe(_, direction):
@@ -57,6 +60,17 @@ struct Demo {
                     then: $0 == count - 1 ? Self.holding : interval)
             }
             + leaving
+    }
+
+    /// The fingers land, settle, press, are released with one ring, stay, and leave.
+    private var click: [Beat] {
+        let hand = stage.hand
+        return [
+            Beat(dots: fingers(at: hand), then: stage.arrival),
+            Beat(dots: fingers(at: hand), then: Self.settling),
+            Beat(dots: fingers(at: hand, pressed: true), then: stage.press + Self.clickPressing),
+            Beat(dots: fingers(at: hand, acknowledging: 0), then: Self.holding),
+        ] + leaving
     }
 
     /// The fingers land half a travel back, press, travel, are released, stay, and leave. No ring.

@@ -10,7 +10,7 @@ final class WindowTests: UITestCase {
         let frame = window.frame
 
         XCTAssertEqual(frame.width, 723)
-        XCTAssertEqual(frame.height, 708)
+        XCTAssertEqual(frame.height, 667)
         XCTAssertEqual(window.toolbars.firstMatch.frame.height, 52)
     }
 
@@ -21,7 +21,7 @@ final class WindowTests: UITestCase {
         XCTAssertEqual(widened.width, 723)
         // The height is what witnesses the drag: a gesture that never took hold of the corner would
         // leave the width alone too, and read as a refusal to widen.
-        XCTAssertGreaterThan(widened.height, 708)
+        XCTAssertGreaterThan(widened.height, 667)
 
         let narrowed = window.resized(by: CGVector(dx: -200, dy: -80))
         XCTAssertEqual(narrowed.width, 723)

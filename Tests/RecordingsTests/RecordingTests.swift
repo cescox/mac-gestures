@@ -44,8 +44,9 @@ import Testing
         writer.flush()
 
         var replayed = Sampling()
-        let samples = try scratch.events().flatMap {
-            replayed.samples(from: $0.readings, at: $0.at)
+        let samples = try scratch.events().flatMap { event -> [Sample] in
+            guard case let .report(readings, at) = event else { return [] }
+            return replayed.samples(from: readings, at: at)
         }
 
         #expect(samples.count == expected.count)
@@ -64,6 +65,31 @@ import Testing
         #expect(positionDrift < 0.01, "positions came back \(positionDrift) mm out")
     }
 
+    @Test func aPressIsWrittenBetweenTheReportsItArrivedAmongAndReadsBack() throws {
+        let (scratch, writer) = recording(); defer { scratch.remove() }
+
+        writer.take([reading(1, on: 1), reading(2, on: 1), reading(3, on: 1)], at: 10)
+        writer.take(Press(at: 10.2, button: 0, clicks: 1, flags: 0))
+        writer.take([reading(1, on: 1, phase: .ended)], at: 10.3)
+        writer.flush()
+
+        let events = try scratch.events()
+        #expect(events.count == 3)
+        guard case let .press(press) = events[1] else { Issue.record("not a press"); return }
+        #expect(press == Press(at: 0.2, button: 0, clicks: 1, flags: 0))
+    }
+
+    @Test func aPressIsNotWhatAMarkPointsAt() throws {
+        let (scratch, writer) = recording(); defer { scratch.remove() }
+
+        writer.take([reading(1, on: 1)], at: 1)
+        writer.take(Press(at: 1.5, button: 0, clicks: 1, flags: 0))
+        writer.mark()
+        writer.flush()
+
+        #expect(scratch.marks.map(\.at) == [0])
+    }
+
     @Test func aTrackpadStatesItsSizeOnceAndBeforeItIsUsed() throws {
         let (scratch, writer) = recording(); defer { scratch.remove() }
 
@@ -77,6 +103,7 @@ import Testing
             case .trackpad: "trackpad"
             case .report: "report"
             case .mark: "mark"
+            case .press: "press"
             }
         }
         #expect(kinds == ["trackpad", "report", "report"])
@@ -208,11 +235,13 @@ import Testing
         writer.mark(.accepted(Self.aSettledTap(), at: 2))
         writer.mark(.refused(Self.aRefusal(travelling: 18.4), at: 3))
         writer.mark(.fired(Gesture.taps(fingers: 3, count: 2), at: 4))
+        writer.mark(.fired(Gesture.click(fingers: 4), at: 5))
         writer.flush()
 
         let marks = scratch.marks
-        #expect(marks.map(\.mark) == ["tap", "travelled", "gesture"])
-        #expect(marks.map(\.at) == [1, 2, 3])
+        #expect(marks.map(\.mark) == ["tap", "travelled", "gesture", "click"])
+        #expect(marks.map(\.at) == [1, 2, 3, 4])
+        #expect(marks[3].fingers == 4)
         #expect(marks[1].reason == "18.4 mm")
         #expect(marks[2].fingers == 3)
         #expect(marks[2].taps == 2)

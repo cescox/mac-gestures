@@ -12,9 +12,10 @@ extension Gesture {
         Separator.drawn(Self.fingers(fingers), shortName)
     }
 
-    /// The half of a gesture that is not its finger count — *2 Taps*, *Swipe Left*.
+    /// The half of a gesture that is not its finger count — *2 Taps*, *Swipe Left*, *Click*.
     var shortName: String {
         switch self {
+        case .click: Self.click
         case let .taps(_, count): Self.taps(count)
         case let .swipe(_, direction): Self.swipe(direction)
         }
@@ -76,6 +77,16 @@ extension Gesture {
                 """
         )
     }
+
+    /// The word for pressing the trackpad down, which a tap is not.
+    private static let click = String(
+        localized: "Click",
+        comment: """
+            A gesture of pressing the trackpad down until it clicks, with the page's number of \
+            fingers, as against touching it lightly, which is a tap. The name of its row on a \
+            gesture page, and the second half of "3 Fingers · Click" on Tuning's readout.
+            """
+    )
 
     private static func swipe(_ direction: Direction) -> String {
         switch direction {

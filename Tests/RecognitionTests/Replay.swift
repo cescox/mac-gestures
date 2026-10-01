@@ -8,9 +8,9 @@ import Recordings
 /// A file is run through `Sampling`, the step the app runs, so what is scored is what the app would
 /// have concluded.
 enum Replay {
-    struct Event {
-        let samples: [Sample]
-        let at: Instant
+    enum Event {
+        case samples([Sample], at: Instant)
+        case press(at: Instant)
     }
 
     /// Every recording in the corpus, by name, read off the folder so an added one is scored; an
@@ -31,7 +31,10 @@ enum Replay {
         ) else { throw Unreadable.noSuchRecording(recording) }
         var sampling = Sampling()
         return try Recording.Reader.events(of: file).map {
-            Event(samples: sampling.samples(from: $0.readings, at: $0.at), at: $0.at)
+            switch $0 {
+            case let .report(readings, at): .samples(sampling.samples(from: readings, at: at), at: at)
+            case let .press(press): .press(at: press.at)
+            }
         }
     }
 

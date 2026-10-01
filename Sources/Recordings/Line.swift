@@ -9,6 +9,7 @@ enum Line {
     case trackpad(Trackpad)
     case report(Report)
     case mark(Mark)
+    case press(Press)
 
     /// What every shape has: the instant it is about, settable to move it onto a file's clock.
     protocol Written: Encodable {
@@ -20,6 +21,7 @@ enum Line {
         case let .trackpad(trackpad): trackpad
         case let .report(report): report
         case let .mark(mark): mark
+        case let .press(press): press
         }
     }
 
@@ -69,9 +71,17 @@ enum Line {
         let touches: [Touch]
     }
 
+    /// The trackpad's button going down, written for every press, bound or not. Only going down is
+    /// written: the sensor is never told of it coming up.
+    struct Press: Codable, Written {
+        var at: TimeInterval
+        let button: Int
+        let clicks: Int
+        let flags: UInt64
+    }
+
     /// One bookmark. `after`, `reason`, `fingers`, `taps` and `direction` are each written only by
-    /// the mark that has one, so a line says exactly what its kind carries. Each defaults to
-    /// absent.
+    /// the mark that has one, so a line says exactly what its kind carries.
     struct Mark: Codable, Written {
         var at: TimeInterval
         let mark: String
@@ -123,6 +133,7 @@ enum Line {
     static func from(_ data: Data) throws -> Line {
         if let mark = try? decoder.decode(Mark.self, from: data) { return .mark(mark) }
         if let trackpad = try? decoder.decode(Trackpad.self, from: data) { return .trackpad(trackpad) }
+        if let press = try? decoder.decode(Press.self, from: data) { return .press(press) }
         return .report(try decoder.decode(Report.self, from: data))
     }
 

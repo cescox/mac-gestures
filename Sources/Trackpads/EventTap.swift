@@ -63,6 +63,13 @@ final class EventTap {
         CGEvent.tapEnable(tap: port, enable: true)
     }
 
+    /// The mask for `types`. Generic because AppKit's gesture events have no `CGEventType` case.
+    nonisolated static func mask<EventType: RawRepresentable>(
+        of types: [EventType]
+    ) -> CGEventMask where EventType.RawValue: BinaryInteger {
+        types.reduce(0) { $0 | (1 as CGEventMask) << CGEventMask($1.rawValue) }
+    }
+
     isolated deinit {
         if let runLoopSource {
             CFRunLoopRemoveSource(CFRunLoopGetMain(), runLoopSource, .commonModes)

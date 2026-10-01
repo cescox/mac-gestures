@@ -19,10 +19,22 @@ final class GesturePageTests: UITestCase {
         expect(window.pad, toRead: "Three Fingers, 3 Taps")
     }
 
+    func testTheClickRowIsPerformedAndOpensTheActionSheet() {
+        let window = XCUIApplication.launched().openTheWindow()
+
+        window.hoverTheRow(reading: "Click")
+        expect(window.pad, toRead: "Three Fingers, Click")
+
+        window.scrollToTheRow(reading: "Click").click()
+        let sheet = window.sheets.firstMatch
+        XCTAssertTrue(sheet.isThere(), "the Click row opened no sheet")
+        sheet.buttons[MappingSheetControl.cancel].click()
+        XCTAssertFalse(sheet.isThere(within: 1), "Cancel left the sheet up")
+    }
+
     func testTheSwipesBoxIsUnderTheTapsAndASwipeRowIsPerformed() {
         let window = XCUIApplication.launched().openTheWindow()
 
-        XCTAssertTrue(window.staticTexts["Swipes"].isThere(), "no Swipes heading on the page")
         for direction in ["Swipe Left", "Swipe Right", "Swipe Up", "Swipe Down"] {
             XCTAssertTrue(window.buttons[direction].isThere(), "no row reads \(direction)")
         }

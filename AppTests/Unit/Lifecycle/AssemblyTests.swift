@@ -31,13 +31,26 @@ import enum Recognition.Gesture
     @Test func aBoundSwipeReachesTheMonitor() async {
         let app = AppParts()
         defer { app.remove() }
-        #expect(app.assembly.trackpadMonitor.claimed.isEmpty)
+        #expect(app.assembly.trackpadMonitor.claims.scrolls.isEmpty)
 
         app.boundActions[.swipe(fingers: 3, .left)] = .middleClick
-        #expect(await eventually { app.assembly.trackpadMonitor.claimed == [3] })
+        #expect(await eventually { app.assembly.trackpadMonitor.claims.scrolls == [3] })
 
         app.boundActions[.swipe(fingers: 3, .left)] = nil
-        #expect(await eventually { app.assembly.trackpadMonitor.claimed.isEmpty })
+        #expect(await eventually { app.assembly.trackpadMonitor.claims.scrolls.isEmpty })
+    }
+
+    @Test func aBoundClickReachesTheMonitor() async {
+        let app = AppParts()
+        defer { app.remove() }
+        #expect(app.assembly.trackpadMonitor.claims.clicks.isEmpty)
+
+        app.boundActions[.click(fingers: 4)] = .middleClick
+        #expect(await eventually { app.assembly.trackpadMonitor.claims.clicks == [4] })
+        #expect(app.assembly.trackpadMonitor.claims.scrolls.isEmpty)
+
+        app.boundActions[.click(fingers: 4)] = nil
+        #expect(await eventually { app.assembly.trackpadMonitor.claims.clicks.isEmpty })
     }
 
     @Test func aSwipeBoundAtTheLastLaunchReachesTheMonitorAtOnce() {
@@ -47,6 +60,6 @@ import enum Recognition.Gesture
         let app = AppParts(domains: domains)
         defer { app.remove() }
 
-        #expect(app.assembly.trackpadMonitor.claimed == [3])
+        #expect(app.assembly.trackpadMonitor.claims.scrolls == [3])
     }
 }

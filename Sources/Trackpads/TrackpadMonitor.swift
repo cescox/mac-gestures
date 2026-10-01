@@ -5,8 +5,8 @@ import Recognition
 
 /// The live path, whole: the sensor, engine, timer and event filter, and the one object a page
 /// takes. The sensor's report closure calls this object, so it is built here rather than handed in.
-/// Never synthesise the lifts a notice leaves unreported: a hand resting when the stream died would
-/// read as a clean tap. Notices that end the stream's speech are told to the engine.
+/// A press the filter takes is reported from here as a click when its button comes up. Never
+/// synthesise the lifts a notice leaves unreported: a resting hand would read as a clean tap.
 @MainActor
 @Observable
 public final class TrackpadMonitor {
@@ -15,6 +15,7 @@ public final class TrackpadMonitor {
     @ObservationIgnored private let clock: Scheduling
     @ObservationIgnored private let report: (Outcome) -> Void
     @ObservationIgnored private let notice: (Notice) -> Void
+    @ObservationIgnored private let press: (Press) -> Void
 
     /// The stream's clock read beside the reader's, at one read; kept while the two clocks agree
     /// with it.
@@ -23,17 +24,18 @@ public final class TrackpadMonitor {
     /// Implicitly unwrapped: its closure captures this object, which has to be whole first.
     @ObservationIgnored private var sensor: TrackpadSensor!
 
-    /// The scroll-wheel tap beside it; readable for tests.
+    /// The scroll and press tap beside it; readable for tests.
     @ObservationIgnored let filter = EventFilter()
 
     /// No default for `thresholds`: an engine judging by values nobody chose cannot be built. The
-    /// filter starts with nothing claimed, and `set(claimed:)` tells it the rest as bindings move.
-    /// `stream` and `notice` pass straight out again; `report` is the one thing this object
-    /// decides.
+    /// filter starts with nothing claimed, and `set(claims:)` tells it the rest as bindings move.
+    /// `stream`, `pressed` and `notice` pass straight out again; `report` is the one thing decided
+    /// here.
     public init(
         thresholds: Thresholds,
         clock: Scheduling,
         stream: @escaping ([Reading], [Sample], Instant) -> Void = { _, _, _ in },
+        pressed: @escaping (Press) -> Void = { _ in },
         notice: @escaping (Notice) -> Void = { _ in },
         report: @escaping (Outcome) -> Void
     ) {
@@ -41,6 +43,7 @@ public final class TrackpadMonitor {
         self.clock = clock
         self.report = report
         self.notice = notice
+        self.press = pressed
         self.sensor = TrackpadSensor(
             stream: { [weak self] readings, samples, time in
                 // Handed on before the engine reads, so a watcher is never behind what the engine
@@ -48,17 +51,21 @@ public final class TrackpadMonitor {
                 stream(readings, samples, time)
                 self?.reported(samples, at: time)
             },
+            pressed: { [weak self] in self?.pressed($0) },
             notice: { [weak self] in self?.heard($0) }
         )
     }
 
-    /// Starts both taps or neither: a sensor without its filter lets a bound swipe scroll, and one
-    /// left running after a refusal draws contacts under a readout saying the app is not listening.
-    /// False makes `Listening` try again, and a retry builds both taps afresh.
+    /// Starts both taps or neither: a sensor without its filter would let a bound swipe scroll and
+    /// a bound click click. The filter, created second, is delivered each event first, so a press
+    /// reaches the engine from whichever tap saw it; told twice, the engine marks one hand once.
     @discardableResult
     public func start() -> Bool {
         guard sensor.start() else { return false }
-        guard filter.start() else {
+        guard filter.start(
+            pressed: { [unowned self] in pressed($0) },
+            released: { [unowned self] in released(at: $0) }
+        ) else {
             sensor.stop()
             return false
         }
@@ -85,11 +92,11 @@ public final class TrackpadMonitor {
 
     // MARK: - Reports and the timer
 
-    /// One report from the sensor: the engine reads it, then the filter is told how many touches it
-    /// left down. Only a report sets the count; the timer's empty read leaves it where it was.
+    /// One report from the sensor: the engine reads it, then the filter is told the hand it left on
+    /// the glass. Only a report can raise the count: nothing else says fingers are down.
     func reported(_ samples: [Sample], at time: Instant) {
         read(samples, at: time)
-        filter.touchesDown = samples.count { $0.phase == .down }
+        filter.handFingers = recogniser.hand?.fingers ?? 0
     }
 
     /// Feeds the engine what the stream reported at `time`, rearms the timer, and passes on what
@@ -100,6 +107,9 @@ public final class TrackpadMonitor {
             anchor = Anchor(instant: time, date: now)
         }
         let outcomes = recogniser.read(samples, at: time)
+        // Time passing can take a hand off the glass but never put one on, so a read only lowers
+        // the count: a gone hand left standing keeps the tap on and takes the next press.
+        filter.handFingers = min(filter.handFingers, recogniser.hand?.fingers ?? 0)
 
         // The timer first: a report runs whatever the app hangs off it, and the deadline is not
         // that code's to delay.
@@ -113,6 +123,24 @@ public final class TrackpadMonitor {
         }
 
         for outcome in outcomes { report(outcome) }
+    }
+
+    /// A press of the trackpad, bound or not: the engine is told, so the hand of a click nobody
+    /// bound is never also a tap.
+    func pressed(_ press: Press) {
+        recogniser.pressed(at: press.at)
+        self.press(press)
+    }
+
+    /// The button of a press the filter took has come up: reports the click, if the engine answers.
+    /// Reported on a later turn of the main actor, never inside the filter's callback: the window
+    /// server waits on it, and a slow click could get the tap switched off.
+    func released(at time: Instant) {
+        let outcomes = recogniser.released(at: time)
+        guard !outcomes.isEmpty else { return }
+        Task { @MainActor [weak self] in
+            for outcome in outcomes { self?.report(outcome) }
+        }
     }
 
     /// Answers the notices the engine and the filter have to hear, then passes every notice on. A
@@ -129,7 +157,7 @@ public final class TrackpadMonitor {
             }
         case .tapReenabled:
             // The sensor forgot every touch, so the count its last report left is about nothing.
-            filter.touchesDown = 0
+            filter.handFingers = 0
         case .departuresUnwatched:
             break
         }
@@ -142,11 +170,11 @@ public final class TrackpadMonitor {
         recogniser.set(thresholds: thresholds)
     }
 
-    /// What the filter takes, from the next scroll onward. Told, never asked: the tap is off while
-    /// nothing is claimed, so no scroll arrives to ask on.
-    public func set(claimed: Set<Int>) {
-        filter.claimed = claimed
+    /// What the filter takes, from the next scroll or press onward. Told, never asked: the tap is
+    /// off while nothing claimed is down, so no event arrives to ask on.
+    public func set(claims: Claims) {
+        filter.claims = claims
     }
 
-    public var claimed: Set<Int> { filter.claimed }
+    public var claims: Claims { filter.claims }
 }

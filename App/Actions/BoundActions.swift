@@ -76,11 +76,16 @@ final class BoundActions {
         }
     }
 
+    /// Finger counts with a running click, for which the app claims macOS's press.
+    var claimedClicks: Set<Int> { claimed(by: .click) }
+
     /// Finger counts with a running swipe, for which the event filter claims macOS's scroll.
     /// A tap claims nothing; it ends before macOS would scroll.
-    var claimed: Set<Int> {
+    var claimedScrolls: Set<Int> { claimed(by: .swipe) }
+
+    private func claimed(by kind: Gesture.Kind) -> Set<Int> {
         Set(actions.keys.compactMap { gesture in
-            guard gesture.kind == .swipe, case .running? = status(of: gesture) else { return nil }
+            guard gesture.kind == kind, case .running? = status(of: gesture) else { return nil }
             return gesture.fingers
         })
     }

@@ -58,6 +58,31 @@ import struct Recognition.Thresholds
         #expect((holding?.then ?? 0) >= settling.then * 3)
     }
 
+    // MARK: - A click
+
+    @Test func aClickLandsAsATapDoesAndNeverMoves() {
+        let click = Self.demo(.click(fingers: 3))
+        let tap = Self.demo(.taps(fingers: 3, count: 1))
+        let beats = click.performance
+
+        #expect(beats[0].dots == tap.performance[0].dots)
+        #expect(beats[1].dots == beats[0].dots)
+        #expect(beats.allSatisfy { $0.dots.allSatisfy { $0.from == nil } })
+    }
+
+    @Test func aClickIsHeldPressedAndRingsOnceAtTheRelease() {
+        let beats = Self.demo(.click(fingers: 3)).performance
+
+        let pressed = beats.firstIndex { !$0.dots.isEmpty && $0.dots.allSatisfy(\.pressed) }!
+        let released = beats[pressed + 1]
+
+        #expect(beats[..<pressed].allSatisfy { $0.dots.allSatisfy { !$0.pressed && $0.acknowledging == nil } })
+        #expect(beats[pressed].dots.allSatisfy { $0.acknowledging == nil })
+        #expect(released.dots.allSatisfy { !$0.pressed && $0.acknowledging != nil })
+        #expect(released.then > beats[pressed].then)
+        #expect(Self.taps(in: beats).count == 1)
+    }
+
     // MARK: - A swipe
 
     /// A ring means a tap, never a gesture firing, so no beat of a swipe strikes one.
@@ -193,6 +218,7 @@ import struct Recognition.Thresholds
         #expect(ids(.swipe(fingers: 3, .up)).isDisjoint(with: ids(.taps(fingers: 3, count: 1))))
         #expect(ids(.taps(fingers: 3, count: 1)) == ids(.taps(fingers: 3, count: 3)))
         #expect(ids(.taps(fingers: 3, count: 1)) == ids(nil))
+        #expect(ids(.click(fingers: 3)) == ids(nil))
     }
 
     // MARK: - Reading a performance

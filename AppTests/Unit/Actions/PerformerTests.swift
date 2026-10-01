@@ -42,6 +42,18 @@ import Testing
         #expect(watched.performed == [.middleClick])
     }
 
+    @Test func aClickRunsTheActionBoundToTheClickAndNotTheTapOfTheSameFingers() {
+        let watched = Watched()
+        defer { watched.remove() }
+        watched.store[.click(fingers: 3)] = .middleClick
+
+        watched.performer.heard(.fired(Gesture.taps(fingers: 3, count: 1), at: 0))
+        #expect(watched.performed.isEmpty)
+
+        watched.performer.heard(.fired(Gesture.click(fingers: 3), at: 0))
+        #expect(watched.performed == [.middleClick])
+    }
+
     // MARK: - A gesture macOS has
 
     @Test func aBoundGestureMacOSHasIsWithheldAndReported() {

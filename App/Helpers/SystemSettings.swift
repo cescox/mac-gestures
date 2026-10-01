@@ -2,19 +2,19 @@ import AppKit
 import CoreGraphics
 import Foundation
 
-/// The System Settings panes the app sends a person to.
-///
-/// The legacy preference-pane identifiers, which macOS keeps wired to the modern panes back to the
-/// oldest macOS supported. Force-unwrapped: one that will not parse fails on first use, in testing.
+/// System Settings as the app reaches it: the link to a pane, and opening one and waiting for its
+/// window.
 enum SystemSettings {
     /// Privacy & Security at the Accessibility list.
-    static let accessibility = URL(
-        string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility"
-    )!
+    static let accessibility = link(to: "com.apple.preference.security?Privacy_Accessibility")
 
-    /// The Trackpad pane, as deep as a link goes: a `SystemOption`'s `heading` and `name` carry the
-    /// rest of the way.
-    static let trackpad = URL(string: "x-apple.systempreferences:com.apple.preference.trackpad")!
+    /// The link that opens the pane `identifier` names. The legacy preference-pane identifiers,
+    /// which macOS keeps wired to the modern panes back to the oldest macOS this app runs on.
+    /// Force-unwrapped: an identifier that will not parse is a typo, and should fail on the first
+    /// press.
+    static func link(to identifier: String) -> URL {
+        URL(string: "x-apple.systempreferences:\(identifier)")!
+    }
 
     /// Opens `pane`, and returns once System Settings is in front with a window on screen, or once
     /// `patience` has run out. The window, not the app: macOS reports System Settings in front

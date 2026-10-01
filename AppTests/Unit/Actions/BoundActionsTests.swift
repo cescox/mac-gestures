@@ -12,6 +12,23 @@ import enum Recognition.Gesture
         #expect(BoundActions.key(for: Gesture.taps(fingers: 5, count: 1)) == "action.global.5F.tap.1")
         #expect(BoundActions.key(for: Gesture.swipe(fingers: 3, .left)) == "action.global.3F.swipe.left")
         #expect(BoundActions.key(for: Gesture.swipe(fingers: 4, .up)) == "action.global.4F.swipe.up")
+        #expect(BoundActions.key(for: Gesture.click(fingers: 5)) == "action.global.5F.click")
+    }
+
+    @Test(arguments: [3, 4, 5])
+    func aClickBindingIsStoredAndReadBackUnchanged(fingers: Int) {
+        let domains = Domains()
+        defer { domains.remove() }
+        let click = Gesture.click(fingers: fingers)
+
+        domains.boundActions()[click] = .middleClick
+
+        #expect(domains.boundActions()[click] == .middleClick)
+        #expect(domains.app.stored.keys.contains("action.global.\(fingers)F.click"))
+
+        domains.boundActions()[click] = nil
+        #expect(!domains.app.stored.keys.contains("action.global.\(fingers)F.click"))
+        #expect(domains.boundActions()[click] == nil)
     }
 
     @Test(arguments: Direction.allCases)
@@ -87,10 +104,25 @@ import enum Recognition.Gesture
         store[.swipe(fingers: 3, .up)] = .middleClick
         store[.swipe(fingers: 4, .up)] = .middleClick
 
-        #expect(store.claimed == [3])
+        #expect(store.claimedScrolls == [3])
 
         domains.turnOn(.missionControlWithThreeFingers)
-        #expect(domains.boundActions().claimed.isEmpty)
+        #expect(domains.boundActions().claimedScrolls.isEmpty)
+    }
+
+    @Test func threeFingerDragReleasesTheThreeFingerClaims() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.boundActions()
+        store[.click(fingers: 3)] = .middleClick
+        store[.swipe(fingers: 3, .left)] = .middleClick
+        store[.click(fingers: 4)] = .middleClick
+
+        domains.turnOn(.threeFingerDrag)
+        let reloaded = domains.boundActions()
+
+        #expect(reloaded.claimedClicks == [4])
+        #expect(reloaded.claimedScrolls.isEmpty)
     }
 
     @Test func bindingASwipeClaimsItsCountAndATapClaimsNothing() {
@@ -99,10 +131,10 @@ import enum Recognition.Gesture
         let store = domains.boundActions()
 
         store[Self.gesture] = .middleClick
-        #expect(store.claimed.isEmpty)
+        #expect(store.claimedScrolls.isEmpty)
 
         store[.swipe(fingers: 3, .left)] = .middleClick
-        #expect(store.claimed == [3])
+        #expect(store.claimedScrolls == [3])
     }
 
     @Test func unbindingTheLastSwipeOnACountReleasesIt() {
@@ -113,10 +145,37 @@ import enum Recognition.Gesture
         store[.swipe(fingers: 3, .right)] = .middleClick
 
         store[.swipe(fingers: 3, .left)] = nil
-        #expect(store.claimed == [3])
+        #expect(store.claimedScrolls == [3])
 
         store[.swipe(fingers: 3, .right)] = nil
-        #expect(store.claimed.isEmpty)
+        #expect(store.claimedScrolls.isEmpty)
+    }
+
+    @Test func bindingAClickClaimsItsCountsPressesAndNothingElse() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.boundActions()
+
+        store[Self.gesture] = .middleClick
+        store[.swipe(fingers: 4, .left)] = .middleClick
+        #expect(store.claimedClicks.isEmpty)
+
+        store[.click(fingers: 3)] = .middleClick
+        #expect(store.claimedClicks == [3])
+        #expect(store.claimedScrolls == [4])
+
+        store[.click(fingers: 3)] = nil
+        #expect(store.claimedClicks.isEmpty)
+    }
+
+    @Test(arguments: [1, 2])
+    func aStoredClickOfOneOrTwoFingersClaimsNothing(fingers: Int) {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.app.defaults.set(
+            BoundActions.stored(.middleClick), forKey: BoundActions.key(for: .click(fingers: fingers)))
+
+        #expect(domains.boundActions().claimedClicks.isEmpty)
     }
 
     /// The writing and the reading name each field separately; only this catches them disagreeing.

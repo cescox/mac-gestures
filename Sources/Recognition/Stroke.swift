@@ -36,12 +36,7 @@ public struct Stroke: Sendable {
 
     /// Not `travel`: one finger wandering moves that outright, and this by its share.
     public var displacement: Displacement {
-        let fingers = Double(contacts.count)
-        let each = contacts.map { $0.position - $0.origin }
-        return Displacement(
-            dx: Millimetres(each.reduce(0) { $0 + $1.dx.value } / fingers),
-            dy: Millimetres(each.reduce(0) { $0 + $1.dy.value } / fingers)
-        )
+        Displacement(averaging: contacts.map { $0.position - $0.origin })
     }
 
     /// Whether it can never be a tap, however long it is kept: it lifted after its window closed,
@@ -51,11 +46,11 @@ public struct Stroke: Sendable {
         return lifted.map { $0 > tapWindowCloses } ?? false
     }
 
-    /// Whether it can still be a tap: inside its window, and no member has swiped. Not the opposite
-    /// of `canNeverTap`: a swiped stroke is judged nothing but settles like one that could tap,
-    /// since a swiping hand lifts whole and is not held for a return.
+    /// Whether it can still be a tap: inside its window, and no member has swiped or been of a hand
+    /// that clicked. Not the opposite of `canNeverTap`: such a stroke is judged nothing but settles
+    /// like one that could tap, since its hand lifts whole and is not held for a return.
     var canTap: Bool {
-        !canNeverTap && !contacts.contains(where: \.swiped)
+        !canNeverTap && !contacts.contains { $0.swiped || $0.clicked }
     }
 
     var landedInTheGuard: Bool { tapWindowCloses == nil }

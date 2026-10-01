@@ -117,22 +117,41 @@ struct Glass {
 
     /// Marks and answers every stroke this report carried past the drift, once: the members
     /// remember it, so a finger lifting cannot regroup the rest. Grouped by landing alone, lifted
-    /// members included. Landing time is not asked: fingers that rest past the tap window and then
-    /// move cross too. A palm-guard stroke crosses nothing.
+    /// members included. Landing time is not asked, so resting fingers that then move cross too; a
+    /// palm-guard stroke crosses nothing. A stroke that clicked never swipes.
     private mutating func noteWhatSwiped(at now: Instant) -> [Stroke] {
         var swiped: [Stroke] = []
         for stroke in strokes(of: landingGroups)
         where (stroke.lifted == nil || stroke.lifted == now)
             && !stroke.landedInTheGuard
             && !stroke.contacts.contains(where: \.swiped)
+            && !stroke.contacts.contains(where: \.clicked)
             && stroke.movedTogether(past: thresholds.drift) {
-            for index in contacts.indices
-            where stroke.contacts.contains(where: { $0.isSame(as: contacts[index]) }) {
-                contacts[index].swiped = true
-            }
+            mark(stroke, \.swiped)
             swiped.append(stroke)
         }
         return swiped
+    }
+
+    /// Whether the fingers of `hand` have gone past the drift together since that reading of it,
+    /// each contact found again by identity. Measured from that reading, never from the landing:
+    /// what a hand did before the press is not the press's. With no contact left on the glass the
+    /// answer is no, so a caller keeps any earlier yes itself.
+    func movedTogether(since hand: Stroke) -> Bool {
+        let ways = hand.contacts.compactMap { then in
+            contacts.first { $0.isSame(as: then) }.map { $0.position - then.position }
+        }
+        return !ways.isEmpty && Displacement(averaging: ways).distance > thresholds.drift
+    }
+
+    /// Sets `flag` on every contact of `stroke`, which no stroke those contacts settle in can then
+    /// tap past. A stroke is a copy, so the mark is made on the contacts themselves, found by
+    /// identity.
+    mutating func mark(_ stroke: Stroke, _ flag: WritableKeyPath<Contact, Bool>) {
+        for index in contacts.indices
+        where stroke.contacts.contains(where: { $0.isSame(as: contacts[index]) }) {
+            contacts[index][keyPath: flag] = true
+        }
     }
 
     // MARK: - What is on the glass
@@ -157,6 +176,15 @@ struct Glass {
         strokes(of: landingGroups
             .map { $0.filter { isStillThere(contacts[$0], at: now) } }
             .filter { !$0.isEmpty })
+    }
+
+    /// The hand on the glass at `now`: the stroke that landed last among those with a finger still
+    /// down. Not a resting thumb, which landed long before the fingers, nor a palm-guard contact,
+    /// which joins no stroke and would be taken for the hand.
+    func hand(at now: Instant) -> Stroke? {
+        stillThere(at: now)
+            .filter { $0.lifted == nil && !$0.landedInTheGuard }
+            .max { $0.landed < $1.landed }
     }
 
     /// Every contact grouped by its landing alone, whatever has lifted, as indices. Every window is

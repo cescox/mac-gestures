@@ -10,7 +10,7 @@ final class GestureRowTests: UITestCase {
 
         window.scrollToTheRow(reading: "Swipe Down")
         XCTAssertEqual(window.count(ofButtonsValued: Self.usedByMacOS), 2, "spaces on four fingers takes left and right, no more")
-        XCTAssertEqual(window.count(ofButtonsValued: Self.addAction), 5, "the taps and the swipes up and down stay the app's")
+        XCTAssertEqual(window.count(ofButtonsValued: Self.addAction), 6, "the click, the taps and the swipes up and down stay the app's")
 
         window.scrollToTheRow(reading: "Swipe Left").click()
         let sheet = window.sheets.firstMatch
@@ -30,7 +30,7 @@ final class GestureRowTests: UITestCase {
 
         window.scrollToTheRow(reading: "Swipe Down")
         XCTAssertEqual(window.count(ofButtonsValued: Self.usedByMacOS), 3, "Look up takes each tap count, and only those")
-        XCTAssertEqual(window.count(ofButtonsValued: Self.addAction), 4, "the four swipes stay the app's")
+        XCTAssertEqual(window.count(ofButtonsValued: Self.addAction), 5, "the click and the four swipes stay the app's")
 
         // Scrolled back into view: the pad covers the first tap row after the scroll to the swipes.
         window.scrollToTheRow(reading: "1 Tap").click()

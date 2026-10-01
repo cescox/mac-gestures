@@ -9,9 +9,8 @@ import enum Recognition.Gesture
 @Observable
 final class SystemOptions {
     private let entries: [SystemOption]
-    /// Absent for a key that is unset or holds anything else, so only an entry's own on-value
-    /// matches.
-    private var values: [String: Int] = [:]
+    /// What each watched trackpad key holds, where a number or a bool; absent otherwise.
+    private var values: [String: SystemOption.Value] = [:]
     /// What each watched Dock switch holds, where a bool; absent reads as the Mac's default.
     private var switches: [String: Bool] = [:]
 
@@ -59,30 +58,22 @@ final class SystemOptions {
     /// with a global one.
     private func readValues(_ keys: [String]) {
         values = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
-            Self.number(trackpad.object(forKey: key)).map { (key, $0) }
+            Self.value(trackpad.object(forKey: key)).map { (key, $0) }
         })
     }
 
     private func readSwitches(_ keys: [String]) {
         switches = Dictionary(uniqueKeysWithValues: keys.compactMap { key in
-            Self.flag(dock.object(forKey: key)).map { (key, $0) }
+            guard case let .bool(isOn)? = Self.value(dock.object(forKey: key)) else { return nil }
+            return (key, isOn)
         })
     }
 
-    /// A number, and only a number: a stored bool would otherwise read as 1.
-    private static func number(_ stored: Any?) -> Int? {
-        guard let number = stored as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID() else {
-            return nil
-        }
-        return number.intValue
-    }
-
-    /// A bool, and only a bool: anything else reads as unwritten, and so as the default.
-    private static func flag(_ stored: Any?) -> Bool? {
-        guard let number = stored as? NSNumber, CFGetTypeID(number) == CFBooleanGetTypeID() else {
-            return nil
-        }
-        return number.boolValue
+    /// A bool is stored as a number, so the stored type tells them apart.
+    private static func value(_ stored: Any?) -> SystemOption.Value? {
+        guard let number = stored as? NSNumber else { return nil }
+        return CFGetTypeID(number) == CFBooleanGetTypeID()
+            ? .bool(number.boolValue) : .number(number.intValue)
     }
 
     /// Told on whatever thread the write happened, so hopped to the main actor.

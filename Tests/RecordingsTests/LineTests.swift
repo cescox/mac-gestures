@@ -41,10 +41,12 @@ import Recognition
         let trackpad = try Line.data(of: Line.Trackpad(at: 1, height: 110, trackpad: 1, width: 156))
         let report = try Line.data(of: Line.Report(at: 1, trackpad: 1, touches: []))
         let mark = try Line.data(of: Line.Mark(at: 1, mark: "marked", after: 0.2))
+        let press = try Line.data(of: Line.Press(at: 1, button: 0, clicks: 1, flags: 0))
 
         #expect(isTrackpad(try Line.from(trackpad)))
         #expect(isReport(try Line.from(report)))
         #expect(isMark(try Line.from(mark)))
+        #expect(isPress(try Line.from(press)))
     }
 
     /// Every shape's bytes in full, written out rather than round-tripped: a round trip renames
@@ -84,6 +86,11 @@ import Recognition
         {"after":0.43,"at":3,"mark":"marked"}
         """#)
 
+        let press = try Line.data(of: Line.Press(at: 4, button: 0, clicks: 1, flags: 256))
+        #expect(String(decoding: press, as: UTF8.self) == #"""
+        {"at":4,"button":0,"clicks":1,"flags":256}
+        """#)
+
         // `word(for:)` and `phase(from:)` are a pair, so a round trip through both survives a
         // rename.
         #expect(
@@ -98,6 +105,10 @@ import Recognition
 
     private func isReport(_ line: Line) -> Bool {
         if case .report = line { true } else { false }
+    }
+
+    private func isPress(_ line: Line) -> Bool {
+        if case .press = line { true } else { false }
     }
 
     private func isMark(_ line: Line) -> Bool {

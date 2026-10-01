@@ -11,12 +11,19 @@ import Testing
         #expect(!OfferedGestures.fingerCounts.contains(2))
     }
 
-    @Test func aPageShowsItsTapsThenItsSwipes() {
+    @Test func aPageShowsItsClickThenItsTapsThenItsSwipes() {
         let boxes = OfferedGestures.boxes(fingers: 4)
 
-        #expect(boxes.map(\.kind) == [.taps, .swipe])
-        #expect(boxes[0].gestures == OfferedGestures.tapCounts.map { .taps(fingers: 4, count: $0) })
-        #expect(boxes[1].gestures == [.left, .right, .up, .down].map { .swipe(fingers: 4, $0) })
+        #expect(boxes.map(\.kind) == [.click, .taps, .swipe])
+        #expect(boxes[0].gestures == [.click(fingers: 4)])
+        #expect(boxes[1].gestures == OfferedGestures.tapCounts.map { .taps(fingers: 4, count: $0) })
+        #expect(boxes[2].gestures == [.left, .right, .up, .down].map { .swipe(fingers: 4, $0) })
+    }
+
+    @Test func noClickOfOneOrTwoFingersIsOffered() {
+        let clicks = OfferedGestures.all.filter { $0.kind == .click }
+
+        #expect(clicks.map(\.fingers) == OfferedGestures.fingerCounts)
     }
 
     @Test func everyRowOfABoxIsOfItsKind() {
@@ -29,12 +36,13 @@ import Testing
 
     @Test func multipleTapsOffShowsTheSingleTapAloneAndEverySwipe() {
         let boxes = OfferedGestures.boxes(fingers: 3)
-        let taps = boxes[0]
-        let swipes = boxes[1]
+        let taps = boxes[1]
+        let swipes = boxes[2]
 
         #expect(taps.shown(isMultiTapOn: false) == [.taps(fingers: 3, count: 1)])
         #expect(taps.gestures.count == OfferedGestures.tapCounts.count)
         #expect(swipes.shown(isMultiTapOn: false) == swipes.gestures)
+        #expect(boxes[0].shown(isMultiTapOn: false) == boxes[0].gestures)
     }
 
     @Test func multipleTapsOnShowsEveryRow() {
@@ -52,6 +60,6 @@ import Testing
         #expect(offered == Set(onThePages))
         #expect(OfferedGestures.all.count == onThePages.count)
         #expect(offered.count == OfferedGestures.fingerCounts.count
-            * (OfferedGestures.tapCounts.count + Direction.allCases.count))
+            * (OfferedGestures.tapCounts.count + Direction.allCases.count + 1))
     }
 }

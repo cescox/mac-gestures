@@ -10,15 +10,17 @@ private let gestureEventTypes: [NSEvent.EventType] = [
     .rotate, .beginGesture, .endGesture, .gesture, .swipe, .smartMagnify,
 ]
 
-/// The only code that touches Apple's touch APIs: a listen-only `EventTap` over the gesture events,
-/// read with `allTouches()`. It decides nothing. Listen-only: `EventFilter`, the tap that alters
-/// events, is kept beside this, so touches are read by a tap that can never drop one.
+/// The only code that touches Apple's touch APIs: a listen-only `EventTap` over the gesture events
+/// and the button going down, so every press is heard, bound or not. It decides nothing.
+/// Listen-only: `EventFilter`, the tap that alters events, is beside this, so touches are read by
+/// a tap that can never drop one.
 @MainActor
 final class TrackpadSensor {
     /// The tap while running; dropping it stops it.
     private var tap: EventTap?
 
     private let stream: ([Reading], [Sample], Instant) -> Void
+    private let pressed: (Press) -> Void
     private let notice: (Notice) -> Void
 
     private var sampling = Sampling()
@@ -26,13 +28,15 @@ final class TrackpadSensor {
     private var departures: TrackpadWatch?
 
     /// Both closures stay bound for the sensor's life: a notice can come before any tap exists, and
-    /// a rebinding `start` would owe an answer to a second caller. `report` carries the readings
-    /// too, so a watcher sees the stream rather than only this file's reading of it.
+    /// a rebinding `start` would owe an answer to a second caller. `pressed` is told of every press
+    /// this tap hears, from any finger count and device: which hand made it is the engine's to say.
     init(
         stream: @escaping ([Reading], [Sample], Instant) -> Void,
+        pressed: @escaping (Press) -> Void = { _ in },
         notice: @escaping (Notice) -> Void = { _ in }
     ) {
         self.stream = stream
+        self.pressed = pressed
         self.notice = notice
     }
 
@@ -42,12 +46,9 @@ final class TrackpadSensor {
     func start() -> Bool {
         guard tap == nil else { return true }
 
-        var mask: CGEventMask = 0
-        for type in gestureEventTypes { mask |= (1 as CGEventMask) << CGEventMask(type.rawValue) }
-
         // Unowned: the tap lives inside this object, and its callbacks stop with it.
         tap = EventTap(
-            .listenOnly, over: mask,
+            .listenOnly, over: EventTap.mask(of: gestureEventTypes + [.leftMouseDown]),
             reenabled: { [unowned self] in tapReenabled() },
             drops: { [unowned self] event in
                 handle(event)
@@ -84,6 +85,10 @@ final class TrackpadSensor {
     }
 
     private func handle(_ event: CGEvent) {
+        if event.type == .leftMouseDown {
+            pressed(Press(event))
+            return
+        }
         guard let bridged = NSEvent(cgEvent: event) else { return }
         let reported = bridged.allTouches()
         guard !reported.isEmpty else { return }
