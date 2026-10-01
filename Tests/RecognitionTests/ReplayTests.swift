@@ -1,6 +1,7 @@
 import Testing
 
 import Recognition
+import Recordings
 
 /// What a recording can hold that `Replay` will not read: each stops the run, since a skipped line
 /// is a miscount nothing announces.
@@ -20,7 +21,7 @@ import Recognition
         do {
             _ = try Replay.of("fixture-report-without-a-trackpad")
             Issue.record("the file replayed instead of being refused")
-        } catch Replay.Unreadable.reportWithoutATrackpad {
+        } catch Recording.Reader.Unreadable.line(2) {
             // As it should.
         } catch {
             Issue.record("refused for the wrong reason: \(error)")

@@ -91,13 +91,13 @@ final class TrackpadSensor {
         let readings = reported.compactMap { touch -> Reading? in
             guard let identity = touch.identity as? NSObject else { return nil }
             return Reading(
-                identity: identity,
-                device: touch.device as? NSObject,
+                identity: Identity(identity),
+                trackpad: Self.trackpad(of: touch.device as? NSObject),
                 position: Point(
                     x: Double(touch.normalizedPosition.x),
                     y: Double(touch.normalizedPosition.y)
                 ),
-                phase: touch.phase,
+                phase: Reading.Phase(touch.phase),
                 size: Size(
                     pointsWide: Double(touch.deviceSize.width),
                     pointsHigh: Double(touch.deviceSize.height)
@@ -108,5 +108,26 @@ final class TrackpadSensor {
         // The event's own timestamp: a clock read here is when the callback ran.
         let time = Instant(bridged.timestamp)
         stream(readings, sampling.samples(from: readings, at: time), time)
+    }
+
+    /// The stand-in for a touch that reports no device: dropped, it would read as a trackpad
+    /// delivering nothing. `nonisolated(unsafe)` because it is only a key, with nothing to race on.
+    private nonisolated(unsafe) static let unattributed = NSObject()
+
+    static func trackpad(of device: NSObject?) -> Identity {
+        Identity(device ?? unattributed)
+    }
+}
+
+extension Reading.Phase {
+    /// The stream's phase, flag by flag rather than by raw value, which AppKit may renumber.
+    init(_ phase: NSTouch.Phase) {
+        let pairs: [(NSTouch.Phase, Reading.Phase)] = [
+            (.began, .began), (.moved, .moved), (.stationary, .stationary),
+            (.ended, .ended), (.cancelled, .cancelled),
+        ]
+        self = pairs.reduce(into: []) { result, pair in
+            if phase.contains(pair.0) { result.insert(pair.1) }
+        }
     }
 }

@@ -1,6 +1,6 @@
-/// One touch as the stream reported it, and the size of the glass it was reported on. The engine's
-/// input, so a recording replays as samples with no AppKit type in them. A report names every touch
-/// on the glass, so one it leaves out has lifted.
+/// One touch as the stream reported it, and the size of the glass it was reported on. A `Reading`
+/// is what the sensor hands over; `Sampling` turns it into this, live or replayed. A report names
+/// every touch on the glass, so one it leaves out has lifted.
 public struct Sample: Sendable {
     /// Began, moved and stationary are all down.
     public enum Phase: Sendable {

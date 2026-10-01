@@ -1,5 +1,8 @@
+import AppKit
 import Foundation
 import Testing
+
+import Recognition
 
 @testable import Trackpads
 
@@ -34,5 +37,30 @@ import Testing
         sensor.stop()
 
         #expect(notices == [.trackpadsForgotten])
+    }
+
+    /// Discarded, they would read downstream as a trackpad that delivers nothing.
+    @Test func touchesReportingNoDeviceShareOneTrackpadOfTheirOwn() {
+        let none = TrackpadSensor.trackpad(of: nil)
+
+        #expect(none == TrackpadSensor.trackpad(of: nil))
+        #expect(none != TrackpadSensor.trackpad(of: StreamObject(1)))
+    }
+
+    @Test func aTrackpadIsTheSameWhicheverObjectNamesIt() {
+        #expect(TrackpadSensor.trackpad(of: StreamObject(7)) == TrackpadSensor.trackpad(of: StreamObject(7)))
+        #expect(TrackpadSensor.trackpad(of: StreamObject(7)) != TrackpadSensor.trackpad(of: StreamObject(8)))
+    }
+
+    /// A swapped pair in the table would show here rather than as a miscounted tap.
+    @Test(arguments: [
+        (NSTouch.Phase.began, Reading.Phase.began),
+        (.moved, .moved),
+        (.stationary, .stationary),
+        (.ended, .ended),
+        (.cancelled, .cancelled),
+    ])
+    func eachPhaseTheStreamReportsIsMappedToItsOwn(_ pair: (NSTouch.Phase, Reading.Phase)) {
+        #expect(Reading.Phase(pair.0) == pair.1)
     }
 }

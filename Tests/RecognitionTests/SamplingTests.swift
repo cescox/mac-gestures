@@ -1,19 +1,16 @@
-import AppKit
-import Foundation
 import Testing
-import Recognition
 
-@testable import Trackpads
+import Recognition
 
 private func reading(
     touch: Int,
-    on trackpad: Int? = 1,
-    phase: NSTouch.Phase = .began,
+    on trackpad: Int = 1,
+    phase: Reading.Phase = .began,
     at position: Point = Point(x: 0.5, y: 0.5)
 ) -> Reading {
     Reading(
-        identity: StreamObject(touch),
-        device: trackpad.map(StreamObject.init),
+        identity: touch,
+        trackpad: trackpad,
         position: position,
         phase: phase,
         size: Size(pointsWide: 442, pointsHigh: 312)
@@ -52,23 +49,6 @@ private func reading(
         #expect(samples[0].trackpad == samples[1].trackpad)
     }
 
-    /// Discarded, they would read downstream as a trackpad that delivers nothing.
-    @Test func aTouchReportingNoTrackpadIsStillReported() {
-        var sampling = Sampling()
-
-        #expect(sampling.samples(from: [reading(touch: 1, on: nil)], at: 0).count == 1)
-    }
-
-    @Test func touchesReportingNoTrackpadShareOneStandIn() {
-        var sampling = Sampling()
-
-        let samples = sampling.samples(
-            from: [reading(touch: 1, on: nil), reading(touch: 2, on: nil)], at: 0
-        )
-
-        #expect(samples[0].trackpad == samples[1].trackpad)
-    }
-
     @Test func aTrackpadKeepsItsNumberAcrossEvents() {
         var sampling = Sampling()
 
@@ -83,7 +63,7 @@ private func reading(
     @Test func aTouchStillOnTheGlassReadsAsDown() {
         var sampling = Sampling()
 
-        for phase in [NSTouch.Phase.began, .moved, .stationary] {
+        for phase in [Reading.Phase.began, .moved, .stationary] {
             let samples = sampling.samples(from: [reading(touch: 1, phase: phase)], at: 0)
             #expect(samples.first?.phase == .down)
         }
@@ -92,7 +72,7 @@ private func reading(
     @Test func aTouchOffTheGlassReadsAsLifted() {
         var sampling = Sampling()
 
-        for phase in [NSTouch.Phase.ended, .cancelled] {
+        for phase in [Reading.Phase.ended, .cancelled] {
             let samples = sampling.samples(from: [reading(touch: 1, phase: phase)], at: 0)
             #expect(samples.first?.phase == .lifted)
         }

@@ -1,6 +1,7 @@
-import AppKit
 import Foundation
 import Testing
+
+import Recognition
 
 @testable import Recordings
 
@@ -11,9 +12,9 @@ import Testing
     /// A phase the file cannot say back is a decision baked in at recording, which no reading can
     /// undo.
     @Test(arguments: [
-        NSTouch.Phase.began, .moved, .stationary, .ended, .cancelled,
+        Reading.Phase.began, .moved, .stationary, .ended, .cancelled,
     ])
-    func everyPhaseTheStreamReportsSurvivesTheWire(phase: NSTouch.Phase) throws {
+    func everyPhaseTheStreamReportsSurvivesTheWire(phase: Reading.Phase) throws {
         let written = Line.Report(
             at: 1, trackpad: 1,
             touches: [Line.Report.Touch(
@@ -27,12 +28,13 @@ import Testing
         #expect(Line.phase(from: back.touches[0].phase) == phase)
     }
 
-    /// The stream reports one phase per touch; if it ever stops, the raw value is kept rather than
-    /// rounded to whichever single phase looked closest.
-    @Test func aPhaseThatIsNotOneOfTheFiveKeepsItsRawValue() {
-        let both: NSTouch.Phase = [.began, .ended]
+    /// The raw value is kept rather than rounded to the nearest single phase, and not read back: a
+    /// reader that guessed would score something nobody recorded.
+    @Test func aPhaseThatIsNotOneOfTheFiveKeepsItsRawValueAndIsNotReadBack() {
+        let both: Reading.Phase = [.began, .ended]
 
-        #expect(Line.phase(from: Line.word(for: both)) == both)
+        #expect(Line.word(for: both) == "raw-9")
+        #expect(Line.phase(from: "raw-9") == nil)
     }
 
     @Test func aLineIsToldApartByAKeyItHasAndTheOthersDoNot() throws {
@@ -85,7 +87,7 @@ import Testing
         // `word(for:)` and `phase(from:)` are a pair, so a round trip through both survives a
         // rename.
         #expect(
-            [NSTouch.Phase.began, .moved, .stationary, .ended, .cancelled].map(Line.word(for:))
+            [Reading.Phase.began, .moved, .stationary, .ended, .cancelled].map(Line.word(for:))
                 == ["began", "moved", "stationary", "ended", "cancelled"]
         )
     }

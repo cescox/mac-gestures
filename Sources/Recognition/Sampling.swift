@@ -1,10 +1,8 @@
 import Foundation
-import Recognition
 
 /// The step from what the stream said to the engine's own words: readings in, samples out, with the
-/// numbering kept between calls. Public so readings kept on disk replay through it. Scoring does
-/// not come through here: a replayed touch keeps the number the file gave it, however long the
-/// stream went quiet.
+/// numbering kept between calls. The app's recorder and the scoring suite reach the engine through
+/// it.
 public struct Sampling {
     /// A touch is one thing the stream tracks; a trackpad is one piece of hardware. A touch goes
     /// stale on its own, which is why only its numbering expires: a trackpad number is dropped only
@@ -25,10 +23,9 @@ public struct Sampling {
         touches.forgetAnythingNotSeen(since: time - Self.touchMemory)
 
         return readings.map { reading in
-            // `.touching` is AppKit's own began|moved|stationary union, so this asks whether any
-            // bit is still on the glass; `contains` would ask for all three.
+            // `.touching` is a union of three phases: `contains` would ask for all three.
             let phase: Sample.Phase =
-                reading.phase.intersection(.touching).isEmpty ? .lifted : .down
+                reading.phase.isDisjoint(with: .touching) ? .lifted : .down
             return Sample(
                 touch: Touch(value: touches.number(for: reading.identity, at: time)),
                 trackpad: TrackpadNumber(value: trackpads.number(for: reading.trackpad)),

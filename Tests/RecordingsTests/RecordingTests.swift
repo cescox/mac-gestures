@@ -1,8 +1,6 @@
-import AppKit
 import Foundation
 import Recognition
 import Testing
-import Trackpads
 
 @testable import Recordings
 
@@ -46,8 +44,8 @@ import Trackpads
         writer.flush()
 
         var replayed = Sampling()
-        let samples = scratch.reports.flatMap {
-            replayed.samples(from: scratch.readings(of: $0), at: Instant($0.at))
+        let samples = try scratch.events().flatMap {
+            replayed.samples(from: $0.readings, at: $0.at)
         }
 
         #expect(samples.count == expected.count)
@@ -148,12 +146,10 @@ import Trackpads
         #expect(report.trackpad == 1)
     }
 
-    /// A touch reporting no trackpad is written under one stand-in number, as the engine is handed
-    /// it.
-    @Test func aTouchThatReportedNoTrackpadIsWrittenUnderAStandIn() throws {
+    @Test func twoTrackpadsInOneEventAreTwoReportsInTrackpadOrder() throws {
         let (scratch, writer) = recording(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: nil), reading(2, on: 4), reading(3, on: nil)], at: 1)
+        writer.take([reading(1, on: 0), reading(2, on: 4), reading(3, on: 0)], at: 1)
         writer.flush()
 
         let reports = scratch.reports
@@ -435,16 +431,15 @@ import Trackpads
     }
 }
 
-/// Equal by value, as `NSTouch` declares `identity` and `device`, so a number can stand for one.
 private func reading(
     _ touch: Int,
-    on trackpad: Int? = 1,
+    on trackpad: Int = 1,
     at position: Point = Point(x: 0.5, y: 0.5),
-    phase: NSTouch.Phase = .began
+    phase: Reading.Phase = .began
 ) -> Reading {
     Reading(
-        identity: NSNumber(value: touch),
-        device: trackpad.map { NSNumber(value: $0) },
+        identity: touch,
+        trackpad: trackpad,
         position: position,
         phase: phase,
         size: Size(pointsWide: 442, pointsHigh: 312)

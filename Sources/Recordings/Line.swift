@@ -1,10 +1,10 @@
-import AppKit
 import Foundation
 import Recognition
 
 /// One line of a recording: a JSON object, keys sorted, its shape told apart by a key only it has.
 /// Not `Reading`'s `Codable`, and never derived from it: a recording written today must still read
 /// after the type moves. Times run from the file's own zero; a span cut from a recording is one.
+/// `Recording.Reader` is the one reader of it.
 enum Line {
     case trackpad(Trackpad)
     case report(Report)
@@ -103,18 +103,30 @@ enum Line {
 
     // MARK: - Between the wire and a phase
 
-    /// The five phases the stream reports, in the words the wire spells them: a copy of
-    /// `NSTouch.Phase`'s cases rather than its raw values, since AppKit may renumber them.
-    static let words: [(word: String, phase: NSTouch.Phase)] = [
+    /// The five phases the stream reports, spelled here so a renamed case cannot move the file.
+    static let words: [(word: String, phase: Reading.Phase)] = [
         ("began", .began), ("moved", .moved), ("stationary", .stationary),
         ("ended", .ended), ("cancelled", .cancelled),
     ]
 
     /// The word for a phase, or `raw-<value>` for a combination: the phase is an option set, and
     /// rounding to the nearest one would lose what the stream said.
-    static func word(for phase: NSTouch.Phase) -> String {
+    static func word(for phase: Reading.Phase) -> String {
         words.first { $0.phase == phase }?.word ?? "raw-\(phase.rawValue)"
     }
+
+    /// The phase a word spells, or nil for any other, `raw-<value>` included.
+    static func phase(from word: String) -> Reading.Phase? {
+        words.first { $0.word == word }?.phase
+    }
+
+    static func from(_ data: Data) throws -> Line {
+        if let mark = try? decoder.decode(Mark.self, from: data) { return .mark(mark) }
+        if let trackpad = try? decoder.decode(Trackpad.self, from: data) { return .trackpad(trackpad) }
+        return .report(try decoder.decode(Report.self, from: data))
+    }
+
+    private static let decoder = JSONDecoder()
 }
 
 extension Line.Written {

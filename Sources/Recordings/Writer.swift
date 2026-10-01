@@ -1,6 +1,5 @@
 import Foundation
 import Recognition
-import Trackpads
 
 public extension Recording {
     /// Writes the raw stream into a recording as it arrives, and keeps the recording inside its
@@ -89,10 +88,10 @@ public extension Recording {
             }
         }
 
-        /// What the stream said at one instant, straight from the event tap's callback. Written
-        /// below the sensor's numbering and phase collapse, so a cut span can be replayed through a
-        /// sensor that has since changed. Identities are numbered here, not on the way to the disk:
-        /// the objects are the callback's, and keeping them would outlive the stream's use of them.
+        /// What the stream said at one instant, straight from the event tap's callback. The phase
+        /// is kept as reported, so a span of a recording can replay through a changed `Sampling`.
+        /// Identities are numbered here because the objects are the callback's, not to be held on
+        /// to. No readings, no line: an empty report names no trackpad.
         public func take(_ readings: [Reading], at time: Instant) {
             lock.lock()
             defer { lock.unlock() }

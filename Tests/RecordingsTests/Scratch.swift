@@ -1,7 +1,5 @@
-import AppKit
 import Foundation
 import Recognition
-import Trackpads
 
 @testable import Recordings
 
@@ -52,26 +50,8 @@ struct Scratch {
     var reports: [Line.Report] { lines().read.compactMap { if case let .report(r) = $0 { r } else { nil } } }
     var marks: [Line.Mark] { lines().read.compactMap { if case let .mark(m) = $0 { m } else { nil } } }
 
-    /// The readings a report holds, back as the sensor would have read them.
-    ///
-    /// The identity is a stand-in object: equal by value is all the sensor asks of one.
-    func readings(of report: Line.Report) -> [Reading] {
-        let sizes = Dictionary(
-            trackpads.map { ($0.trackpad, Size(millimetresWide: $0.width, high: $0.height)) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        return report.touches.compactMap { touch -> Reading? in
-            guard let phase = Line.phase(from: touch.phase),
-                  let size = sizes[report.trackpad]
-            else { return nil }
-            return Reading(
-                identity: NSNumber(value: touch.identity),
-                device: NSNumber(value: report.trackpad),
-                position: Point(x: touch.x, y: touch.y),
-                phase: phase,
-                size: size
-            )
-        }
+    func events() throws -> [Recording.Reader.Event] {
+        try files().flatMap { try Recording.Reader.events(of: $0) }
     }
 
     /// Named as though opened `days` ago, holding `bytes`; pruning reads the name and the size, so
@@ -85,23 +65,5 @@ struct Scratch {
 
     func remove() {
         try? FileManager.default.removeItem(at: directory)
-    }
-}
-
-/// The reading half of the wire, here because nothing in the product reads a recording back.
-extension Line {
-    private static let decoder = JSONDecoder()
-
-    static func from(_ data: Data) throws -> Line {
-        if let mark = try? decoder.decode(Mark.self, from: data) { return .mark(mark) }
-        if let trackpad = try? decoder.decode(Trackpad.self, from: data) { return .trackpad(trackpad) }
-        return .report(try decoder.decode(Report.self, from: data))
-    }
-
-    /// The phase a word spells, `raw-<value>` included, or nil.
-    static func phase(from word: String) -> NSTouch.Phase? {
-        if let known = words.first(where: { $0.word == word })?.phase { return known }
-        guard word.hasPrefix("raw-"), let raw = UInt(word.dropFirst(4)) else { return nil }
-        return NSTouch.Phase(rawValue: raw)
     }
 }
