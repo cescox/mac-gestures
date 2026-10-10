@@ -15,6 +15,9 @@ final class StatusItem {
         self.listening = listening
         self.menu = menu
         item.menu = menu
+        // Named: the default `Item-0` cannot be told apart by a menu-bar manager keying order on
+        // it.
+        item.autosaveName = "status-item"
 
         // Redrawn for as long as this item exists; it is what shows while the menu is closed.
         onEveryChange(self) { statusItem in
