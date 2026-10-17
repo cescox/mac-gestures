@@ -4,14 +4,13 @@ import SwiftUI
 /// The pop-up a gesture's sheet chooses from. Closed it hugs its title; open it right-aligns
 /// combinations in a column, so `EntryPopUp` owns the real list and draws a title of its own.
 struct ActionPicker: View {
-    /// `keycap` is already symbols for display, such as ⌥⇧⌘V: the caller writes combinations.
     struct Entry: Equatable {
         let id: String
         /// Not `let`, so a closed control can drop the list's ellipsis.
         var name: String
         let keycap: String?
         /// Drawn on the closed control only; the row shows the same icon.
-        var icon: ActionLabel.Icon? = nil
+        var icon: ActionIcon? = nil
         /// Greyed where the answer is not there to give, but listed so the list keeps its shape.
         var isEnabled = true
         /// Whether picking it asks for more: the ellipsis in the list, dropped when closed.
@@ -26,17 +25,16 @@ struct ActionPicker: View {
         }
     }
 
-    /// Entries under one heading, with a line above every group but the first. A nil header is a
-    /// group set apart by its line alone: an empty string would draw a blank row.
+    /// A nil title is a group set apart by its line alone: an empty string would draw a blank row.
     struct Group: Equatable {
-        let header: String?
+        let title: String?
         let entries: [Entry]
     }
 
     /// The caller needs the input: a control the keyboard picked is where the keyboard should be.
     struct Pick: Equatable {
         let id: String
-        let input: Input
+        let input: PointerOrKeyboard
     }
 
     let groups: [Group]
@@ -48,7 +46,7 @@ struct ActionPicker: View {
 
     /// Which input just picked this control, or nil for one that appeared with the window. Picked,
     /// it opens its list at once and, from the keyboard, takes the keyboard first.
-    var pickedWith: Input? = nil
+    var pickedWith: PointerOrKeyboard? = nil
 
     /// Needed where entries are the person's own, such as Shortcuts, which can be named anything.
     var maxWidth: CGFloat? = nil
@@ -102,5 +100,13 @@ struct ActionPicker: View {
             if let ceiling = picker.maxWidth { size.width = min(size.width, ceiling) }
             return size
         }
+    }
+}
+
+extension ActionPicker.Entry {
+    @MainActor init(id: String, name: String, showing action: Action) {
+        self.init(id: id, name: name, keycap: ActionLabel.keycap(of: action))
+        icon = ActionIcon(of: action)
+        speaksKeycap = ActionLabel.speaksKeys(of: action)
     }
 }

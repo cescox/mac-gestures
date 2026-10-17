@@ -59,15 +59,15 @@ final class WindowTests: UITestCase {
 
         onOff.click()
         wait(untilTheSwitch: onOff, reads: 0)
-        XCTAssertEqual(app.stateLine(), "Off", "the titlebar switch did not stop the app listening")
+        XCTAssertEqual(app.stateLine(), DebugSummaryCopy.off, "the titlebar switch did not stop the app listening")
 
         onOff.click()
         wait(untilTheSwitch: onOff, reads: 1)
-        XCTAssertNotEqual(app.stateLine(), "Off", "the titlebar switch did not start the app again")
+        XCTAssertNotEqual(app.stateLine(), DebugSummaryCopy.off, "the titlebar switch did not start the app again")
 
         try app.clickTheHeaderSwitch()
         wait(untilTheSwitch: onOff, reads: 0)
-        XCTAssertEqual(app.stateLine(), "Off", "the menu's switch did not stop the app listening")
+        XCTAssertEqual(app.stateLine(), DebugSummaryCopy.off, "the menu's switch did not stop the app listening")
 
         try app.clickTheHeaderSwitch()
         wait(untilTheSwitch: onOff, reads: 1)
@@ -86,13 +86,13 @@ final class WindowTests: UITestCase {
 
         window.row(forPage: RowID.tuning).click()
 
-        XCTAssertTrue(window.staticTexts["Tap or swipe to try it out"].isThere())
+        XCTAssertTrue(window.staticTexts[ReadoutCopy.invitation].isThere())
 
         onOff.click()
-        XCTAssertTrue(window.staticTexts["\(Self.appName) isn't listening right now"].isThere())
+        XCTAssertTrue(window.staticTexts[ReadoutCopy.disabled].isThere())
 
         onOff.click()
-        XCTAssertTrue(window.staticTexts["Tap or swipe to try it out"].isThere())
+        XCTAssertTrue(window.staticTexts[ReadoutCopy.invitation].isThere())
     }
 
     // MARK: - What closing it ends

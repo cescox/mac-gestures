@@ -1,23 +1,21 @@
 import SwiftUI
-import struct Recognition.Thresholds
 
 /// Tuning: the pad, a line saying what the engine made of it, and every threshold underneath.
-/// The pad and readout are pinned so a verdict stays visible while a threshold is moved. Rows bind
-/// to the store and build nothing: a fresh `Thresholds()` would carry the shipped defaults.
+/// The pad and readout are pinned so a verdict stays visible while a threshold is moved. Rows
+/// bind to the store and construct nothing: a fresh `RecognitionSettings()` would carry defaults.
 struct TuningPage: View {
     @Environment(SettingsStore.self) private var settingsStore
 
     @State private var showingAdvanced = false
 
-    /// Bound through the store so each write reaches the engine.
-    private var thresholds: Binding<Thresholds> {
-        Bindable(settingsStore).settings.thresholds
+    private var settings: Binding<RecognitionSettings> {
+        Bindable(settingsStore).settings.recognition
     }
 
     var body: some View {
         PageLayout {
             VStack {
-                LivePad(palmGuard: settingsStore.settings.thresholds.palmGuard)
+                LivePad(palmGuard: settingsStore.settings.recognition.thresholds.palmGuard)
                 Readout()
                     .frame(width: Pad.Glass.full.width, alignment: .center)
             }
@@ -35,12 +33,13 @@ struct TuningPage: View {
                 // No readings: Tap speed's ends are a picture, as macOS draws Double-click speed.
                 // Its switch is the row above it, so it goes while that is off.
                 ThresholdGroup.onThePage.sections(
-                    writing: thresholds, readings: nil, hidesIgnoredSliders: true)
+                    writing: settings, readings: nil, hidesIgnoredSliders: true)
             }
             .boxed()
-            // Below the boxes: neither is a setting, so a row inside a box would read as one.
+            // Below the boxes: neither is a setting, one opens another place and one acts on the
+            // page.
             HStack {
-                RestoreDefaultsButton(group: ThresholdGroup.onThePage, thresholds: thresholds)
+                RestoreDefaultsButton(group: ThresholdGroup.onThePage, settings: settings)
                 Spacer()
                 Button {
                     showingAdvanced = true

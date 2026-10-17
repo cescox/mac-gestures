@@ -16,13 +16,14 @@ let package = Package(
         .target(name: "Clocks"),
         .testTarget(name: "ClocksTests", dependencies: ["Clocks"]),
 
-        // Samples in, taps and gestures out. It has no clock or run loop; a recording replays
-        // through the one call the live stream uses.
+        // Trackpad events in, gesture events out. It has no clock, so a recording replays
+        // through the same call the live stream uses.
         .target(name: "Recognition"),
         .testTarget(
             name: "RecognitionTests",
             dependencies: ["Recognition", "Recordings"],
-            resources: [.copy("Recordings")]
+            // The corpus is read where it sits in the source tree, never from the bundle.
+            exclude: ["Corpus/Recordings"]
         ),
 
         // Everything that touches macOS to read a touch: the event taps, the monitor feeding the
@@ -30,8 +31,8 @@ let package = Package(
         .target(name: "Trackpads", dependencies: ["Clocks", "Recognition"]),
         .testTarget(name: "TrackpadsTests", dependencies: ["Trackpads", "Clocks", "Recognition"]),
 
-        // The raw touch stream kept on disk for a retention period, and read back for scoring. It
-        // stands on `Recognition` alone.
+        // The raw touch stream kept on disk for a retention period, and read back for scoring.
+        // Debug scaffolding: the app builds it only under `#if DEBUG`.
         .target(name: "Recordings", dependencies: ["Recognition"]),
         .testTarget(
             name: "RecordingsTests",

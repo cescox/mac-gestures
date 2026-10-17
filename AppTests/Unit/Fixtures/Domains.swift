@@ -13,7 +13,9 @@ struct Domains {
     }
 
     /// Built twice, the second reads back what the first stored, as a relaunch does.
-    func boundActions(isMultiTapOn: Bool = true) -> BoundActions {
+    func boundActions(
+        isMultiTapOn: @escaping @MainActor () -> Bool = { true }
+    ) -> BoundActions {
         BoundActions(defaults: app.defaults, systemOptions: options(), isMultiTapOn: isMultiTapOn)
     }
 

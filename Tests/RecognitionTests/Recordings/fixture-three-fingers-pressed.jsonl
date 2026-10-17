@@ -1,4 +1,0 @@
-{"at":0,"height":110,"trackpad":1,"width":156}
-{"at":0,"touches":[{"identity":1,"phase":"began","x":0.3,"y":0.5},{"identity":2,"phase":"began","x":0.5,"y":0.5},{"identity":3,"phase":"began","x":0.7,"y":0.5}],"trackpad":1}
-{"at":0.01,"button":0,"clicks":1,"flags":0}
-{"at":0.07,"touches":[{"identity":1,"phase":"ended","x":0.3,"y":0.5},{"identity":2,"phase":"ended","x":0.5,"y":0.5},{"identity":3,"phase":"ended","x":0.7,"y":0.5}],"trackpad":1}

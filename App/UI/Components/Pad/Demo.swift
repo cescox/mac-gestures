@@ -1,7 +1,7 @@
 import Foundation
 // Scoped: `SwiftUI` declares a `Gesture` of its own.
 import enum Recognition.Direction
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 import struct Recognition.Point
 
 /// One gesture performed as a loop of beats: what the pad shows at each, and how long it then
@@ -11,11 +11,29 @@ import struct Recognition.Point
 struct Demo {
     let performing: Gesture?
     let multiTapInterval: TimeInterval
-    let stage: Pad.Stage
+    let stage: Stage
+
+    /// What a script needs of the pad: where the hand sits, how far a swipe carries it, and
+    /// timings.
+    struct Stage {
+        let fingertips: [Point]
+        /// How far a travel carries a dot along each axis; a `Point` is a share of an axis.
+        let reach: Reach
+        let arrival: TimeInterval
+        let departure: TimeInterval
+        let press: TimeInterval
+        let travel: TimeInterval
+
+        struct Reach {
+            let across: Double
+            let up: Double
+        }
+    }
 
     struct Beat: Equatable {
         let dots: [Pad.Dot]
         let then: TimeInterval
+        var strikes = false
     }
 
     private static let settling: TimeInterval = 0.35
@@ -26,9 +44,8 @@ struct Demo {
     private static let clickPressing: TimeInterval = 0.5
     private static let resting: TimeInterval = 0.93
 
-    /// From one tap's start to the next. Derived from `multiTapInterval`, never macOS's own number:
-    /// a rhythm the recogniser would refuse teaches a gesture that does not work. The fraction
-    /// keeps it clear of the boundary.
+    /// From one tap's start to the next. Derived from `multiTapInterval`, never from macOS's own
+    /// number, so the demonstrated rhythm stays inside what the recogniser accepts.
     private var interval: TimeInterval { multiTapInterval * 0.8 }
 
     var loops: Bool { performing != nil }
@@ -36,40 +53,41 @@ struct Demo {
     /// One whole loop, from the fingers arriving to the empty pad before the next. The landing
     /// leads, so `firstPass(from:)` can drop it under a hand that is already there.
     var performance: [Beat] {
-        switch performing {
-        case nil:
-            [Beat(dots: fingers(at: stage.hand), then: stage.arrival)]
+        switch performing?.kind {
+        case nil, .move:
+            // A move is never offered; it rests like an idle pad.
+            [Beat(dots: fingers(at: stage.fingertips), then: stage.arrival)]
         case .click:
             click
-        case let .taps(_, count):
+        case let .tap(count):
             taps(count)
-        case let .swipe(_, direction):
+        case let .swipe(direction):
             swipe(direction)
         }
     }
 
     private func taps(_ count: Int) -> [Beat] {
-        let hand = stage.hand
+        let fingertips = stage.fingertips
         return [
-            Beat(dots: fingers(at: hand), then: stage.arrival),
-            Beat(dots: fingers(at: hand), then: Self.settling),
+            Beat(dots: fingers(at: fingertips), then: stage.arrival),
+            Beat(dots: fingers(at: fingertips), then: Self.settling),
         ]
             + (0 ..< count).map {
                 Beat(
-                    dots: fingers(at: hand, acknowledging: $0),
-                    then: $0 == count - 1 ? Self.holding : interval)
+                    dots: fingers(at: fingertips),
+                    then: $0 == count - 1 ? Self.holding : interval, strikes: true)
             }
             + leaving
     }
 
     /// The fingers land, settle, press, are released with one ring, stay, and leave.
     private var click: [Beat] {
-        let hand = stage.hand
+        let fingertips = stage.fingertips
         return [
-            Beat(dots: fingers(at: hand), then: stage.arrival),
-            Beat(dots: fingers(at: hand), then: Self.settling),
-            Beat(dots: fingers(at: hand, pressed: true), then: stage.press + Self.clickPressing),
-            Beat(dots: fingers(at: hand, acknowledging: 0), then: Self.holding),
+            Beat(dots: fingers(at: fingertips), then: stage.arrival),
+            Beat(dots: fingers(at: fingertips), then: Self.settling),
+            Beat(dots: fingers(at: fingertips, pressed: true), then: stage.press + Self.clickPressing),
+            Beat(dots: fingers(at: fingertips), then: Self.holding, strikes: true),
         ] + leaving
     }
 
@@ -101,29 +119,20 @@ struct Demo {
     /// lift nor a landing, so it leaves first.
     func firstPass(from shown: [Pad.Dot]) -> [Beat] {
         guard !shown.isEmpty else { return performance }
-        guard Self.isPlaced(shown, as: performance[0].dots) else {
+        guard shown == performance[0].dots else {
             return [Beat(dots: [], then: stage.departure)] + performance
         }
         return Array(performance.dropFirst())
     }
 
-    /// Whether the dots shown are the fingers as they land, but for the tap they acknowledge.
-    private static func isPlaced(_ shown: [Pad.Dot], as landing: [Pad.Dot]) -> Bool {
-        shown.map { dot in
-            var dot = dot
-            dot.acknowledging = nil
-            return dot
-        } == landing
-    }
-
     private func fingers(
-        _ landing: Direction? = nil, at positions: [Point], acknowledging tap: Int? = nil,
-        pressed: Bool = false, from: [Point]? = nil
+        _ landing: Direction? = nil, at positions: [Point], pressed: Bool = false,
+        from: [Point]? = nil
     ) -> [Pad.Dot] {
         positions.enumerated().map {
             Pad.Dot(
                 id: Finger(landedFor: landing, index: $0.offset), at: $0.element,
-                acknowledging: tap, pressed: pressed, from: from?[$0.offset])
+                pressed: pressed, from: from?[$0.offset])
         }
     }
 
@@ -135,7 +144,7 @@ struct Demo {
     }
 
     private func hand(moved direction: Direction, by share: Double) -> [Point] {
-        stage.hand.map { finger in
+        stage.fingertips.map { finger in
             switch direction {
             case .left: Point(x: finger.x - stage.reach.across * share, y: finger.y)
             case .right: Point(x: finger.x + stage.reach.across * share, y: finger.y)

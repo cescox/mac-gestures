@@ -3,14 +3,14 @@
 /// the pointer focused gives it back once answered, since a click leaves no ring; the keyboard's
 /// keeps it.
 struct KeyboardFocus {
-    var asked: Input?
+    var asked: PointerOrKeyboard?
 
-    var arrivedWith: Input?
+    var arrivedWith: PointerOrKeyboard?
 
     private var isTaken = false
 
     /// Answers once.
-    mutating func take() -> Input? {
+    mutating func take() -> PointerOrKeyboard? {
         guard let asked, !isTaken else { return nil }
         isTaken = true
         arrivedWith = asked

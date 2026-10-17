@@ -17,7 +17,7 @@ import Testing
     /// An address edited into something that is not one takes the old one back rather than leaving
     /// it bound under text that no longer says it.
     @Test func everyKeystrokeIsHandedOver() {
-        let field = AddressTextField()
+        let field = AddressField.Field()
         var typed: [URL?] = []
         field.typed = { typed.append($0) }
 
@@ -33,7 +33,7 @@ import Testing
     }
 
     @Test func itTakesTheKeyboardWhenItLandsInAWindowIfAsked() {
-        for pick in [Input.pointer, .keyboard, nil] {
+        for pick in [PointerOrKeyboard.pointer, .keyboard, nil] {
             let (window, field) = Self.aFieldInAWindow(pickedWith: pick)
             #expect(Self.isEditing(field, in: window) == (pick != nil), "picked with: \(String(describing: pick))")
         }
@@ -80,8 +80,8 @@ import Testing
 
     // MARK: -
 
-    private static func aFieldInAWindow(pickedWith: Input?) -> (NSWindow, AddressTextField) {
-        let field = AddressTextField()
+    private static func aFieldInAWindow(pickedWith: PointerOrKeyboard?) -> (NSWindow, AddressField.Field) {
+        let field = AddressField.Field()
         field.pickedWith = pickedWith
         return (.parking(field), field)
     }

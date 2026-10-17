@@ -6,18 +6,18 @@ import Testing
 
 /// What a recording writes and what it throws away, asserted on disk line by line. Retention is
 /// checked with files dated in the past, never waited for.
-@Suite struct RecordingTests {
+@MainActor @Suite struct RecordingTests {
     // MARK: - What the file says
 
-    @Test func everyReadingIsWrittenAsItArrived() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+    @Test func everyTouchIsWrittenAsItArrived() throws {
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([
-            reading(1, on: 7, at: Point(x: 0.25, y: 0.75), phase: .began),
-            reading(2, on: 7, at: Point(x: 0.5, y: 0.5), phase: .stationary),
-        ], at: 10.5)
-        writer.take([reading(1, on: 7, at: Point(x: 0.26, y: 0.75), phase: .cancelled)], at: 10.6)
-        writer.flush()
+        recording.take(.touches([
+            touch(1, on: 7, at: Point(x: 0.25, y: 0.75), phase: .began),
+            touch(2, on: 7, at: Point(x: 0.5, y: 0.5), phase: .stationary),
+        ]), at: 10.5)
+        recording.take(.touches([touch(1, on: 7, at: Point(x: 0.26, y: 0.75), phase: .cancelled)]), at: 10.6)
+        recording.flush()
 
         let reports = scratch.reports
         #expect(reports.map(\.at) == [0, 0.1])
@@ -25,40 +25,53 @@ import Testing
         #expect(reports[0].touches.map(\.x) == [0.25, 0.5])
         #expect(reports[0].touches.map(\.y) == [0.75, 0.5])
         // Stated once on a trackpad line, in millimetres rather than the points `NSTouch` reports.
-        let millimetres = Size(pointsWide: 442, pointsHigh: 312)
+        let millimetres = Size(millimetresWide: 156, high: 110)
         #expect(scratch.trackpads.count == 1)
         #expect(scratch.trackpads.map(\.width) == [Line.millimetres(millimetres.width)])
         #expect(scratch.trackpads.map(\.height) == [Line.millimetres(millimetres.height)])
         #expect(reports[1].touches.map(\.phase) == ["cancelled"])
     }
 
-    @Test func whatIsWrittenReplaysIntoTheSamplesTheSensorWouldHaveReported() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+    @Test func finishingWritesWhatIsPendingBeforeReturning() throws {
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        var live = Sampling()
-        var expected: [Sample] = []
-        for (time, readings) in Self.aTap() {
-            expected += live.samples(from: readings, at: time)
-            writer.take(readings, at: time)
+        recording.take(.touches([touch(1, on: 7, at: Point(x: 0.25, y: 0.75), phase: .began)]), at: 10.5)
+        recording.mark()
+        recording.finish()
+
+        #expect(scratch.reports.count == 1)
+        #expect(scratch.marks.count == 1)
+    }
+
+    @Test func whatIsWrittenReplaysIntoTheContactsTheEngineReadLive() throws {
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
+
+        var live = Recogniser(thresholds: Thresholds())
+        var expected: [Contact] = []
+        for (time, touches) in Self.aTap() {
+            _ = live.read(.touches(touches), at: time)
+            expected += live.strokes.flatMap(\.contacts)
+            recording.take(.touches(touches), at: time)
         }
-        writer.flush()
+        recording.flush()
 
-        var replayed = Sampling()
-        let samples = try scratch.events().flatMap { event -> [Sample] in
-            guard case let .report(readings, at) = event else { return [] }
-            return replayed.samples(from: readings, at: at)
+        var replayed = Recogniser(thresholds: Thresholds())
+        var replayedContacts: [Contact] = []
+        for (said, at) in try scratch.events() {
+            _ = replayed.read(said, at: at)
+            replayedContacts += replayed.strokes.flatMap(\.contacts)
         }
 
-        #expect(samples.count == expected.count)
-        #expect(samples.map(\.touch) == expected.map(\.touch))
-        #expect(samples.map(\.trackpad) == expected.map(\.trackpad))
-        #expect(samples.map(\.phase) == expected.map(\.phase))
+        #expect(replayedContacts.count == expected.count)
+        #expect(replayedContacts.map(\.id) == expected.map(\.id))
+        #expect(replayedContacts.map(\.trackpad) == expected.map(\.trackpad))
+        #expect(replayedContacts.map { $0.lifted == nil } == expected.map { $0.lifted == nil })
         // The tolerance is the file's own precision: size to a hundredth of a millimetre, positions
         // to five decimal places.
-        let sizeDrift = zip(samples, expected).map {
+        let sizeDrift = zip(replayedContacts, expected).map {
             max(abs($0.size.width - $1.size.width), abs($0.size.height - $1.size.height))
         }.max() ?? 0
-        let positionDrift = zip(samples, expected).map {
+        let positionDrift = zip(replayedContacts, expected).map {
             max(abs($0.position.x - $1.position.x), abs($0.position.y - $1.position.y))
         }.max() ?? 0
         #expect(sizeDrift < 0.01, "the size came back \(sizeDrift) mm out")
@@ -66,56 +79,73 @@ import Testing
     }
 
     @Test func aPressIsWrittenBetweenTheReportsItArrivedAmongAndReadsBack() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1), reading(2, on: 1), reading(3, on: 1)], at: 10)
-        writer.take(Press(at: 10.2, button: 0, clicks: 1, flags: 0))
-        writer.take([reading(1, on: 1, phase: .ended)], at: 10.3)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1), touch(2, on: 1), touch(3, on: 1)]), at: 10)
+        recording.take(.pressed(Press(button: 0, clicks: 2, flags: 0)), at: 10.2)
+        recording.take(.touches([touch(1, on: 1, phase: .ended)]), at: 10.3)
+        recording.flush()
 
         let events = try scratch.events()
         #expect(events.count == 3)
-        guard case let .press(press) = events[1] else { Issue.record("not a press"); return }
-        #expect(press == Press(at: 0.2, button: 0, clicks: 1, flags: 0))
+        #expect(events[1].0 == .pressed(Press(button: 0, clicks: 2, flags: 0)))
+        #expect(events[1].at == 0.2)
+    }
+
+    @Test func everySignalIsWrittenWhereItArrivedAndReadsBack() throws {
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
+        let signals: [TrackpadEvent] = [.released, .disconnected, .gap, .stopped]
+
+        recording.take(.touches([touch(1, on: 1)]), at: 10)
+        for (index, said) in signals.enumerated() {
+            recording.take(said, at: Instant(10.1 + Double(index) / 10))
+        }
+        recording.flush()
+
+        let events = try scratch.events()
+        #expect(events.dropFirst().map(\.0) == signals)
+        #expect(events.dropFirst().map(\.at.value) == [0.1, 0.2, 0.3, 0.4])
     }
 
     @Test func aPressIsNotWhatAMarkPointsAt() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.take(Press(at: 1.5, button: 0, clicks: 1, flags: 0))
-        writer.mark()
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.pressed(Press(button: 0, clicks: 1, flags: 0)), at: 1.5)
+        recording.mark()
+        recording.flush()
 
         #expect(scratch.marks.map(\.at) == [0])
     }
 
     @Test func aTrackpadStatesItsSizeOnceAndBeforeItIsUsed() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.take([reading(1, on: 1), reading(2, on: 1)], at: 2)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: 2)
+        recording.flush()
 
         #expect(scratch.trackpads.count == 1)
         let kinds = scratch.lines().read.map { line -> String in
             switch line {
             case .trackpad: "trackpad"
-            case .report: "report"
-            case .mark: "mark"
+            case .touches: "touches"
             case .press: "press"
+            case .signal: "signal"
+            case .gestureEvent: "gesture event"
+            case .mark: "mark"
             }
         }
-        #expect(kinds == ["trackpad", "report", "report"])
+        #expect(kinds == ["trackpad", "touches", "touches"])
     }
 
     @Test func eachFileRestatesEveryTrackpadItKnows() throws {
-        let (scratch, writer) = recording(retention: Retention(fileBytes: 300))
+        let (scratch, recording) = switchedOn(retention: Retention(fileBytes: 300))
         defer { scratch.remove() }
 
         for time in stride(from: 1.0, through: 40.0, by: 1.0) {
-            writer.take([reading(1, on: 1), reading(2, on: 1)], at: Instant(time))
-            writer.flush()
+            recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: Instant(time))
+            recording.flush()
         }
 
         let files = scratch.files()
@@ -129,21 +159,21 @@ import Testing
     /// The subtraction is made in one place; made in two, a later file would state its times as an
     /// offset into a file no longer open.
     @Test func eachFileRunsFromItsOwnFirstLine() throws {
-        let (scratch, writer) = recording(retention: Retention(fileBytes: 300))
+        let (scratch, recording) = switchedOn(retention: Retention(fileBytes: 300))
         defer { scratch.remove() }
 
         // Far from zero, so a file never rebased fails as loudly as one rebased against the wrong
         // origin.
         for time in stride(from: 1000.0, through: 1040.0, by: 1.0) {
-            writer.take([reading(1, on: 1), reading(2, on: 1)], at: Instant(time))
-            writer.flush()
+            recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: Instant(time))
+            recording.flush()
         }
 
         let files = scratch.files()
         #expect(files.count > 1)
         for file in files {
             let reports = scratch.lines(of: file).read.compactMap {
-                if case let .report(report) = $0 { report } else { nil }
+                if case let .touches(report) = $0 { report } else { nil }
             }
             #expect(reports.first?.at == 0, "\(file.lastPathComponent) does not run from its own zero")
         }
@@ -152,10 +182,10 @@ import Testing
     /// The stream reports a `Float` widened to a `Double`; digits past five places are the
     /// widening.
     @Test func positionsAreWrittenToFiveDecimalPlaces() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1, at: Point(x: 0.3207550048828125, y: 0.5))], at: 1)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1, at: Point(x: 0.3207550048828125, y: 0.5))]), at: 1)
+        recording.flush()
 
         let touch = try #require(scratch.reports.first?.touches.first)
         #expect(touch.x == 0.32076)
@@ -163,10 +193,10 @@ import Testing
     }
 
     @Test func touchesAndTrackpadsAreNumberedSeparately() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 9), reading(2, on: 9)], at: 1)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 9), touch(2, on: 9)]), at: 1)
+        recording.flush()
 
         let report = try #require(scratch.reports.first)
         #expect(report.touches.map(\.identity) == [1, 2])
@@ -174,10 +204,10 @@ import Testing
     }
 
     @Test func twoTrackpadsInOneEventAreTwoReportsInTrackpadOrder() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 0), reading(2, on: 4), reading(3, on: 0)], at: 1)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 0), touch(2, on: 4), touch(3, on: 0)]), at: 1)
+        recording.flush()
 
         let reports = scratch.reports
         #expect(reports.map(\.at) == [0, 0])
@@ -187,11 +217,11 @@ import Testing
     }
 
     @Test func oneIdentityAcrossTwoEventsKeepsOneNumber() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.take([reading(1, on: 1), reading(2, on: 1)], at: 2)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: 2)
+        recording.flush()
 
         let reports = scratch.reports
         #expect(reports[0].touches[0].identity == reports[1].touches[0].identity)
@@ -200,27 +230,27 @@ import Testing
 
     /// No line states a date, so a cut renamed into a corpus carries none to strip.
     @Test func theOnlyWallClockARecordingHasIsItsName() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
         let before = Date()
-        writer.take([reading(1, on: 1)], at: 100)
-        writer.take([reading(1, on: 1)], at: 102.5)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 100)
+        recording.take(.touches([touch(1, on: 1)]), at: 102.5)
+        recording.flush()
 
         let file = try #require(scratch.files().first)
-        let named = try #require(Recording.opened(from: file))
+        let named = try #require(Recording.Disk.opened(from: file))
         #expect(abs(named.timeIntervalSince(before)) < 1)
         #expect(scratch.reports.map(\.at) == [0, 2.5])
     }
 
     /// Machine uptime would otherwise be on every line of a recording and every cut taken from one.
     @Test func aFilesTimesSayNothingAboutTheMachine() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
         // Six days of uptime, as on a machine left running.
-        writer.take([reading(1, on: 1)], at: 519_284.318)
-        writer.take([reading(1, on: 1)], at: 519_284.5)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 519_284.318)
+        recording.take(.touches([touch(1, on: 1)]), at: 519_284.5)
+        recording.flush()
 
         #expect(scratch.reports.map(\.at) == [0, 0.182])
         #expect(scratch.trackpads.map(\.at) == [0])
@@ -229,35 +259,52 @@ import Testing
     // MARK: - Finding the moment
 
     @Test func everyRecognitionIsWrittenAsALine() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.mark(.accepted(Self.aSettledTap(), at: 2))
-        writer.mark(.refused(Self.aRefusal(travelling: 18.4), at: 3))
-        writer.mark(.fired(Gesture.taps(fingers: 3, count: 2), at: 4))
-        writer.mark(.fired(Gesture.click(fingers: 4), at: 5))
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.tapped(Self.aSettledTap(), at: 2))
+        recording.take(.strayed(Self.aRefusal(travelling: 18.4), at: 3))
+        recording.take(.fired(Gesture.tap(fingers: 3, count: 2), at: 4))
+        recording.take(.fired(Gesture.click(fingers: 4), at: 5))
+        recording.flush()
 
-        let marks = scratch.marks
-        #expect(marks.map(\.mark) == ["tap", "travelled", "gesture", "click"])
-        #expect(marks.map(\.at) == [1, 2, 3, 4])
-        #expect(marks[3].fingers == 4)
-        #expect(marks[1].reason == "18.4 mm")
-        #expect(marks[2].fingers == 3)
-        #expect(marks[2].taps == 2)
+        let events = scratch.gestureEvents
+        #expect(events.map(\.gesture) == ["tapped", "strayed", "fired", "fired"])
+        #expect(events.map(\.at) == [1, 2, 3, 4])
+        #expect(events[3].fingers == 4)
+        #expect(events[1].travel == 18.4)
+        #expect(events[2].fingers == 3)
+        #expect(events[2].taps == 2)
+        #expect(scratch.marks.isEmpty)
+    }
+
+    /// A step arrives at the report rate; the contacts that moved are already on disk.
+    @Test func aMoveIsWrittenWhereItBeganAndEndedAndNeverAsItMoves() throws {
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
+        let move = Gesture.move(fingers: 3)
+        let hand = Self.aSettledTap()
+
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.began(move, hand, by: Displacement(dx: 4, dy: 0), at: 2))
+        recording.take(.moved(move, hand.id, by: Displacement(dx: 1, dy: 0), at: 3))
+        recording.take(.ended(move, hand.id, at: 4))
+        recording.flush()
+
+        #expect(scratch.gestureEvents.map(\.gesture) == ["began", "ended"])
+        #expect(scratch.gestureEvents.map(\.fingers) == [3, 3])
     }
 
     /// A mark is a place to look, not a save: it lands on the last instant the stream mentioned.
     @Test func aManualMarkLandsAtTheLastInstantTheStreamMentionedAndSaysHowLongAfter() throws {
         var now: TimeInterval = 100
-        let (scratch, writer) = recording(clock: { now }); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(clock: { now }); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
         now = 105
-        writer.take([reading(1, on: 1)], at: 2.5)
+        recording.take(.touches([touch(1, on: 1)]), at: 2.5)
         now = 105.43
-        writer.mark()
-        writer.flush()
+        recording.mark()
+        recording.flush()
 
         #expect(scratch.marks.map(\.mark) == ["marked"])
         #expect(scratch.marks.map(\.at) == [1.5])
@@ -265,24 +312,37 @@ import Testing
     }
 
     @Test func aMarkBeforeTheStreamHasSaidAnythingIsNotWritten() {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.mark()
-        writer.flush()
+        recording.mark()
+        recording.flush()
 
         #expect(scratch.marks.isEmpty)
+    }
+
+    @Test func whatIsTakenReachesTheDiskWithoutAFlush() async throws {
+        let scratch = Scratch(); defer { scratch.remove() }
+        let recording = Recording(in: scratch.directory, flushingEvery: 0.01)
+        recording.isOn = true
+
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        // Counted in turns, not wall-clock time: the main actor can be held for seconds.
+        for _ in 0 ..< 1000 where scratch.reports.isEmpty {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+
+        #expect(scratch.reports.count == 1)
     }
 
     // MARK: - Switched off
 
     @Test func nothingIsWrittenWhileTheRecordingIsOff() {
         let scratch = Scratch(); defer { scratch.remove() }
-        let recording = Recording(in: scratch.directory)
-        let writer = Recording.Writer(recording, flushingEvery: nil)
+        let recording = Recording(in: scratch.directory, flushingEvery: nil)
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.mark(.accepted(Self.aSettledTap(), at: 2))
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.tapped(Self.aSettledTap(), at: 2))
+        recording.flush()
 
         #expect(recording.bytes() == 0)
         #expect(scratch.files().isEmpty)
@@ -291,115 +351,134 @@ import Testing
     // MARK: - Retention
 
     @Test func aFileIsClosedAndAnotherOpenedOnceItPassesItsSize() {
-        let (scratch, writer) = recording(retention: Retention(fileBytes: 400))
+        let (scratch, recording) = switchedOn(retention: Retention(fileBytes: 400))
         defer { scratch.remove() }
 
         for time in stride(from: 1.0, through: 40.0, by: 1.0) {
-            writer.take([reading(1, on: 1), reading(2, on: 1)], at: Instant(time))
-            writer.flush()
+            recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: Instant(time))
+            recording.flush()
         }
 
         #expect(scratch.files().count > 1)
     }
 
-    @Test func aFileOlderThanTheRetentionIsDeleted() {
-        let scratch = Scratch(); defer { scratch.remove() }
-        let recording = Recording(in: scratch.directory, retention: Retention(days: 7))
-        scratch.write(aged: 8, bytes: 10)
-        scratch.write(aged: 1, bytes: 10)
-
-        recording.prune()
-
-        #expect(scratch.files().count == 1)
-    }
-
-    @Test func theOldestGoesFirstWhenTheRecordingIsOverItsSizeCap() {
-        let scratch = Scratch(); defer { scratch.remove() }
-        let recording = Recording(in: scratch.directory, retention: Retention(bytes: 250))
-        scratch.write(aged: 3, bytes: 100)
-        scratch.write(aged: 2, bytes: 100)
-        scratch.write(aged: 1, bytes: 100)
-
-        recording.prune()
-
-        #expect(scratch.files().count == 2)
-        #expect(recording.bytes() <= 250)
-    }
-
-    /// Under a size cap that would keep all three, the oldest two are still too old.
-    @Test func ageAndSizeAreBothApplied() {
-        let scratch = Scratch(); defer { scratch.remove() }
-        let recording = Recording(in: scratch.directory, retention: Retention(days: 2, bytes: 10_000))
-        scratch.write(aged: 5, bytes: 100)
-        scratch.write(aged: 4, bytes: 100)
-        scratch.write(aged: 1, bytes: 100)
-
-        recording.prune()
-
-        #expect(scratch.files().count == 1)
-    }
-
-    /// The open file is the one thing a cap may not take: its unflushed readings would go with it.
-    @Test func theOpenFileSurvivesACapThatWouldOtherwiseTakeIt() {
-        let (scratch, writer) = recording(retention: Retention(bytes: 1))
+    /// A prune with a file open could delete it, dropping what is unflushed. A one-byte cap takes
+    /// any file it sees.
+    @Test func switchingOffAndStraightBackOnPrunesNoOpenFile() {
+        let (scratch, recording) = switchedOn(retention: Retention(bytes: 1))
         defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.flush()
-        writer.take([reading(1, on: 1)], at: 2)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.flush()
+        #expect(scratch.reports.count == 1, "pruned while it was being written")
+
+        recording.isOn = false
+        recording.isOn = true
+        recording.take(.touches([touch(1, on: 1)]), at: 2)
+        recording.flush()
 
         #expect(scratch.files().count == 1)
-        #expect(scratch.reports.count == 2)
+        #expect(scratch.reports.count == 1, "written into a file the prune had deleted")
+    }
+
+    /// No file can be opened here, because a file sits where the directory goes.
+    @Test func linesTheDiskRefusesAreWrittenAtTheNextFlush() throws {
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
+        try Data().write(to: scratch.directory)
+
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.flush()
+        try FileManager.default.removeItem(at: scratch.directory)
+        recording.take(.touches([touch(1, on: 1)]), at: 2)
+        recording.flush()
+
+        #expect(scratch.reports.map(\.at) == [0, 1])
+    }
+
+    @Test func linesTheDiskRefusesPastAFilesWorthAreDropped() throws {
+        let (scratch, recording) = switchedOn(retention: Retention(fileBytes: 10))
+        defer { scratch.remove() }
+        try Data().write(to: scratch.directory)
+
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.flush()
+        try FileManager.default.removeItem(at: scratch.directory)
+        recording.take(.touches([touch(1, on: 1)]), at: 2)
+        recording.flush()
+
+        #expect(scratch.reports.map(\.at) == [0])
+    }
+
+    /// Deleted when the open file fills, not at the next write: pruning reads the whole directory
+    /// and a write comes every second. With room kept for the open file, only an age can pass in
+    /// between, and ages are counted in days.
+    @Test func aFileThatAgesOutWhileRecordingGoesWhenTheOpenOneFills() throws {
+        let (scratch, recording) = switchedOn(retention: Retention(days: 7, fileBytes: 1000))
+        defer { scratch.remove() }
+        recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: 1)
+        recording.flush()
+        scratch.write(aged: 30, bytes: 10)
+        let aged = try #require(scratch.files().first)
+
+        recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: 2)
+        recording.flush()
+        #expect(scratch.files().contains(aged), "deleted before the open file filled")
+
+        for time in stride(from: 3.0, through: 80.0, by: 1.0) {
+            recording.take(.touches([touch(1, on: 1), touch(2, on: 1)]), at: Instant(time))
+            recording.flush()
+        }
+        #expect(scratch.files().count > 1)
+        #expect(!scratch.files().contains(aged))
     }
 
     @Test func switchingOnDeletesWhatAgedOutWhileItWasOff() {
         let scratch = Scratch(); defer { scratch.remove() }
-        let recording = Recording(in: scratch.directory, retention: Retention(days: 7))
         scratch.write(aged: 30, bytes: 10)
-        let writer = Recording.Writer(recording, flushingEvery: nil)
+        let recording = Recording(
+            in: scratch.directory, retention: Retention(days: 7), flushingEvery: nil)
 
-        writer.isOn = true
+        recording.isOn = true
         // Waits for the queue the pruning was put on.
-        writer.flush()
+        recording.flush()
 
         #expect(scratch.files().isEmpty)
     }
 
     @Test func purgingLeavesNothingBehind() {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.flush()
         #expect(!scratch.files().isEmpty)
 
-        writer.purge()
+        recording.purge()
 
         #expect(scratch.files().isEmpty)
     }
 
     @Test func aFileOpenedAfterAPurgeRunsFromItsOwnFirstLine() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.purge()
-        writer.take([reading(1, on: 1)], at: 3601)
-        writer.take([reading(1, on: 1)], at: 3603)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.purge()
+        recording.take(.touches([touch(1, on: 1)]), at: 3601)
+        recording.take(.touches([touch(1, on: 1)]), at: 3603)
+        recording.flush()
 
         #expect(scratch.reports.map(\.at) == [0, 2])
         let file = try #require(scratch.files().first)
-        #expect(abs(try #require(Recording.opened(from: file)).timeIntervalSinceNow) < 1)
+        #expect(abs(try #require(Recording.Disk.opened(from: file)).timeIntervalSinceNow) < 1)
     }
 
     /// A crash lands in the newest file's last line; one object per line keeps everything before
     /// it.
     @Test func aTruncatedLastLineDoesNotCostTheLinesBeforeIt() throws {
-        let (scratch, writer) = recording(); defer { scratch.remove() }
+        let (scratch, recording) = switchedOn(); defer { scratch.remove() }
 
-        writer.take([reading(1, on: 1)], at: 1)
-        writer.take([reading(1, on: 1)], at: 2)
-        writer.flush()
+        recording.take(.touches([touch(1, on: 1)]), at: 1)
+        recording.take(.touches([touch(1, on: 1)]), at: 2)
+        recording.flush()
 
         let file = try #require(scratch.files().first)
         let whole = try String(contentsOf: file, encoding: .utf8)
@@ -411,15 +490,15 @@ import Testing
 
     // MARK: - What the tests are made of
 
-    private func recording(
+    private func switchedOn(
         retention: Retention = Retention(), clock: @escaping () -> TimeInterval = { 0 }
-    ) -> (Scratch, Recording.Writer) {
+    ) -> (Scratch, Recording) {
         let scratch = Scratch()
-        let writer = Recording.Writer(
-            Recording(in: scratch.directory, retention: retention), flushingEvery: nil, clock: clock
+        let recording = Recording(
+            in: scratch.directory, retention: retention, flushingEvery: nil, clock: clock
         )
-        writer.isOn = true
-        return (scratch, writer)
+        recording.isOn = true
+        return (scratch, recording)
     }
 
     /// A settled tap of three fingers, as a literal; the recording reads only the finger count.
@@ -427,7 +506,6 @@ import Testing
         Stroke(contacts: (1 ... 3).map { contact($0, slid: 0) }, tapWindowCloses: landed + Thresholds().tapWindow)
     }
 
-    /// Three fingers that strayed, so the hand went nowhere together and nothing reads as a swipe.
     private static func aRefusal(travelling distance: Double) -> Stroke {
         Stroke(
             contacts: zip(1 ... 3, [distance, -distance, 0]).map { contact($0, slid: $1) },
@@ -441,36 +519,38 @@ import Testing
     private static func contact(_ touch: Int, slid distance: Double) -> Contact {
         let origin = Position(x: Double(touch) * 20, y: 20)
         return Contact(
-            touch: Touch(value: touch), trackpad: TrackpadNumber(value: 1),
+            id: touch, trackpad: TrackpadNumber(value: 1),
             size: Size(millimetresWide: 156, high: 110),
             origin: origin, position: Position(x: origin.x + distance, y: origin.y),
             landed: landed, lifted: lifted, travel: Millimetres(abs(distance))
         )
     }
 
-    /// One finger landing, staying, lifting and landing again: the shape that separates a contact
-    /// from a touch, so a replay that lost the difference fails here.
-    private static func aTap() -> [(Instant, [Reading])] {
-        [
-            (1.0, [reading(1, on: 1, phase: .began)]),
-            (1.03, [reading(1, on: 1, phase: .stationary)]),
-            (1.07, [reading(1, on: 1, phase: .ended)]),
-            (1.2, [reading(1, on: 1, phase: .began)]),
+    /// Lands, stays, lifts and lands again, the shape that separates a contact from a touch, on a
+    /// trackpad size no other fixture uses.
+    private static func aTap() -> [(Instant, [Touch])] {
+        let size = Size(millimetresWide: 120, high: 80)
+        return [
+            (1.0, [touch(1, on: 1, phase: .began, size: size)]),
+            (1.03, [touch(1, on: 1, phase: .stationary, size: size)]),
+            (1.07, [touch(1, on: 1, phase: .ended, size: size)]),
+            (1.2, [touch(1, on: 1, phase: .began, size: size)]),
         ]
     }
 }
 
-private func reading(
+private func touch(
     _ touch: Int,
     on trackpad: Int = 1,
     at position: Point = Point(x: 0.5, y: 0.5),
-    phase: Reading.Phase = .began
-) -> Reading {
-    Reading(
+    phase: Touch.Phase = .began,
+    size: Size = Size(millimetresWide: 156, high: 110)
+) -> Touch {
+    Touch(
         identity: touch,
         trackpad: trackpad,
-        position: position,
+        point: position,
         phase: phase,
-        size: Size(pointsWide: 442, pointsHigh: 312)
+        size: size
     )
 }

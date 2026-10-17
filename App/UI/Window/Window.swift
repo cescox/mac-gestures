@@ -1,5 +1,4 @@
 import AppKit
-import Recordings
 import SwiftUI
 
 /// The app's window, in the shape of System Settings: a fixed-width sidebar of pages and an
@@ -27,7 +26,7 @@ final class Window: NSWindowController {
         self.assembly = assembly
         self.whenClosed = whenClosed
         self.selection = Selection()
-        onOff = ToolbarSwitch(OnOffSwitch(settingsStore: assembly.settingsStore))
+        onOff = ToolbarSwitch(OnOffSwitch(listening: assembly.listening, settingsStore: assembly.settingsStore))
 
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: Measured.width, height: Measured.height),
@@ -111,12 +110,11 @@ final class Window: NSWindowController {
                 .environment(assembly.listening)
                 .environment(assembly.permission)
                 .environment(assembly.trackpadMonitor)
-                .environment(assembly.outcomes)
+                .environment(assembly.gestureHistory)
                 .environment(assembly.settingsStore)
                 .environment(assembly.boundActions)
                 .environment(assembly.systemOptions)
-                .environment(\.recording, assembly.recording)
-                .environment(\.debugLog, assembly.debugLog))
+                .environment(\.debugTools, assembly.debugTools))
     }
 
     /// Opens the window and brings it forward, taking activation for the reason
@@ -181,10 +179,6 @@ private extension NSToolbarItem.Identifier {
 }
 
 extension EnvironmentValues {
-    /// The recording General offers, or nil in a release build. An entry of its own: it is not
-    /// observable, so it cannot go in by type.
-    @Entry var recording: Recording.Writer?
-
-    /// The log General offers a switch for, or nil in a release build.
-    @Entry var debugLog: DebugLog?
+    /// The debug build's scaffolding General offers, or nil in a release build.
+    @Entry var debugTools: DebugTools?
 }

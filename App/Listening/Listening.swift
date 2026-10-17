@@ -46,7 +46,7 @@ final class Listening {
         start: @escaping @MainActor () -> Bool,
         stop: @escaping @MainActor () -> Void,
         clock: Scheduling,
-        isOn: Bool = true,
+        isOn: Bool,
         permission: AccessibilityPermission
     ) {
         self.start = start
@@ -131,7 +131,7 @@ extension Listening.State {
                     spoken after the app's name as the menu bar icon's description, while macOS \
                     is not allowing the app to watch the trackpad, whether the app is switched on or \
                     off. The menu item directly below offers the remedy, so this one only names \
-                    the situation.
+                    what is wrong.
                     """
             )
         case .notStarted:
@@ -140,7 +140,7 @@ extension Listening.State {
                 comment: """
                     Under the app's name at the top of the status-bar menu, beside the switch, when the app \
                     is switched on and allowed but its trackpad tap did not start. Rare, and \
-                    retried every second, so the line usually replaces itself.
+                    retried, so the line usually replaces itself.
                     """
             )
         case .watching:

@@ -13,19 +13,19 @@ final class LaunchTests: UITestCase {
 
         // The menu bar says it too; which line it is belongs to `StatusIconTests`.
         XCTAssertEqual(
-            app.statusItems.firstMatch.label, "\(Self.appName), Not seeing your trackpad",
+            app.statusItems.firstMatch.label, PermissionCopy.spokenStatusItem,
             "the menu bar says nothing about an app that cannot work"
         )
 
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "nothing came up to say the permission is missing")
-        XCTAssertTrue(sheet.staticTexts["\(Self.appName) can't see your trackpad"].isThere())
-        XCTAssertTrue(sheet.buttons["Open System Settings"].exists, "onboarding offers no remedy")
+        XCTAssertTrue(sheet.staticTexts[PermissionCopy.trouble].isThere())
+        XCTAssertTrue(sheet.buttons[OnboardingCopy.openSystemSettings].exists, "onboarding offers no remedy")
 
-        sheet.buttons["Set Up Later"].click()
+        sheet.buttons[OnboardingCopy.setUpLater].click()
         XCTAssertFalse(sheet.isThere(within: 1), "Set Up Later left a lone permission step up")
 
-        XCTAssertTrue(window.staticTexts["\(Self.appName) can't see your trackpad"].isThere())
-        XCTAssertTrue(window.buttons["Allow Access…"].exists, "the banner offers no remedy")
+        XCTAssertTrue(window.staticTexts[PermissionCopy.trouble].isThere())
+        XCTAssertTrue(window.buttons[PermissionCopy.remedy].exists, "the banner offers no remedy")
     }
 }

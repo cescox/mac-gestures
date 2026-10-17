@@ -23,16 +23,16 @@ enum StatusIcon {
     private static let dot: CGFloat = 4
 
     /// How much of the fingertips' ink the outline is drawn with: the frame is context, not
-    /// subject.
-    /// It compounds with `faded`, so a switched-off icon draws its frame fainter than either alone.
+    /// subject. It compounds with `faded`, so a switched-off icon draws its frame fainter than
+    /// either alone.
     private static let outlineInk: CGFloat = 0.40
 
     /// How many fingertips the icon draws: three whatever the user has bound, as the app icon does.
     private static let fingers = 3
 
     /// How much of the icon's height the badge takes, and how far the cleared ring around it
-    /// reaches past its edge.
-    /// As large as the trackpad's top edge allows: a ring reaching the top border would break it.
+    /// reaches past its edge. As large as the trackpad's top edge allows: a ring reaching the top
+    /// border would break it.
     private static let badgeScale: CGFloat = 0.80
     private static let badgeClearance: CGFloat = 1.25
 
@@ -43,9 +43,11 @@ enum StatusIcon {
     private static let slashClearance: CGFloat = 0.18
 
     /// Three fingertips on a trackpad, faded when the app is not watching, under the mark that says
-    /// why. Only an app that is on and allowed is drawn at full strength with no mark. Drawn at one
-    /// size whatever it says, so an icon never grows as its mark appears. A template image: the bar
-    /// decides its colour, and the fade survives because it is alpha.
+    /// why. Only an app that is on and allowed is drawn at full strength with no mark; a tap that
+    /// has not started yet counts, since it is retried within a second.
+    ///
+    /// Drawn at one size whatever it says, so an icon never grows as its mark appears. A template
+    /// image: the bar decides its colour, and the fade survives because it is alpha.
     static func image(for state: Listening.State) -> NSImage {
         let image = NSImage(size: Self.size, flipped: false) { rect in
             let ink = state == .switchedOff || state == .permissionMissing ? Self.faded : 1

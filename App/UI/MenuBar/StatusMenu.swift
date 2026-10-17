@@ -1,7 +1,4 @@
 import AppKit
-import Recognition
-import Recordings
-import Trackpads
 
 /// The menu the status item opens: what the app is doing and its switch, the way into the window
 /// and out of the app, and the first place a person is told something is wrong. It is an `NSMenu`
@@ -11,10 +8,8 @@ import Trackpads
 final class StatusMenu: NSMenu, NSMenuDelegate {
     private let listening: Listening
     private let permission: AccessibilityPermission
-    /// Nil in a release build, exactly as the summary is.
-    private let recording: Recording.Writer?
     /// Debug builds only; nil in a release build.
-    private let summary: DebugSummary?
+    private let debugTools: DebugTools?
     /// What Settings… does, as a closure so what this type decides is testable without a window.
     private let showWindow: @MainActor () -> Void
 
@@ -26,14 +21,12 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         listening: Listening,
         permission: AccessibilityPermission,
         settingsStore: SettingsStore,
-        recording: Recording.Writer?,
-        summary: DebugSummary?,
+        debugTools: DebugTools?,
         showWindow: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
         self.permission = permission
-        self.recording = recording
-        self.summary = summary
+        self.debugTools = debugTools
         self.showWindow = showWindow
         super.init(title: "")
 
@@ -100,7 +93,7 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         items.append(settings)
 
         // Below the product and above Quit, so the scaffolding is a block on its own.
-        items += debugLines()
+        items += debugLines(of: debugTools, state: listening.state)
 
         items.append(.separator())
         items.append(NSMenuItem(
@@ -137,40 +130,6 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         let key: String
     }
 
-    /// Everything in this menu that is scaffolding, under one heading that says so. Debug builds
-    /// only; a release shows neither the heading nor anything under it. Nothing here is localised.
-    /// The mark is offered only while a recording is running: with nothing being kept it would be a
-    /// button that quietly did nothing.
-    private func debugLines() -> [NSMenuItem] {
-        let marking = recording?.isOn == true
-        guard summary != nil || marking else { return [] }
-
-        var items: [NSMenuItem] = [.separator(), .sectionHeader(title: "Debug")]
-        if let summary {
-            // The registry read fresh on every opening: an unplugged or lid-closed trackpad leaves
-            // it.
-            let lines = summary.lines(state: listening.state, attached: Trackpad.all())
-            items.append(NSMenuItem(title: lines.state, action: nil, keyEquivalent: ""))
-            if let lastGesture = lines.lastGesture {
-                items.append(NSMenuItem(title: lastGesture, action: nil, keyEquivalent: ""))
-            }
-            items.append(.separator())
-            for trackpad in lines.trackpads {
-                items.append(NSMenuItem(title: trackpad, action: nil, keyEquivalent: ""))
-            }
-        }
-        if marking {
-            // The key in the title is the global one `Assembly` installs, not a key equivalent of
-            // this item, which would work only while the menu is open.
-            let mark = NSMenuItem(
-                title: "Mark This in the Recording  (or tap ⌃⇧)", action: #selector(self.mark), keyEquivalent: "")
-            mark.target = self
-            items.append(mark)
-        }
-        return items
-    }
-
-
     /// The selector's name is the menu item's accessibility identifier, which `AppTests/UI` finds
     /// it by: renaming this renames that.
     @objc private func openSettings() {
@@ -180,9 +139,5 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
     /// The selector's name is the menu item's accessibility identifier, as `openSettings` says.
     @objc private func allow() {
         permission.request()
-    }
-
-    @objc private func mark() {
-        recording?.mark()
     }
 }

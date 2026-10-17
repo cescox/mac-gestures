@@ -1,30 +1,31 @@
 import Foundation
 // Scoped: `SwiftUI` declares a `Gesture` of its own.
-import enum Recognition.Gesture
+import struct Recognition.Gesture
+import struct Recognition.Point
 import SwiftUI
 
 /// The scripted `Pad`: performs a gesture on a loop, or rests the page's fingers if given none.
 struct DemoPad: View {
     let fingers: Int
     let performing: Gesture?
-    /// Read live so a change reaches a demonstration already on screen.
-    let multiTapInterval: TimeInterval
     var isPaused = false
+
+    /// Whose Tap speed a tap is performed at: the user's own, read live so a change reaches a
+    /// demonstration on screen. Never a `RecognitionSettings()` of its own, or the rhythm shown
+    /// drifts from the one the engine judges by.
+    @Environment(SettingsStore.self) private var settingsStore
 
     /// What the pad shows: the last beat played, so a new script can start under fingers already
     /// there.
     @State private var dots: [Pad.Dot] = []
+    @State private var acknowledgements: [Pad.Acknowledgement] = []
 
     /// How long a new performance waits, while something is shown. A pointer crossing rows asks at
     /// every row; each ask restarts the wait, so the hand changes once, when the pointer settles.
     private static let pointerSettles: TimeInterval = 0.25
 
-    /// The glass a demonstration is drawn on. A swipe carries the hand `reach` of the width and the
-    /// pad clips at its edge, so the hand, a dot and that reach must all fit inside it. Not
-    /// `private`: a live pad drawn beside a demonstration reads it.
-    static let glass = Pad.Glass(width: 280)
-
-    /// How far a swipe carries the fingers, as a share of the glass's width. A starting point.
+    /// How far a swipe carries the fingers, as a share of the glass's width. Hand and reach must
+    /// fit the glass together.
     private static let reach: CGFloat = 0.2
 
     /// How far apart neighbouring fingertips are drawn. A starting point.
@@ -35,15 +36,16 @@ struct DemoPad: View {
 
     private var demo: Demo {
         Demo(
-            performing: performing, multiTapInterval: multiTapInterval,
-            stage: Self.glass.stage(
-                fingers: fingers, spacing: Self.fingertipDistance, thumbDrop: Self.thumbDrop,
-                reach: Self.reach))
+            performing: performing,
+            multiTapInterval: settingsStore.settings.recognition.multiTapInterval,
+            stage: Demo.Stage(
+                on: .demonstration, fingers: fingers, spacing: Self.fingertipDistance,
+                thumbDrop: Self.thumbDrop, reach: Self.reach))
     }
 
     var body: some View {
         let demo = demo
-        Pad(dots: dots, palmGuard: nil, glass: Self.glass)
+        Pad(dots: dots, acknowledgements: acknowledgements, palmGuard: nil, glass: .demonstration)
             // Said, never drawn: the same fact for somebody who cannot see the hand.
             .accessibilityElement()
             .accessibilityLabel(spoken)
@@ -55,6 +57,7 @@ struct DemoPad: View {
             .task(id: Playing(performance: demo.performance, isPaused: isPaused)) {
                 guard !isPaused else {
                     dots = []
+                    acknowledgements = []
                     return
                 }
                 if !dots.isEmpty {
@@ -76,6 +79,13 @@ struct DemoPad: View {
     private func play(_ beats: [Demo.Beat]) async {
         for beat in beats {
             dots = beat.dots
+            if beat.strikes {
+                let now = Date()
+                acknowledgements.removeAll { !$0.isRunning(at: now) }
+                acknowledgements.append(Pad.Acknowledgement(
+                    members: beat.dots.map { Pad.Acknowledgement.Member(id: $0.id, at: $0.at) },
+                    heard: now))
+            }
             try? await Task.sleep(for: .seconds(beat.then))
             if Task.isCancelled { return }
         }
@@ -93,4 +103,18 @@ struct DemoPad: View {
             and nothing is performed, as the second half of "Three Fingers, Resting". Never drawn \
             on screen.
             """)
+}
+
+extension Demo.Stage {
+    /// The stage a script for this many fingers performs on. `spacing` and `thumbDrop` are in
+    /// points; `reach` is a share of the glass's width.
+    init(on glass: Pad.Glass, fingers: Int, spacing: CGFloat, thumbDrop: CGFloat, reach: CGFloat) {
+        let size = glass.size
+        let hand = HandDiagram.fingertips(of: fingers, spacing: spacing, thumbDrop: thumbDrop)
+        self.init(
+            fingertips: hand.map { Point(x: 0.5 + $0.dx / size.width, y: 0.5 + $0.dy / size.height) },
+            reach: Reach(across: reach, up: reach * size.width / size.height),
+            arrival: Pad.arrival, departure: Pad.departure, press: Pad.Dot.press,
+            travel: Pad.Travel.duration)
+    }
 }

@@ -27,7 +27,7 @@ extension MappingSheet {
         /// An entry that is the whole answer is the action; a different one needing filling clears
         /// what was there; the entry already in force keeps what it holds, so *Open App…* over
         /// *Firefox* asks for the panel back.
-        @MainActor mutating func pick(_ offer: OfferedActions.Offer, with input: Input) {
+        @MainActor mutating func pick(_ offer: OfferedActions.Offer, with input: PointerOrKeyboard) {
             if offer.id != shown?.id { action = offer.action }
             asking = Asking(picking: offer, with: input, after: asking)
         }
@@ -41,10 +41,10 @@ extension MappingSheet {
         /// its control.
         struct Asking: Hashable {
             let id: String
-            let input: Input
+            let input: PointerOrKeyboard
             let count: Int
 
-            init?(picking offer: OfferedActions.Offer, with input: Input, after previous: Asking?) {
+            init?(picking offer: OfferedActions.Offer, with input: PointerOrKeyboard, after previous: Asking?) {
                 guard offer.asks != nil else { return nil }
                 id = offer.id
                 self.input = input

@@ -3,91 +3,80 @@ import Recognition
 import SwiftUI
 import Trackpads
 
-/// The live version of `Pad`: reads the monitor as it draws, so a page attaching mid-stream shows
-/// what is on the glass. The one thing a draw cannot know is when a shown tap stops being
-/// acknowledged, so this sleeps until then: one wake-up per tap.
+/// The live version of `Pad`: reads the monitor as it draws, so a page attaching mid-stream draws
+/// what is on the glass. It decides nothing.
 struct LivePad: View {
     let palmGuard: PalmGuard?
     var glass: Pad.Glass = .full
 
     @Environment(TrackpadMonitor.self) private var monitor
-    @Environment(Outcomes.self) private var outcomes
-
-    /// When the pad last checked which taps had run out; only the wake-ups move it.
-    @State private var now = Date()
+    @Environment(GestureHistory.self) private var history
 
     var body: some View {
-        let acknowledged = outcomes.taps(at: now)
-            .filter { now.timeIntervalSince($0.at) < Pad.acknowledgement }
-
-        return Pad(
-            dots: Self.dots(monitor.glass, acknowledged, date: monitor.date(of:)),
+        Pad(
+            dots: Self.dots(monitor.strokes, date: monitor.date(of:)),
+            acknowledgements: history.recent.compactMap { event, heard in
+                Self.acknowledgement(of: event, heard: heard, lastLanding: monitor.lastLanding(on:))
+            },
             palmGuard: palmGuard, glass: glass)
-            .task(id: acknowledged.map(\.at)) {
-                await lookAgain(
-                    at: acknowledged.map { $0.at.addingTimeInterval(Pad.acknowledgement) })
-            }
     }
 
     // MARK: - What is on the glass
 
-    /// The dots the pad draws: one per contact on the glass, and the newest settled tap's own.
-    /// Not `private`, every input passed in: a dot placed against the wrong proportions still looks
-    /// plausible.
-    static func dots(
-        _ glass: [Stroke], _ acknowledged: [Outcomes.HeardTap], date: (Instant) -> Date
-    ) -> [Pad.Dot] {
-        var dots = glass.flatMap { stroke in
-            // Once per stroke: its members share the window, so they light and dim together.
-            let light = stroke.tapWindowCloses.map { Pad.Dot.Light.until(date($0)) } ?? .out
+    /// The dots the pad draws: one per contact. None gives way: a finger reported gone a moment ago
+    /// is still handed over, as its touch often returns within a dropout interval. Not `private`,
+    /// with every input passed in, so tests can catch a dot placed against the wrong proportions.
+    static func dots(_ glass: [Stroke], date: (Instant) -> Date) -> [Pad.Dot] {
+        glass.flatMap { stroke in
+            let light = light(of: stroke.chance, date: date)
+            let swiped = stroke.crossed.map { Pad.Dot.Acknowledging.swipe(at: date($0)) }
             return stroke.contacts.map { contact in
-                Pad.Dot(id: Drawn.visit(contact), at: point(of: contact), light: light)
+                Pad.Dot(
+                    id: contact.id, at: point(of: contact), light: light, acknowledging: swiped,
+                    pressed: contact.held)
             }
         }
-        // Only the newest tap marks dots: two nearly coincident sets read worse than one.
-        if let newest = acknowledged.last {
-            // Left to right, so a mark stands for the same finger from one tap to the next: the
-            // engine's order is landing order, which two taps need not agree on.
-            dots += newest.tap.contacts.sorted { $0.position.x < $1.position.x }
-                .enumerated().map { finger, contact in
-                    // Members still: lit until their tap settled, so handed over grey they would
-                    // blink dark.
-                    Pad.Dot(
-                        id: Drawn.mark(finger: finger), at: point(of: contact),
-                        acknowledging: newest.at)
-                }
+    }
+
+    /// Whether a finger has landed on that trackpad since the tap or click was over. Anywhere,
+    /// whichever finger: the stream cannot say which. Read off the engine's last landing, never its
+    /// strokes: those leave the glass early and the tap's dots would come back.
+    private static func givesWay(
+        on trackpad: TrackpadNumber, after over: Instant, lastLanding: (TrackpadNumber) -> Instant?
+    ) -> Bool {
+        lastLanding(trackpad).map { $0 > over } ?? false
+    }
+
+    /// A tap or a click the engine answered, as the pad acknowledges it; nil for any other event.
+    /// One instant for every member: the tap's last lift, or the click's release.
+    static func acknowledgement(
+        of event: GestureEvent, heard: Date, lastLanding: (TrackpadNumber) -> Instant?
+    ) -> Pad.Acknowledgement? {
+        let members: [Contact]
+        let over: Instant
+        switch event {
+        case let .tapped(stroke, at): (members, over) = (stroke.contacts, stroke.lifted ?? at)
+        case let .clicked(contacts, at): (members, over) = (contacts, at)
+        case .strayed, .fired, .began, .moved, .ended: return nil
         }
-        return dots
+        return Pad.Acknowledgement(
+            members: members.map { member in
+                Pad.Acknowledgement.Member(
+                    id: member.id, at: point(of: member),
+                    givingWay: givesWay(on: member.trackpad, after: over, lastLanding: lastLanding))
+            },
+            heard: heard)
+    }
+
+    private static func light(of chance: Stroke.Chance, date: (Instant) -> Date) -> Pad.Dot.Light {
+        switch chance {
+        case .open: .on
+        case let .closes(at): .until(date(at))
+        case .closed: .out
+        }
     }
 
     private static func point(of contact: Contact) -> Point {
         contact.size.point(of: contact.position)
-    }
-
-    // MARK: - Looking again when a tap runs out
-
-    private func lookAgain(at deadlines: [Date]) async {
-        for deadline in deadlines.sorted() {
-            let wait = deadline.timeIntervalSinceNow
-            if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
-            if Task.isCancelled { return }
-            now = Date()
-        }
-    }
-
-    private enum Drawn: Hashable {
-        /// One visit to the glass. The touch alone will not do: a finger that lifts and lands again
-        /// keeps its number, so the returning finger would reclaim the ghost of its previous life,
-        /// brightening it and dragging it to the new spot. Every double tap does this.
-        case visit(Touch, landed: TimeInterval)
-        /// Named by which finger it is, never by which tap: a newer tap takes the marks over, where
-        /// naming by tap would leave the previous tap's ghost fading where it stood.
-        case mark(finger: Int)
-
-        static func visit(_ contact: Contact) -> Self {
-            // Seconds, not `Instant`, which is deliberately not `Hashable` so it is never compared
-            // with a bare number.
-            .visit(contact.touch, landed: contact.landed.value)
-        }
     }
 }

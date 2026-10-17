@@ -28,7 +28,7 @@ enum SystemSettings {
         }
     }
 
-    /// How long `open` waits for the window. A starting point, with room for a slow Mac.
+    /// How long `open` waits for the window. A starting point.
     private static let patience: TimeInterval = 5
 
     /// System Settings' own identifier.

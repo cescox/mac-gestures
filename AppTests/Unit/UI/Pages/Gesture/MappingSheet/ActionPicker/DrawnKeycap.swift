@@ -7,21 +7,15 @@ extension NSAttributedString {
     func keycapBitmap(drawnUnder appearance: NSAppearance = PickerFixture.aqua,
                       over ground: NSColor? = nil) -> NSBitmapImageRep? {
         guard let image = keycapImage else { return nil }
-        let pixels = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(image.size.width), pixelsHigh: Int(image.size.height),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: pixels)
-        appearance.performAsCurrentDrawingAppearance {
-            if let ground {
-                ground.setFill()
-                NSRect(origin: .zero, size: image.size).fill()
+        return .drawn(size: image.size) {
+            appearance.performAsCurrentDrawingAppearance {
+                if let ground {
+                    ground.setFill()
+                    NSRect(origin: .zero, size: image.size).fill()
+                }
+                image.draw(in: NSRect(origin: .zero, size: image.size))
             }
-            image.draw(in: NSRect(origin: .zero, size: image.size))
         }
-        NSGraphicsContext.restoreGraphicsState()
-        return pixels
     }
 
     func keycapPixels(drawnUnder appearance: NSAppearance = PickerFixture.aqua) -> Data? {

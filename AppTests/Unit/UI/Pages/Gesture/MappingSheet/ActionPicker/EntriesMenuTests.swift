@@ -14,7 +14,7 @@ import Testing
     }
 
     @Test func titleIsNotTheNameOnceAnEntryIsDrawn() {
-        #expect(Self.item("copy", in: Self.menu(of: Self.entries()))?.title != "Copy")
+        #expect(PickerFixture.item("copy", in: Self.menu(of: Self.entries()))?.title != "Copy")
     }
 
     /// Setting a key equivalent to show ⌘C also binds it, firing the entry whenever ⌘C is pressed
@@ -39,7 +39,7 @@ import Testing
 
     @Test func aGroupWithNoHeadingDrawsItsLineAndNoHeading() {
         let menu = Self.menu(of: Self.entries(PickerFixture.groups + [
-            ActionPicker.Group(header: nil, entries: [
+            ActionPicker.Group(title: nil, entries: [
                 ActionPicker.Entry(id: "nothing", name: "Nothing", keycap: nil),
             ]),
         ]))
@@ -52,7 +52,7 @@ import Testing
     /// Both are set because they are read in different places: with only the label, VoiceOver read
     /// the entries as `"Copy ￼"`, the keycap attachment included and the combination never spoken.
     @Test func everyEntryIsAnnouncedWithItsCombination() {
-        let copy = Self.item("copy", in: Self.menu(of: Self.entries()))
+        let copy = PickerFixture.item("copy", in: Self.menu(of: Self.entries()))
 
         #expect(copy?.accessibilityTitle() == "Copy, ⌘C")
         #expect(copy?.accessibilityLabel() == "Copy, ⌘C")
@@ -74,7 +74,7 @@ import Testing
     @Test func aDisabledEntryIsGreyedAndKeepsItsIdentity() throws {
         var shortcut = ActionPicker.Entry(id: "runShortcut", name: "Run Shortcut…", keycap: nil)
         shortcut.isEnabled = false
-        let menu = Self.menu(of: Self.entries([ActionPicker.Group(header: nil, entries: [shortcut])]))
+        let menu = Self.menu(of: Self.entries([ActionPicker.Group(title: nil, entries: [shortcut])]))
         let item = try #require(menu.items.first)
 
         #expect(item.isEnabled == false)
@@ -85,7 +85,7 @@ import Testing
     @Test func newGroupsReplaceTheEntries() {
         let entries = Self.entries()
         _ = Self.menu(of: entries)
-        entries.groups = [ActionPicker.Group(header: nil, entries: [
+        entries.groups = [ActionPicker.Group(title: nil, entries: [
             ActionPicker.Entry(id: "copy", name: "Duplicate", keycap: nil),
         ])]
 
@@ -126,8 +126,8 @@ import Testing
     @Test func theKeycapFollowsTheRowThePointerIsOn() throws {
         let entries = Self.entries()
         let menu = Self.menu(of: entries)
-        let copy = try #require(Self.item("copy", in: menu))
-        let paste = try #require(Self.item("paste-text", in: menu))
+        let copy = try #require(PickerFixture.item("copy", in: menu))
+        let paste = try #require(PickerFixture.item("paste-text", in: menu))
         let plain = (copy: Self.keycap(of: copy), paste: Self.keycap(of: paste))
 
         entries.menu(menu, willHighlight: copy)
@@ -147,7 +147,7 @@ import Testing
     @Test func closingTheMenuLeavesNoRowDrawnLit() throws {
         let entries = Self.entries()
         let menu = Self.menu(of: entries)
-        let copy = try #require(Self.item("copy", in: menu))
+        let copy = try #require(PickerFixture.item("copy", in: menu))
         let plain = Self.keycap(of: copy)
 
         entries.menu(menu, willHighlight: copy)
@@ -177,7 +177,7 @@ import Testing
         entries.opener = opener
         let window = NSWindow.parking(opener)
         let menu = Self.menu(of: entries)
-        let mute = try #require(Self.item("mute", in: menu))
+        let mute = try #require(PickerFixture.item("mute", in: menu))
 
         try #require(window.makeFirstResponder(opener))
         entries.menuWillOpen(menu)
@@ -203,7 +203,7 @@ import Testing
     private static let withAnIcon: [ActionPicker.Group] = {
         var mouse = ActionPicker.Entry(id: "middleClick", name: "Middle Click", keycap: nil)
         mouse.icon = .symbol("computermouse")
-        return [ActionPicker.Group(header: "Pointer", entries: [mouse])] + PickerFixture.groups
+        return [ActionPicker.Group(title: "Pointer", entries: [mouse])] + PickerFixture.groups
     }()
 
     private static func menu(of entries: EntriesMenu) -> NSMenu {
@@ -220,10 +220,6 @@ import Testing
 
     private static func ticked(in menu: NSMenu) -> [String] {
         menu.items.filter { $0.state == .on }.compactMap { $0.representedObject as? String }
-    }
-
-    private static func item(_ id: String, in menu: NSMenu) -> NSMenuItem? {
-        menu.items.first { ($0.representedObject as? String) == id }
     }
 
     private static func keycap(of item: NSMenuItem) -> Data? {

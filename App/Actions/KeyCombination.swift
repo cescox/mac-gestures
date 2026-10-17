@@ -1,4 +1,6 @@
+import Carbon.HIToolbox
 import CoreGraphics
+import Foundation
 
 /// A key and the modifiers held with it — ⌥⇧⌘V, or a bare ⎋. The keycode is stored and the name
 /// derived, never the reverse: a stored name would go on reading ⌘C after a layout change.
@@ -12,12 +14,12 @@ struct KeyCombination: Hashable, Sendable {
         self.modifiers = Self.fnByItself.contains(key) ? modifiers.subtracting(.function) : modifiers
     }
 
-    /// The arrows, F1 to F20, Home, End, Page Up/Down, Forward Delete and Help.
-    private static let fnByItself: Set<CGKeyCode> = [
-        123, 124, 125, 126,
-        122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90,
-        115, 119, 116, 121, 117, 114,
-    ]
+    private static let fnByItself = Set([
+        kVK_LeftArrow, kVK_RightArrow, kVK_DownArrow, kVK_UpArrow,
+        kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+        kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20,
+        kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown, kVK_ForwardDelete, kVK_Help,
+    ].map { CGKeyCode($0) })
 
     /// A combination written the way a person says it. Nil where this keyboard has no such key.
     @MainActor
@@ -33,17 +35,22 @@ struct KeyCombination: Hashable, Sendable {
     }
 
     /// The events that press this combination. Each modifier is its own event, with flags
-    /// accumulating: ⌘Tab needs each modifier to arrive on its own.
-    var keystrokes: [Keystroke] {
+    /// accumulating: ⌘Tab needs each modifier to arrive on its own. Modifiers go down in drawn
+    /// order and come up in reverse, which leaves no flag set behind.
+    var pressing: [Keystroke] {
         var flags = CGEventFlags()
         var events: [Keystroke] = []
-
         for modifier in modifiers.held {
             flags.formUnion(modifier.flag)
             events.append(Keystroke(key: modifier.key, isDown: true, flags: flags))
         }
         events.append(Keystroke(key: key, isDown: true, flags: flags))
-        events.append(Keystroke(key: key, isDown: false, flags: flags))
+        return events
+    }
+
+    var releasing: [Keystroke] {
+        var flags = modifiers.held.reduce(into: CGEventFlags()) { $0.formUnion($1.flag) }
+        var events = [Keystroke(key: key, isDown: false, flags: flags)]
         for modifier in modifiers.held.reversed() {
             flags.subtract(modifier.flag)
             events.append(Keystroke(key: modifier.key, isDown: false, flags: flags))
@@ -77,11 +84,11 @@ extension KeyCombination.Modifiers {
 }
 
 /// How one modifier is drawn, and which key stands for it: the left-hand one of each pair, read off
-/// `Action.ModifierKey` so the nine keys have one table.
+/// `KeyOrButton.ModifierKey` so the nine keys have one table.
 private struct Held {
     let modifier: KeyCombination.Modifiers
     let symbol: String
-    let modifierKey: Action.ModifierKey
+    let modifierKey: KeyOrButton.ModifierKey
 
     var key: CGKeyCode { modifierKey.key }
     var flag: CGEventFlags { modifierKey.flag }
@@ -93,4 +100,11 @@ private struct Held {
         Held(modifier: .shift, symbol: "⇧", modifierKey: .leftShift),
         Held(modifier: .command, symbol: "⌘", modifierKey: .leftCommand),
     ]
+}
+
+extension KeyCombination {
+    /// One catalog entry for the action list's heading and the sheet's row title.
+    static let title = String(
+        localized: "Keys",
+        comment: "The keys an action presses: the heading over single-key actions such as Escape and Return in the action list, and the title of the row in a gesture's sheet holding the key combination recorder.")
 }

@@ -1,5 +1,5 @@
 // Scoped, because `SwiftUI` declares a `Gesture` of its own.
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 import SwiftUI
 
 /// A gesture page: the pad with this page's fingers on it, and boxes of rows an action is bound on:
@@ -26,14 +26,11 @@ struct GesturePage: View {
 
     var body: some View {
         PageLayout {
-            DemoPad(
-                fingers: fingers, performing: highlighted,
-                multiTapInterval: settingsStore.settings.thresholds.multiTapInterval,
-                isPaused: isSheetOpen)
+            DemoPad(fingers: fingers, performing: highlighted, isPaused: isSheetOpen)
         } content: {
             // One form for every box, so spacing and footers are the grouped form's own.
             Form {
-                ForEach(OfferedGestures.boxes(fingers: fingers), id: \.kind) { box in
+                ForEach(OfferedGestures.boxes(fingers: fingers), id: \.self) { box in
                     section(box)
                 }
             }
@@ -50,8 +47,8 @@ struct GesturePage: View {
 
     /// No heading: every row names its own kind. A row the offer leaves out is not shown, never
     /// dimmed; its binding stays stored and the footer says where the switch is.
-    private func section(_ box: OfferedGestures.Box) -> some View {
-        let shown = box.shown(isMultiTapOn: settingsStore.settings.thresholds.isMultiTapOn)
+    private func section(_ box: OfferedGestures.GestureBox) -> some View {
+        let shown = box.shown(isMultiTapOn: settingsStore.settings.recognition.isMultiTapOn)
         let inset = Self.inset(rows: slots)
         return Section {
             ForEach(shown, id: \.self) { gesture in
@@ -102,20 +99,5 @@ struct GesturePage: View {
     static func inset(rows: [CGRect]) -> CGFloat {
         let inOrder = rows.sorted { $0.minY < $1.minY }
         return zip(inOrder, inOrder.dropFirst()).map { ($1.minY - $0.maxY) / 2 }.min() ?? 0
-    }
-}
-
-extension EnvironmentValues {
-    /// The person's Shortcuts by name, or nil while unread or unreadable. Nil is the default so a
-    /// control nobody set it for reads as not knowing, not as an empty library.
-    @Entry var shortcuts: [String]?
-}
-
-extension View {
-    /// Reads the person's Shortcuts as the view appears, or nil where unreadable. Off the main
-    /// actor: a child process reads the library, inheriting the sandbox with no entitlement or
-    /// prompt.
-    func readingShortcuts(into shortcuts: Binding<[String]?>) -> some View {
-        task { shortcuts.wrappedValue = await Task.detached { Posting.shortcutNames() }.value }
     }
 }

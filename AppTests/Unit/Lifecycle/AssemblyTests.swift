@@ -1,30 +1,48 @@
 import Testing
-import enum Recognition.Gesture
+import Recognition
+@testable import Trackpads
 
 /// What `Assembly` wires between the app's objects: one moved, another seen to follow.
 @MainActor
 @Suite struct AssemblyTests {
-    @Test func theSwitchInTheStoreReachesListening() {
+    @Test func theSwitchInTheStoreReachesListening() async {
         let app = AppParts(isOn: true)
         defer { app.remove() }
 
         app.settingsStore.settings.isOn = false
-        #expect(!app.listening.isOn)
+        #expect(await eventually { !app.listening.isOn })
 
         app.settingsStore.settings.isOn = true
-        #expect(app.listening.isOn)
+        #expect(await eventually { app.listening.isOn })
+    }
+
+    @Test func theLoggingSwitchInTheStoreReachesTheLog() async {
+        let log = DebugLog { _ in }
+        let tools = DebugTools(
+            log: log, recording: nil, summary: DebugSummary(), marker: RecordingMarker(marking: nil))
+        let app = AppParts(debugTools: tools)
+        defer { app.remove() }
+        #expect(log.isOn)
+
+        app.settingsStore.settings.isLogging = false
+        #expect(await eventually { !log.isOn })
+
+        log.isOn = true
+        app.settingsStore.settings.isRecording = true
+        await waitForTheNextTurns()
+        #expect(log.isOn)
     }
 
     @Test func theMultipleTapsSwitchInTheStoreReachesTheBindings() {
         let app = AppParts()
         defer { app.remove() }
-        let double = Gesture.taps(fingers: 3, count: 2)
+        let double = Gesture.tap(fingers: 3, count: 2)
         app.boundActions[double] = .middleClick
 
-        app.settingsStore.settings.thresholds.isMultiTapOn = false
+        app.settingsStore.settings.recognition.isMultiTapOn = false
         #expect(app.boundActions.status(of: double) == .hidden)
 
-        app.settingsStore.settings.thresholds.isMultiTapOn = true
+        app.settingsStore.settings.recognition.isMultiTapOn = true
         #expect(app.boundActions.status(of: double) == .running(.middleClick))
     }
 
@@ -43,14 +61,91 @@ import enum Recognition.Gesture
     @Test func aBoundClickReachesTheMonitor() async {
         let app = AppParts()
         defer { app.remove() }
-        #expect(app.assembly.trackpadMonitor.claims.clicks.isEmpty)
+        #expect(app.assembly.trackpadMonitor.claims.presses.isEmpty)
 
         app.boundActions[.click(fingers: 4)] = .middleClick
-        #expect(await eventually { app.assembly.trackpadMonitor.claims.clicks == [4] })
+        #expect(await eventually { app.assembly.trackpadMonitor.claims.presses == [4] })
         #expect(app.assembly.trackpadMonitor.claims.scrolls.isEmpty)
 
         app.boundActions[.click(fingers: 4)] = nil
-        #expect(await eventually { app.assembly.trackpadMonitor.claims.clicks.isEmpty })
+        #expect(await eventually { app.assembly.trackpadMonitor.claims.presses.isEmpty })
+    }
+
+    @Test func aFiredGestureReachesTheHistoryAndIsRun() {
+        let app = AppParts()
+        defer { app.remove() }
+        let gesture = Gesture.tap(fingers: 4, count: 1)
+        app.boundActions[gesture] = .middleClick
+
+        app.assembly.heard(.fired(gesture, at: 0))
+
+        #expect(app.assembly.gestureHistory.total == 1)
+        #expect(app.posting.posted == [.press(.middleButton), .release(.middleButton)])
+    }
+
+    @Test func aFiredGestureReachesTheDebugToolsToo() {
+        var logged: [String] = []
+        let summary = DebugSummary()
+        let tools = DebugTools(
+            log: DebugLog { logged.append($0) }, recording: nil, summary: summary,
+            marker: RecordingMarker(marking: nil))
+        let app = AppParts(debugTools: tools)
+        defer { app.remove() }
+        let gesture = Gesture.tap(fingers: 4, count: 1)
+
+        app.assembly.heard(.fired(gesture, at: 0))
+
+        #expect(logged.contains { $0.contains("\(gesture)") })
+        #expect(summary.lines(state: .watching, attached: []).lastGesture != nil)
+    }
+
+    /// Two reads back to back are two shapes: the second is not folded into the first.
+    @Test func twoTrackpadEventsReadBackToBackEachGetTheirOwnContactLine() {
+        var logged: [String] = []
+        let tools = DebugTools(
+            log: DebugLog { logged.append($0) }, recording: nil, summary: DebugSummary(),
+            marker: RecordingMarker(marking: nil))
+        let app = AppParts(debugTools: tools)
+        defer { app.remove() }
+        let monitor = app.assembly.trackpadMonitor
+
+        monitor.hear(.touches([Self.touch(1)]), at: 1.25)
+        monitor.hear(.touches([Self.touch(1), Self.touch(2)]), at: 1.5)
+
+        let glass = logged.filter { $0.hasPrefix("trackpad ") && $0.contains("t=") }
+        #expect(glass.count == 2)
+        #expect(glass.first?.contains("t=1.250") == true)
+        #expect(glass.last?.contains("t=1.500") == true)
+    }
+
+    /// When the clock moves the engine on at a deadline, the glass is logged at that instant.
+    @Test func aTapSettlingAtADeadlineGetsItsContactLineAtTheDeadline() async throws {
+        var logged: [String] = []
+        let tools = DebugTools(
+            log: DebugLog { logged.append($0) }, recording: nil, summary: DebugSummary(),
+            marker: RecordingMarker(marking: nil))
+        let app = AppParts(debugTools: tools)
+        defer { app.remove() }
+        let monitor = app.assembly.trackpadMonitor
+
+        // A resting finger keeps the lifted one able to come back.
+        monitor.hear(.touches([Self.touch(4)]), at: 0)
+        monitor.hear(.touches([Self.touch(4), Self.touch(1)]), at: 1)
+        monitor.hear(.touches([Self.touch(4), Self.touch(1, .ended)]), at: 1.05)
+        let wait = try #require(app.deadlines.seconds)
+        let before = logged.count
+        await app.deadlines.fire()
+
+        let line = try #require(logged.dropFirst(before).first { $0.hasPrefix("trackpad ") })
+        #expect(line.contains(String(format: "t=%.3f", 1.05 + wait)))
+        #expect(line.contains("@1 down") && !line.contains("@2 "))
+        #expect(logged.dropFirst(before).contains { $0.contains("tap  1F") })
+    }
+
+    private static func touch(_ identity: Int, _ phase: Touch.Phase = .began) -> Touch {
+        Touch(
+            identity: identity, trackpad: 1, point: Point(x: 0.2 * Double(identity), y: 0.5),
+            phase: phase, size: .anyTrackpad)
     }
 
     @Test func aSwipeBoundAtTheLastLaunchReachesTheMonitorAtOnce() {

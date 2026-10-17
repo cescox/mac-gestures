@@ -1,40 +1,19 @@
 import Foundation
 import Observation
-import struct Recognition.Thresholds
+import struct Recognition.Millimetres
 
-/// The app's one live `Settings`: General and Tuning both read and write it and nothing else. A key
-/// per value, not one encoded blob: a value nobody set, or added later, arrives defaulted without
-/// invalidating the rest. Nothing is debounced: writes land in memory, and deferring them would
-/// only open a window where a change made and then quit is lost.
+/// The app's one live `Settings`: General and Tuning both read and write it and nothing else. It
+/// stores and names nobody who holds a value; whoever acts on a setting watches it, as `Assembly`
+/// routes each one.
+///
+/// A key per value, not one encoded blob: a key apiece is legible to `defaults read`, and a value
+/// nobody set, or one added later, arrives defaulted without invalidating the rest. Nothing is
+/// debounced: writes land in memory and the system owns when they reach disk, so deferring them
+/// would only open a window where a change made and then quit is lost.
 @MainActor
 @Observable
 final class SettingsStore {
-    /// The names a person sees in `defaults read`. A setting that changes meaning gets a new key
-    /// and the old one is dropped, never migrated: a tuned value carried to a rule that judges
-    /// differently is a number nobody can defend.
-    private enum Key {
-        static let togetherInterval = "togetherInterval"
-        static let tapWindow = "tapWindow"
-        static let drift = "drift"
-        static let isMultiTapOn = "isMultiTapOn"
-        static let multiTapInterval = "multiTapInterval"
-        static let isPalmGuardOn = "isPalmGuardOn"
-        static let palmGuardWidth = "palmGuardWidth"
-        static let isOn = "isOn"
-        static let isLogging = "isLogging"
-        static let isRecording = "isRecording"
-    }
-
     private let defaults: UserDefaults
-    private let pushThresholds: (Thresholds) -> Void
-    /// Told when the Multiple taps switch moves, which decides whether a deeper-tap binding runs.
-    /// The engine hears it inside the thresholds; the bindings hear it alone.
-    private let pushMultiTap: (Bool) -> Void
-    /// Told when `isOn` moves, which starts and stops the sensor. Both switches write only this
-    /// store, so neither has to know about `Listening`.
-    private let pushOn: (Bool) -> Void
-    private let pushLogging: (Bool) -> Void
-    private let pushRecording: (Bool) -> Void
 
     /// Bound directly by General and Tuning: every write lands here first.
     var settings: Settings {
@@ -43,107 +22,95 @@ final class SettingsStore {
             // anything.
             guard settings != oldValue else { return }
             store(settings, changedFrom: oldValue)
-            if settings.thresholds != oldValue.thresholds {
-                pushThresholds(settings.thresholds)
-            }
-            if settings.thresholds.isMultiTapOn != oldValue.thresholds.isMultiTapOn {
-                pushMultiTap(settings.thresholds.isMultiTapOn)
-            }
-            if settings.isOn != oldValue.isOn {
-                pushOn(settings.isOn)
-            }
-            if settings.isLogging != oldValue.isLogging {
-                pushLogging(settings.isLogging)
-            }
-            if settings.isRecording != oldValue.isRecording {
-                pushRecording(settings.isRecording)
-            }
         }
     }
 
-    /// `loaded` is read before this exists: the app needs the thresholds to build the monitor this
-    /// will push into.
-    init(
-        defaults: UserDefaults,
-        loaded: Settings,
-        pushThresholds: @escaping (Thresholds) -> Void,
-        pushMultiTap: @escaping (Bool) -> Void,
-        pushOn: @escaping (Bool) -> Void,
-        pushLogging: @escaping (Bool) -> Void,
-        pushRecording: @escaping (Bool) -> Void
-    ) {
+    /// Starts from what is stored, and writes none of it back.
+    init(defaults: UserDefaults) {
         self.defaults = defaults
-        self.pushThresholds = pushThresholds
-        self.pushMultiTap = pushMultiTap
-        self.pushOn = pushOn
-        self.pushLogging = pushLogging
-        self.pushRecording = pushRecording
-        self.settings = loaded
+        self.settings = Self.load(from: defaults)
     }
 
     /// A value never set, or not a number, reads as its default.
-    static func load(from defaults: UserDefaults) -> Settings {
+    private static func load(from defaults: UserDefaults) -> Settings {
         var settings = Settings()
-        if let value = number(Key.togetherInterval, in: defaults) {
-            settings.thresholds.togetherInterval = value
-        }
-        if let value = number(Key.tapWindow, in: defaults) { settings.thresholds.tapWindow = value }
-        if let value = number(Key.drift, in: defaults) { settings.thresholds.drift = .init(value) }
-        if let value = defaults.object(forKey: Key.isMultiTapOn) as? Bool {
-            settings.thresholds.isMultiTapOn = value
-        }
-        if let value = number(Key.multiTapInterval, in: defaults) {
-            settings.thresholds.multiTapInterval = value
-        }
-        if let value = defaults.object(forKey: Key.isPalmGuardOn) as? Bool {
-            settings.thresholds.isPalmGuardOn = value
-        }
-        if let value = number(Key.palmGuardWidth, in: defaults) {
-            settings.thresholds.palmGuardWidth = .init(value)
-        }
-        if let value = defaults.object(forKey: Key.isOn) as? Bool { settings.isOn = value }
-        if let value = defaults.object(forKey: Key.isLogging) as? Bool { settings.isLogging = value }
-        if let value = defaults.object(forKey: Key.isRecording) as? Bool {
-            settings.isRecording = value
-        }
+        for field in fields { field.load(from: defaults, into: &settings) }
         return settings
-    }
-
-    /// Never `double(forKey:)`: it returns 0 for a key nobody set, and a threshold reading as 0
-    /// rather than as its default is a recogniser that refuses everything.
-    private static func number(_ key: String, in defaults: UserDefaults) -> Double? {
-        (defaults.object(forKey: key) as? NSNumber)?.doubleValue
     }
 
     /// Only the keys whose values moved, so a UI test toggling one switch cannot carry the others
     /// back over what a person had set.
     private func store(_ settings: Settings, changedFrom old: Settings) {
-        writeIfChanged(
-            settings.thresholds.togetherInterval, old.thresholds.togetherInterval,
-            forKey: Key.togetherInterval)
-        writeIfChanged(
-            settings.thresholds.tapWindow, old.thresholds.tapWindow, forKey: Key.tapWindow)
-        writeIfChanged(
-            settings.thresholds.drift.value, old.thresholds.drift.value,
-            forKey: Key.drift)
-        writeIfChanged(
-            settings.thresholds.isMultiTapOn, old.thresholds.isMultiTapOn, forKey: Key.isMultiTapOn)
-        writeIfChanged(
-            settings.thresholds.multiTapInterval, old.thresholds.multiTapInterval,
-            forKey: Key.multiTapInterval)
-        writeIfChanged(
-            settings.thresholds.isPalmGuardOn, old.thresholds.isPalmGuardOn,
-            forKey: Key.isPalmGuardOn)
-        writeIfChanged(
-            settings.thresholds.palmGuardWidth.value, old.thresholds.palmGuardWidth.value,
-            forKey: Key.palmGuardWidth)
-        writeIfChanged(settings.isOn, old.isOn, forKey: Key.isOn)
-        writeIfChanged(settings.isLogging, old.isLogging, forKey: Key.isLogging)
-        writeIfChanged(settings.isRecording, old.isRecording, forKey: Key.isRecording)
+        for field in Self.fields { field.store(settings, changedFrom: old, in: defaults) }
     }
 
-    private func writeIfChanged<Value: Equatable>(_ value: Value, _ old: Value, forKey key: String) {
-        guard value != old else { return }
-        defaults.set(value, forKey: key)
+    // MARK: - The stored fields
+
+    /// Every stored value, once: the name a person sees in `defaults read`, and where the value
+    /// sits in `Settings`. Loading and storing both walk this, so a value cannot be loaded and
+    /// never saved. A setting renamed or given a new meaning gets a new key and the old one is
+    /// dropped, never migrated: a tuned value carried to a rule that judges differently is a number
+    /// nobody can defend.
+    private static let fields: [Field] = [
+        Field("togetherInterval", .number(\.recognition.togetherInterval)),
+        Field("tapWindow", .number(\.recognition.tapWindow)),
+        Field("drift", .length(\.recognition.drift)),
+        Field("isMultiTapOn", .flag(\.recognition.isMultiTapOn)),
+        Field("multiTapInterval", .number(\.recognition.multiTapInterval)),
+        Field("isPalmGuardOn", .flag(\.recognition.isPalmGuardOn)),
+        Field("palmGuardWidth", .length(\.recognition.palmGuardWidth)),
+        Field("isOn", .flag(\.isOn)),
+        Field("isLogging", .flag(\.isLogging)),
+        Field("isRecording", .flag(\.isRecording)),
+    ]
+
+    /// One stored value: its key, and where in `Settings` it is read from and written to.
+    private struct Field {
+        let key: String
+        let place: Place
+
+        init(_ key: String, _ place: Place) {
+            self.key = key
+            self.place = place
+        }
+
+        /// Where the value sits, by what it holds: every number is stored bare in the preferences.
+        enum Place {
+            case number(WritableKeyPath<Settings, Double>)
+            case length(WritableKeyPath<Settings, Millimetres>)
+            case flag(WritableKeyPath<Settings, Bool>)
+        }
+
+        /// The stored value into `settings`, where one of the right kind is stored.
+        func load(from defaults: UserDefaults, into settings: inout Settings) {
+            switch place {
+            case let .number(path):
+                if let value = Self.number(key, in: defaults) { settings[keyPath: path] = value }
+            case let .length(path):
+                if let value = Self.number(key, in: defaults) { settings[keyPath: path] = .init(value) }
+            case let .flag(path):
+                if let value = defaults.object(forKey: key) as? Bool { settings[keyPath: path] = value }
+            }
+        }
+
+        /// The value written under its key, where it moved.
+        func store(_ settings: Settings, changedFrom old: Settings, in defaults: UserDefaults) {
+            switch place {
+            case let .number(path): write(settings[keyPath: path], old[keyPath: path], in: defaults)
+            case let .length(path): write(settings[keyPath: path].value, old[keyPath: path].value, in: defaults)
+            case let .flag(path): write(settings[keyPath: path], old[keyPath: path], in: defaults)
+            }
+        }
+
+        private func write<Value: Equatable>(_ value: Value, _ old: Value, in defaults: UserDefaults) {
+            guard value != old else { return }
+            defaults.set(value, forKey: key)
+        }
+
+        /// Never `double(forKey:)`: it returns 0 for a key nobody set, and a threshold reading as 0
+        /// rather than as its default is a recogniser that refuses everything.
+        private static func number(_ key: String, in defaults: UserDefaults) -> Double? {
+            (defaults.object(forKey: key) as? NSNumber)?.doubleValue
+        }
     }
 }

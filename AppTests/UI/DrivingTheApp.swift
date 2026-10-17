@@ -3,9 +3,11 @@ import XCTest
 
 // XCTest, not Swift Testing: UI automation is XCTest-only.
 // Only what needs a real window belongs here; each test costs a cold launch and the cursor.
-// Launch arguments are property lists: a bare `-isOn 1` arrives as a string and is ignored.
+// A debug build hides what it has stored, for reads only: what a run writes still lands in real
+// preferences. Values are passed as property lists: a bare `-isOn 1` arrives as a string.
 
-/// Long enough for a cold launch on a loaded machine, short enough that a broken build fails.
+/// Long enough for a cold launch on a loaded machine, short enough that a broken build fails
+/// rather than hangs.
 private let timeout: TimeInterval = 10
 
 /// The base of every UI test: it stops at the first failure, rather than driving a window
@@ -34,15 +36,59 @@ enum RowID {
     static let general = "\(prefix)utility.general"
 }
 
-/// The sheet's button, named as a person and a screen reader read it.
-enum SystemGestureControl {
+// The copy a test reads or presses, one enum per place. Finding an element by its copy checks
+// the copy too.
+
+enum OnboardingCopy {
+    static let setUpLater = "Set Up Later"
+    static let openSystemSettings = "Open System Settings"
+    static let middleClickTitle = "Middle click on four fingers"
+    static let useThreeFingers = "Use three fingers instead…"
+    static let openTrackpadSettings = "Open Trackpad Settings…"
+    static let skip = "Skip"
+    /// The last step's heading while macOS has not allowed the app to see the trackpad.
+    static let finishTitle = "One thing left"
+    static let chooseGestures = "Choose Gestures"
+}
+
+/// What the app says while macOS does not let it see the trackpad.
+enum PermissionCopy {
+    @MainActor static let trouble = "\(UITestCase.appName) can't see your trackpad"
+    static let remedy = "Allow Access…"
+    @MainActor static let spokenStatusItem = "\(UITestCase.appName), Not seeing your trackpad"
+}
+
+enum StatusMenuCopy {
+    static let settings = "Settings…"
+    static let quit = "Quit"
+}
+
+/// The status menu's debug heading and its line while the app is off. Never localised.
+enum DebugSummaryCopy {
+    static let heading = "Debug"
+    static let off = "Off"
+}
+
+enum GestureRowCopy {
+    static let usedByMacOS = "Used by macOS"
+    static let noAction = "Add Action"
+}
+
+enum SystemGestureSheetCopy {
+    static let tapsTitle = "macOS is using three-finger taps"
+    static let swipeTitle = "macOS is using this swipe"
     static let notNow = "Not Now"
 }
 
-/// The sheet's entry that asks for keys, and its cancel button, named as a person reads them.
-enum MappingSheetControl {
+enum MappingSheetCopy {
     static let keyCombination = "Key Combination…"
     static let cancel = "Cancel"
+}
+
+/// Tuning's readout before anything is tried, and while the app is not listening.
+enum ReadoutCopy {
+    static let invitation = "Tap, swipe or click to try it out"
+    @MainActor static let disabled = "\(UITestCase.appName) isn't listening right now"
 }
 
 enum PadControl {
@@ -171,7 +217,7 @@ extension XCUIApplication {
     /// The first line under the *Debug* heading, in a menu already read. Nil in a release build,
     /// which has no heading.
     static func stateLine(in lines: [String]) -> String? {
-        guard let heading = lines.firstIndex(of: "Debug") else { return nil }
+        guard let heading = lines.firstIndex(of: DebugSummaryCopy.heading) else { return nil }
         return lines[lines.index(after: heading)...].first { !$0.isEmpty }
     }
 
@@ -195,14 +241,6 @@ extension XCUIApplication {
         }
         control.click()
         typeKey(.escape, modifierFlags: [])
-    }
-
-    /// The titles of the menus `MainMenu` installed, minus the Apple menu. Not whether the bar is
-    /// drawn.
-    func menuBarTitles() -> [String] {
-        menuBars.firstMatch.menuBarItems.allElementsBoundByIndex
-            .map(\.title)
-            .filter { $0 != "Apple" }
     }
 
     /// A bool the argument domain hands back as a bool, not a string.
@@ -304,14 +342,8 @@ extension XCUIElement {
 extension XCUIElement {
     var pad: XCUIElement { descendants(matching: .any)[PadControl.demo] }
 
-    /// Puts the pointer in the middle of the row carrying `text`, scrolled on screen first. Its
-    /// frame is read off the element, since a hover cannot be sent to a disabled one.
     func hoverTheRow(reading text: String) {
-        let row = scrollToTheRow(reading: text)
-        let middle = CGPoint(x: row.frame.midX, y: row.frame.midY)
-        coordinate(withNormalizedOffset: .zero)
-            .withOffset(CGVector(dx: middle.x - frame.minX, dy: middle.y - frame.minY))
-            .hover()
+        scrollToTheRow(reading: text).hover()
     }
 
     /// Scrolls the row carrying `text` wholly into the form's frame. Both directions are tried,
@@ -334,12 +366,8 @@ extension XCUIElement {
         return row
     }
 
-    /// A gesture the app acts on is a button named by its label; one macOS is using, a line named
-    /// by its value.
     private func theRow(reading text: String) -> XCUIElement {
-        descendants(matching: .any)
-            .matching(NSPredicate(format: "label == %@ OR value == %@", text, text))
-            .element(boundBy: 0)
+        buttons.matching(NSPredicate(format: "label == %@", text)).element(boundBy: 0)
     }
 
     /// Whether `element` is partly out of its scrolling form's frame. False outside one.

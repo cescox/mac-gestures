@@ -29,11 +29,11 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
         sheet.popUpButtons.firstMatch.click()
-        app.menuItems[MappingSheetControl.keyCombination].click()
+        app.menuItems[MappingSheetCopy.keyCombination].click()
         try XCTContext.runActivity(named: "gesture sheet, asking for keys") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
-        sheet.buttons[MappingSheetControl.cancel].click()
+        sheet.buttons[MappingSheetCopy.cancel].click()
 
         for page in [RowID.gesture(4), RowID.gesture(5)] {
             window.row(forPage: page).click()
@@ -70,7 +70,7 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
 
-        sheet.buttons["Set Up Later"].click()
+        sheet.buttons[OnboardingCopy.setUpLater].click()
         try XCTContext.runActivity(named: "banner") { _ in
             try app.performAccessibilityAudit(accepting)
         }
@@ -92,18 +92,18 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
 
-        sheet.buttons["Set Up Later"].click()
-        XCTAssertTrue(sheet.staticTexts["Middle click on four fingers"].isThere())
-        sheet.links["Use three fingers instead…"].click()
-        XCTAssertTrue(sheet.buttons["Open Trackpad Settings…"].isThere(), "the fold did not open")
+        sheet.buttons[OnboardingCopy.setUpLater].click()
+        XCTAssertTrue(sheet.staticTexts[OnboardingCopy.middleClickTitle].isThere())
+        sheet.links[OnboardingCopy.useThreeFingers].click()
+        XCTAssertTrue(sheet.buttons[OnboardingCopy.openTrackpadSettings].isThere(), "the fold did not open")
         try XCTContext.runActivity(named: "middle-click step") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
 
-        sheet.buttons["Skip"].click()
-        XCTAssertTrue(sheet.staticTexts["One thing left"].isThere())
+        sheet.buttons[OnboardingCopy.skip].click()
+        XCTAssertTrue(sheet.staticTexts[OnboardingCopy.finishTitle].isThere())
         XCTAssertTrue(
-            sheet.buttons["Choose Gestures"].exists, "onboarding offers no way into the window")
+            sheet.buttons[OnboardingCopy.chooseGestures].exists, "onboarding offers no way into the window")
         try XCTContext.runActivity(named: "finish step") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
@@ -119,13 +119,13 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(accepting)
         }
 
-        window.buttons.matching(NSPredicate(format: "value == %@", "Used by macOS")).firstMatch.click()
+        window.buttons.matching(NSPredicate(format: "value == %@", GestureRowCopy.usedByMacOS)).firstMatch.click()
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "the row opened no sheet")
         try XCTContext.runActivity(named: "system gesture sheet") { _ in
             try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
         }
-        sheet.buttons[SystemGestureControl.notNow].click()
+        sheet.buttons[SystemGestureSheetCopy.notNow].click()
     }
 
     /// The findings accepted: contrast the audit misreads or macOS dims, words over the warning

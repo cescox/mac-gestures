@@ -1,4 +1,4 @@
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 import SwiftUI
 
 /// The sheet behind the ⓘ of a row macOS is using: numbered steps to use the gesture in the app,
@@ -16,21 +16,17 @@ struct SystemGestureSheet: View {
     private var copy: SystemGestureCopy {
         SystemGestureCopy(
             option: option, fingers: gesture.fingers, partner: systemOptions.partner(of: option),
-            bound: boundActions[gesture].map(OfferedActions.name(of:)))
+            bound: boundActions[gesture].map(\.name))
     }
-
-    /// Matches the action sheet's width, wide enough that the longest instruction wraps to two
-    /// lines.
-    private static let width: CGFloat = MappingSheet.width
 
     var body: some View {
         let copy = copy
-        GestureSheetLayout(gesture: gesture, width: Self.width) {
+        GestureSheetLayout(gesture: gesture) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(copy.title)
                     .font(.headline)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(copy.leadIn)
+                    Text(copy.message)
                     // Numbers in a column of their own, so a wrapped step keeps its words under its
                     // words.
                     Grid(alignment: .topLeading, horizontalSpacing: 6, verticalSpacing: 4) {
@@ -45,8 +41,8 @@ struct SystemGestureSheet: View {
                 }
                 Text(copy.why)
                     .foregroundStyle(.secondary)
-                if let waiting = copy.waiting {
-                    Text(waiting)
+                if let line = copy.line {
+                    Text(line)
                         .foregroundStyle(.secondary)
                 }
             }

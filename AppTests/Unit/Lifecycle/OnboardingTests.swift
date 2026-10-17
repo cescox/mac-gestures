@@ -1,12 +1,12 @@
 import Foundation
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 import Testing
 
 /// Onboarding's decisions, read the way the sheet reads them; asking macOS and fronting are
 /// counted.
 @MainActor
 @Suite struct OnboardingTests {
-    private static let somethingChosen = Action.openURL(URL(string: "https://example.com")!)
+    private static let somethingChosen = Action.launch(.webAddress(URL(string: "https://example.com")!))
 
     // MARK: - Which steps
 
@@ -63,7 +63,7 @@ import Testing
     @Test func middleClickOnAnyGestureSkipsTheOffer() throws {
         let app = AppParts(allowed: true)
         defer { app.remove() }
-        app.boundActions[.taps(fingers: 4, count: 2)] = .middleClick
+        app.boundActions[.tap(fingers: 4, count: 2)] = .middleClick
 
         #expect(try #require(app.owedOnboarding()).steps == [.finish])
     }
@@ -72,7 +72,7 @@ import Testing
     func aTakenTapIsNeverOfferedMiddleClick(fingers: Int) throws {
         let app = AppParts(allowed: true)
         defer { app.remove() }
-        app.boundActions[.taps(fingers: fingers, count: 1)] = Self.somethingChosen
+        app.boundActions[.tap(fingers: fingers, count: 1)] = Self.somethingChosen
 
         #expect(try #require(app.owedOnboarding()).steps == [.finish])
     }
@@ -194,7 +194,7 @@ import Testing
 
         onboarding.addMiddleClick()
 
-        #expect(app.boundActions[.taps(fingers: 3, count: 1)] == .middleClick)
+        #expect(app.boundActions[.tap(fingers: 3, count: 1)] == .middleClick)
         #expect(onboarding.step == .finish)
     }
 
@@ -208,8 +208,8 @@ import Testing
 
         onboarding.addMiddleClick()
 
-        #expect(app.boundActions[.taps(fingers: 4, count: 1)] == .middleClick)
-        #expect(app.boundActions[.taps(fingers: 3, count: 1)] == nil)
+        #expect(app.boundActions[.tap(fingers: 4, count: 1)] == .middleClick)
+        #expect(app.boundActions[.tap(fingers: 3, count: 1)] == nil)
     }
 
     @Test func theOfferedFingerCountFollowsLookUp() async throws {
@@ -282,9 +282,9 @@ import Testing
     @Test func gesturesChosenThatNoneRunEndReadyWithNothingRunning() async throws {
         let app = AppParts(allowed: true)
         defer { app.remove() }
-        app.boundActions[.taps(fingers: 3, count: 1)] = Self.somethingChosen
-        app.boundActions[.taps(fingers: 4, count: 2)] = Self.somethingChosen
-        app.settingsStore.settings.thresholds.isMultiTapOn = false
+        app.boundActions[.tap(fingers: 3, count: 1)] = Self.somethingChosen
+        app.boundActions[.tap(fingers: 4, count: 2)] = Self.somethingChosen
+        app.settingsStore.settings.recognition.isMultiTapOn = false
         try await app.lookUpTakesThreeFingers()
 
         #expect(try #require(app.owedOnboarding()).ending == .readyWithNothingRunning)
@@ -357,12 +357,12 @@ private extension AppParts {
     }
 
     func bindMiddleClick(fingers: Int) {
-        boundActions[.taps(fingers: fingers, count: 1)] = .middleClick
+        boundActions[.tap(fingers: fingers, count: 1)] = .middleClick
     }
 
     func lookUpTakesThreeFingers() async throws {
         domains.turnOn(.lookUp)
-        let tap = Gesture.taps(fingers: 3, count: 1)
+        let tap = Gesture.tap(fingers: 3, count: 1)
         try #require(await eventually { self.assembly.systemOptions.owner(of: tap) != nil })
     }
 

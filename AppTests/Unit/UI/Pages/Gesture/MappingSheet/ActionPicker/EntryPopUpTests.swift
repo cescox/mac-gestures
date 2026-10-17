@@ -40,25 +40,25 @@ import Testing
         #expect(title.string.contains("\u{fffc}"), "no keycap in the title")
         #expect(!title.string.contains("\t"), "the list's column came with the title")
         let spacer = title.string.count - 2
-        #expect(Self.width(of: title, at: spacer) == ActionLabel.faceGap,
+        #expect(Self.width(of: title, at: spacer) == ActionIcon.faceGap,
                 "the gap before the keycap is the row's, not three spaces'")
     }
 
     @Test func anIconLeadsTheTitle() {
         var mouse = ActionPicker.Entry(id: "middleClick", name: "Middle Click", keycap: nil)
         mouse.icon = .symbol("computermouse")
-        let button = Self.button([ActionPicker.Group(header: nil, entries: [mouse])])
+        let button = Self.button([ActionPicker.Group(title: nil, entries: [mouse])])
         button.show("middleClick")
 
         let title = Self.title(of: button)
         #expect(title.string == "\u{fffc}\u{fffc}Middle Click", "the icon, a spacer, the name")
-        #expect(Self.width(of: title, at: 1) == ActionLabel.faceGap, "the gap after the icon is the row's, not a space's")
+        #expect(Self.width(of: title, at: 1) == ActionIcon.faceGap, "the gap after the icon is the row's, not a space's")
     }
 
     @Test func theTitleDropsTheListsEllipsis() {
         var openApp = ActionPicker.Entry(id: "openApp", name: "Open App…", keycap: nil)
         openApp.asks = true
-        let button = Self.button([ActionPicker.Group(header: nil, entries: [openApp])])
+        let button = Self.button([ActionPicker.Group(title: nil, entries: [openApp])])
         button.show("openApp")
 
         #expect(Self.title(of: button).string == "Open App")
@@ -67,7 +67,7 @@ import Testing
 
     @Test func aNameEndingInAnEllipsisKeepsItUnlessTheEntryAsks() {
         let share = ActionPicker.Entry(id: "Share…", name: "Share…", keycap: nil)
-        let button = Self.button([ActionPicker.Group(header: nil, entries: [share])])
+        let button = Self.button([ActionPicker.Group(title: nil, entries: [share])])
         button.show("Share…")
 
         #expect(Self.title(of: button).string == "Share…")
@@ -90,7 +90,7 @@ import Testing
         var globe = ActionPicker.Entry(id: "openURL", name: "Open URL…", keycap: nil)
         globe.icon = .symbol("globe")
         globe.asks = true
-        let button = Self.button([ActionPicker.Group(header: nil, entries: [globe])])
+        let button = Self.button([ActionPicker.Group(title: nil, entries: [globe])])
         button.show("openURL")
 
         #expect(Self.title(of: button).string == "\u{fffc}\u{fffc}Open URL")
@@ -138,7 +138,7 @@ import Testing
         let button = Self.button()
         button.prompt = "Choose…"
         button.show("")
-        let pasteAsText = try #require(Self.item("paste-text", in: Self.list(of: button)))
+        let pasteAsText = try #require(PickerFixture.item("paste-text", in: Self.list(of: button)))
         button.entries.picked(pasteAsText)
 
         // Within the keycap's own inset, since its tile is faint at the edge; a truncated title
@@ -236,7 +236,7 @@ import Testing
         button.onPick = { picks.append($0) }
         let window = NSWindow.parking(button)
         let list = Self.list(of: button)
-        let mute = try #require(Self.item("mute", in: list))
+        let mute = try #require(PickerFixture.item("mute", in: list))
 
         button.entries.menuWillOpen(list)
         button.entries.picked(mute)
@@ -252,7 +252,7 @@ import Testing
         let button = Self.button()
         var shownWhenPicked: String?
         button.onPick = { _ in shownWhenPicked = Self.title(of: button).string }
-        let mute = try #require(Self.item("mute", in: Self.list(of: button)))
+        let mute = try #require(PickerFixture.item("mute", in: Self.list(of: button)))
 
         button.entries.picked(mute)
 
@@ -274,7 +274,7 @@ import Testing
 
     @Test func newGroupsReplaceTheEntriesAndTheTitle() {
         let button = Self.button()
-        button.groups = [ActionPicker.Group(header: nil, entries: [
+        button.groups = [ActionPicker.Group(title: nil, entries: [
             ActionPicker.Entry(id: "copy", name: "Duplicate", keycap: nil),
         ])]
 
@@ -303,7 +303,7 @@ import Testing
     @Test func theTitleStartsWhereAStockPopUpsDoes() throws {
         let stock = NSPopUpButton(frame: .zero, pullsDown: false)
         stock.addItem(withTitle: "Copy")
-        let ours = Self.button([ActionPicker.Group(header: nil, entries: [
+        let ours = Self.button([ActionPicker.Group(title: nil, entries: [
             ActionPicker.Entry(id: "copy", name: "Copy", keycap: nil)])])
         #expect(try Self.inkStart(of: ours) == (try Self.inkStart(of: stock)))
     }
@@ -321,80 +321,65 @@ import Testing
     }
 
     private static func nameRows(showing entry: ActionPicker.Entry) throws -> ClosedRange<Int> {
-        let button = button([ActionPicker.Group(header: nil, entries: [entry])])
+        let button = button([ActionPicker.Group(title: nil, entries: [entry])])
         button.show(entry.id)
-        let window = NSWindow.parking(button)
-        window.appearance = PickerFixture.aqua
-        button.frame = NSRect(origin: .zero, size: button.intrinsicContentSize)
+        let drawn = try Drawn(button)
         let name = (entry.name as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)])
-        let view = try #require(window.contentView)
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
-        let columns = 0..<Int((button.frame.minX + name.width + 16) * scale)
-        let rows = (0..<bitmap.pixelsHigh).filter { y in
-            columns.contains { x in
-                // Ink over white: the view draws no background; the bezel is too faint to count.
-                guard let pixel = bitmap.colorAt(x: x, y: y) else { return false }
-                return pixel.alphaComponent * (1 - pixel.brightnessComponent) > 0.6
-            }
+        let columns = 0..<Int((button.frame.minX + name.width + 16) * drawn.scale)
+        let rows = (0..<drawn.bitmap.pixelsHigh).filter { y in
+            columns.contains { x in drawn.isInk(x: x, y: y) }
         }
         return try #require(rows.first) ... (try #require(rows.last))
     }
 
     private static func inkInTitle(of button: EntryPopUp) throws -> Int {
-        let window = NSWindow.parking(button)
-        window.appearance = PickerFixture.aqua
-        button.frame = NSRect(origin: .zero, size: button.intrinsicContentSize)
-        let view = try #require(window.contentView)
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
-        let title = Int(8 * scale)..<Int((button.frame.maxX - EntryPopUp.TitleCell.chrome + 8) * scale)
-        let rows = Int(view.bounds.height - button.frame.maxY) * Int(scale)..<Int(view.bounds.height * scale)
+        let drawn = try Drawn(button)
+        let title = Int(8 * drawn.scale)..<Int((button.frame.maxX - EntryPopUp.TitleCell.chrome + 8) * drawn.scale)
         return title.reduce(0) { count, x in
-            count + rows.filter { y in
-                guard let pixel = bitmap.colorAt(x: x, y: y) else { return false }
-                return pixel.alphaComponent * (1 - pixel.brightnessComponent) > 0.6
-            }.count
+            count + drawn.rows.filter { y in drawn.isInk(x: x, y: y) }.count
         }
     }
 
     private static func inkReach(of button: EntryPopUp) throws -> CGFloat {
-        let window = NSWindow.parking(button)
-        window.appearance = PickerFixture.aqua
-        button.frame = NSRect(origin: .zero, size: button.intrinsicContentSize)
-        let view = try #require(window.contentView)
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
-        let columns = 0..<Int((button.frame.maxX - EntryPopUp.TitleCell.titleInsets.right) * scale)
-        let rows = Int(view.bounds.height - button.frame.maxY) * Int(scale)..<Int(view.bounds.height * scale)
+        let drawn = try Drawn(button)
+        let columns = 0..<Int((button.frame.maxX - EntryPopUp.TitleCell.titleInsets.right) * drawn.scale)
         let inked = columns.filter { x in
-            rows.contains { y in
-                guard let pixel = bitmap.colorAt(x: x, y: y) else { return false }
-                return pixel.alphaComponent * (1 - pixel.brightnessComponent) > 0.3
-            }
+            drawn.rows.contains { y in drawn.isInk(x: x, y: y, deeperThan: 0.3) }
         }
-        return CGFloat(try #require(inked.last)) / scale
+        return CGFloat(try #require(inked.last)) / drawn.scale
     }
 
     private static func inkStart(of button: NSPopUpButton) throws -> CGFloat {
-        let window = NSWindow.parking(button)
-        window.appearance = PickerFixture.aqua
-        button.frame = NSRect(origin: .zero, size: button.intrinsicContentSize)
-        let view = try #require(window.contentView)
-        let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-        view.cacheDisplay(in: view.bounds, to: bitmap)
-        let scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
-        let rows = Int(view.bounds.height - button.frame.maxY) * Int(scale)..<Int(view.bounds.height * scale)
-        let first = (0..<bitmap.pixelsWide).first { x in
-            rows.contains { y in
-                guard let pixel = bitmap.colorAt(x: x, y: y) else { return false }
-                return pixel.alphaComponent * (1 - pixel.brightnessComponent) > 0.6
-            }
+        let drawn = try Drawn(button)
+        let first = (0..<drawn.bitmap.pixelsWide).first { x in
+            drawn.rows.contains { y in drawn.isInk(x: x, y: y) }
         }
-        return CGFloat(try #require(first)) / scale
+        return CGFloat(try #require(first)) / drawn.scale
+    }
+
+    @MainActor
+    private struct Drawn {
+        let bitmap: NSBitmapImageRep
+        let scale: CGFloat
+        let rows: Range<Int>
+
+        init(_ button: NSPopUpButton) throws {
+            let window = NSWindow.parking(button)
+            window.appearance = PickerFixture.aqua
+            button.frame = NSRect(origin: .zero, size: button.intrinsicContentSize)
+            let view = try #require(window.contentView)
+            let bitmap = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            self.bitmap = bitmap
+            scale = CGFloat(bitmap.pixelsWide) / view.bounds.width
+            rows = Int(view.bounds.height - button.frame.maxY) * Int(scale)..<Int(view.bounds.height * scale)
+        }
+
+        /// Ink over white: the view draws no background, and the bezel is too faint to count.
+        func isInk(x: Int, y: Int, deeperThan depth: CGFloat = 0.6) -> Bool {
+            guard let pixel = bitmap.colorAt(x: x, y: y) else { return false }
+            return pixel.alphaComponent * (1 - pixel.brightnessComponent) > depth
+        }
     }
 
     private static func list(of button: EntryPopUp) -> NSMenu {
@@ -412,9 +397,4 @@ import Testing
     private static func chosen(in button: EntryPopUp) -> String? {
         button.selectedItem?.representedObject as? String
     }
-
-    private static func item(_ id: String, in menu: NSMenu) -> NSMenuItem? {
-        menu.items.first { ($0.representedObject as? String) == id }
-    }
-
 }

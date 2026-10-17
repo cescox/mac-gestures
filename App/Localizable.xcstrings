@@ -26,13 +26,25 @@
       }
     },
     "%1$@, %2$@": {
-      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, Actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong, \"Copy, ⌘C\" for an action and its key combination. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
+      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture or one that fired along the bottom of onboarding's pad, \"Three Fingers, Actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong, \"Copy, ⌘C\" for an action and its key combination. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@, %2$@"
+          }
+        }
+      }
+    },
+    "%1$@, then %2$@": {
+      "comment": "What VoiceOver reads for the line along the bottom of onboarding's pad after a gesture fires, as \"Three Fingers, 1 Tap, then Middle Click\" — the line drawn as \"3 Fingers · 1 Tap → Middle Click\". The first value is the gesture; the second is the action the app ran, or the macOS setting that took the gesture instead. Both arrive already built, so only the joining words are yours. Never drawn on screen.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, then %2$@"
           }
         }
       }
@@ -146,7 +158,7 @@
       }
     },
     "%lld Fingers": {
-      "comment": "How many fingers a gesture is made of, on Tuning's readout — as \"3 Fingers\" in \"3 Fingers · 2 Taps\". Every count the trackpad reports reaches this, one included.",
+      "comment": "How many fingers a gesture is made of — as \"3 Fingers\" in \"3 Fingers · 2 Taps\" on Tuning's readout and along the bottom of onboarding's pad. Every count the trackpad reports reaches this, one included.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -170,7 +182,7 @@
       }
     },
     "%lld Taps": {
-      "comment": "How many taps a gesture is made of — a row on a gesture page, and the second half of \"3 Fingers · 2 Taps\" on Tuning's readout.",
+      "comment": "How many taps a gesture is made of. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · 2 Taps\" on Tuning's readout and along the bottom of onboarding's pad.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -249,18 +261,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "A three-finger tap now middle-clicks. You set up the rest in %@'s window."
-          }
-        }
-      }
-    },
-    "About %@": {
-      "comment": "App menu item that opens the standard About panel. the app's name is the app's name. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "About %@"
           }
         }
       }
@@ -530,7 +530,7 @@
       }
     },
     "Click": {
-      "comment": "A gesture of pressing the trackpad down until it clicks, with the page's number of fingers, as against touching it lightly, which is a tap. The name of its row on a gesture page, and the second half of \"3 Fingers · Click\" on Tuning's readout.",
+      "comment": "A gesture of pressing the trackpad down until it clicks, with the page's number of fingers, as against touching it lightly, which is a tap. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Click\" on Tuning's readout and along the bottom of onboarding's pad.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -561,18 +561,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Clicks the middle mouse button where the pointer is."
-          }
-        }
-      }
-    },
-    "Close": {
-      "comment": "Window menu item that closes the settings window (⌘W).",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Close"
           }
         }
       }
@@ -1073,18 +1061,6 @@
         }
       }
     },
-    "Minimize": {
-      "comment": "Window menu item that minimizes the settings window (⌘M).",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Minimize"
-          }
-        }
-      }
-    },
     "Mission Control": {
       "comment": "The macOS trackpad option that hands three- or four-finger swipes up to Mission Control, named in the sheet behind a gesture page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_MISSIONCONTROL.",
       "extractionState": "manual",
@@ -1230,7 +1206,7 @@
       }
     },
     "Not seeing your trackpad": {
-      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, and spoken after the app's name as the menu bar icon's description, while macOS is not allowing the app to watch the trackpad, whether the app is switched on or off. The menu item directly below offers the remedy, so this one only names the situation.",
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, and spoken after the app's name as the menu bar icon's description, while macOS is not allowing the app to watch the trackpad, whether the app is switched on or off. The menu item directly below offers the remedy, so this one only names what is wrong.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1242,7 +1218,7 @@
       }
     },
     "Not started": {
-      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the app is switched on and allowed but its trackpad tap did not start. Rare, and retried every second, so the line usually replaces itself.",
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, when the app is switched on and allowed but its trackpad tap did not start. Rare, and retried, so the line usually replaces itself.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1625,18 +1601,6 @@
         }
       }
     },
-    "Quit %@": {
-      "comment": "App menu item that quits the app. the app's name is the app's name. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Quit %@"
-          }
-        }
-      }
-    },
     "Record Keys…": {
       "comment": "Shown in the key combination recorder when it holds nothing and is not listening. Clicking it makes it listen; the ellipsis says a further step follows.",
       "extractionState": "manual",
@@ -1974,7 +1938,7 @@
       }
     },
     "Swipe Down": {
-      "comment": "A swipe's direction, as \"3 Fingers · Swipe Down\" on Tuning's readout when fingers went down the trackpad, towards the person.",
+      "comment": "A swipe's direction: fingers went down the trackpad, towards the person. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Down\" on Tuning's readout and along the bottom of onboarding's pad.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1998,7 +1962,7 @@
       }
     },
     "Swipe Left": {
-      "comment": "A swipe's direction, as \"3 Fingers · Swipe Left\" on Tuning's readout.",
+      "comment": "A swipe's direction: fingers went left across the trackpad. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Left\" on Tuning's readout and along the bottom of onboarding's pad.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2022,7 +1986,7 @@
       }
     },
     "Swipe Right": {
-      "comment": "A swipe's direction, as \"3 Fingers · Swipe Right\" on Tuning's readout.",
+      "comment": "A swipe's direction: fingers went right across the trackpad. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Right\" on Tuning's readout and along the bottom of onboarding's pad.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2034,7 +1998,7 @@
       }
     },
     "Swipe Up": {
-      "comment": "A swipe's direction, as \"3 Fingers · Swipe Up\" on Tuning's readout when fingers went up the trackpad, away from the person.",
+      "comment": "A swipe's direction: fingers went up the trackpad, away from the person. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Up\" on Tuning's readout and along the bottom of onboarding's pad.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2153,18 +2117,6 @@
         }
       }
     },
-    "Tap or swipe to try it out": {
-      "comment": "Tuning's readout before anything has been tried on the trackpad, inviting the first try. Names both kinds of gesture, since either is read here.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap or swipe to try it out"
-          }
-        }
-      }
-    },
     "Tap speed": {
       "comment": "Tuning's row label for how long the app waits for a further tap.",
       "extractionState": "manual",
@@ -2197,6 +2149,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap with three fingers to middle-click: open a link in a new tab, or close a tab."
+          }
+        }
+      }
+    },
+    "Tap, swipe or click to try it out": {
+      "comment": "Tuning's readout before anything has been tried on the trackpad, inviting the first try. Names all three kinds of gesture, since any of them is read here.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap, swipe or click to try it out"
           }
         }
       }
@@ -2528,18 +2492,6 @@
     "Wide": {
       "comment": "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.",
       "extractionState": "manual"
-    },
-    "Window": {
-      "comment": "Title of the menu bar's Window menu.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Window"
-          }
-        }
-      }
     },
     "Your fingers moved %lld mm — too far for a tap": {
       "comment": "Tuning's readout when a tap was refused for moving too far, with how far the fingers actually went in millimetres — for example \"Your fingers moved 18 mm — too far for a tap\". The limit they went past is Finger drift, the slider behind Advanced.",

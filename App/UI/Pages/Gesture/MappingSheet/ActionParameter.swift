@@ -10,7 +10,7 @@ struct ActionParameter: View {
 
     /// Which input just picked this control, or nil for one come back to; it decides where the
     /// keyboard ends. The sheet's fact: an empty control may already have been picked.
-    let pickedWith: Input?
+    let pickedWith: PointerOrKeyboard?
 
     let chosen: @MainActor (Action?) -> Void
 
@@ -32,27 +32,27 @@ struct ActionParameter: View {
     // MARK: The five
 
     private var recorder: some View {
-        KeyCombinationRecorder(combination: combination, pickedWith: pickedWith) { chosen(.keyCombination($0)) }
-            .frame(width: RecordingField.width)
+        KeyCombinationRecorder(combination: combination, pickedWith: pickedWith) { chosen(.press(.keyCombination($0))) }
+            .frame(width: KeyCombinationRecorder.width)
     }
 
     private var modifier: some View {
         Self.picker(listing: Self.modifierKeys, selection: chosenModifier?.rawValue, pickedWith: pickedWith) { id in
-            if let key = Action.ModifierKey(rawValue: id) { chosen(.modifier(key)) }
+            if let key = KeyOrButton.ModifierKey(rawValue: id) { chosen(.press(.modifier(key))) }
         }
     }
 
     static var modifierKeys: [ActionPicker.Entry] {
-        Action.ModifierKey.allCases.map { ActionPicker.Entry(id: $0.rawValue, name: $0.name, showing: .modifier($0)) }
+        KeyOrButton.ModifierKey.allCases.map { ActionPicker.Entry(id: $0.rawValue, name: $0.name, showing: .press(.modifier($0))) }
     }
 
     /// A nil selection is an id no entry carries, which leaves the control on its prompt.
     fileprivate static func picker(
-        listing entries: [ActionPicker.Entry], selection: String?, pickedWith: Input?,
+        listing entries: [ActionPicker.Entry], selection: String?, pickedWith: PointerOrKeyboard?,
         picked: @escaping @MainActor (String) -> Void
     ) -> ActionPicker {
         ActionPicker(
-            groups: [ActionPicker.Group(header: nil, entries: entries)],
+            groups: [ActionPicker.Group(title: nil, entries: entries)],
             selection: selection ?? "",
             picked: { picked($0.id) },
             prompt: choosing,
@@ -66,7 +66,7 @@ struct ActionParameter: View {
         Button(action: choose) {
             // `ActionLabel` cuts the name to fit, so no frame has to cap it.
             if let url = chosenApp {
-                ActionLabel(action: .openApp(url))
+                ActionLabel(action: .launch(.app(url)))
             } else {
                 Text(Self.choosing)
             }
@@ -82,36 +82,36 @@ struct ActionParameter: View {
     }
 
     private var address: some View {
-        AddressField(address: chosenAddress, pickedWith: pickedWith) { chosen($0.map(Action.openURL)) }
+        AddressField(address: chosenAddress, pickedWith: pickedWith) { chosen($0.map { .launch(.webAddress($0)) }) }
             .frame(width: Self.addressWidth)
     }
 
     private var runShortcut: some View {
         ShortcutsPicker(chosen: chosenShortcut, pickedWith: pickedWith) {
-            chosen(.runShortcut(name: $0))
+            chosen(.launch(.shortcut(name: $0)))
         }
     }
 
     // MARK: What is filled in already
 
     private var combination: KeyCombination? {
-        if case let .keyCombination(combination) = action { combination } else { nil }
+        if case let .press(.keyCombination(combination)) = action { combination } else { nil }
     }
 
-    private var chosenModifier: Action.ModifierKey? {
-        if case let .modifier(modifier) = action { modifier } else { nil }
+    private var chosenModifier: KeyOrButton.ModifierKey? {
+        if case let .press(.modifier(modifier)) = action { modifier } else { nil }
     }
 
     private var chosenApp: URL? {
-        if case let .openApp(url) = action { url } else { nil }
+        if case let .launch(.app(url)) = action { url } else { nil }
     }
 
     private var chosenShortcut: String? {
-        if case let .runShortcut(name) = action { name } else { nil }
+        if case let .launch(.shortcut(name)) = action { name } else { nil }
     }
 
     private var chosenAddress: String {
-        if case let .openURL(url) = action { url.absoluteString } else { "" }
+        if case let .launch(.webAddress(url)) = action { url.absoluteString } else { "" }
     }
 
     /// Nothing is stored but the path: launching an app from the sandbox needs no bookmark or
@@ -123,7 +123,7 @@ struct ActionParameter: View {
         panel.canChooseDirectories = false
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        chosen(.openApp(url))
+        chosen(.launch(.app(url)))
     }
 
     /// The room a row leaves beside its title; contents are named by the person.
@@ -136,7 +136,7 @@ struct ActionParameter: View {
     static func title(asking kind: Action.Kind) -> String {
         switch kind {
         case .keyCombination:
-            String(localized: "Keys", comment: "The keys an action presses: the heading over single-key actions such as Escape and Return in the action list, and the title of the row in a gesture's sheet holding the key combination recorder.")
+            KeyCombination.title
         case .modifier:
             String(localized: "Key", comment: "Title of the row in a gesture's sheet holding the pop-up of modifier keys.")
         case .openApp:
@@ -166,7 +166,7 @@ extension ActionParameter {
     static func shortcutEntries(library: [String]?, chosen: String?) -> [ActionPicker.Entry] {
         shortcuts(library: library, chosen: chosen).map { name in
             var entry = ActionPicker.Entry(id: name, name: name, keycap: nil)
-            if let library, name == chosen, !library.contains(name) {
+            if name == chosen, Action.launch(.shortcut(name: name)).isMissing(shortcuts: library) {
                 entry.icon = .warning
                 entry.isEnabled = false
             }
@@ -187,12 +187,12 @@ extension ActionParameter {
 private struct ShortcutsPicker: View {
     @Environment(\.shortcuts) private var names
     let chosen: String?
-    let pickedWith: Input?
+    let pickedWith: PointerOrKeyboard?
     let picked: @MainActor (String) -> Void
 
     var body: some View {
         if let names, names.isEmpty {
-            Text(Self.none).foregroundStyle(.secondary)
+            Text(Self.caption).foregroundStyle(.secondary)
         } else {
             // Open only once the library is in.
             ActionParameter.picker(listing: ActionParameter.shortcutEntries(library: names, chosen: chosen),
@@ -202,7 +202,7 @@ private struct ShortcutsPicker: View {
         }
     }
 
-    private static let none = String(
+    private static let caption = String(
         localized: "No Shortcuts",
         comment: "Dim words in place of the pop-up listing the person's own Shortcuts, in a gesture's sheet bound to a Shortcut when the Shortcuts app has none left to list.")
 }

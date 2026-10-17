@@ -12,12 +12,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// binary starts. The window raises it to `.regular` while it is open.
     func applicationWillFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        MainMenu.install()
         _ = assembly
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         assembly.start()
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        assembly.finish()
     }
 
     /// Opening the app while it is running shows the window. For an accessory app with no window,

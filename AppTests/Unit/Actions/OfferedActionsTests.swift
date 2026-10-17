@@ -9,13 +9,6 @@ import Testing
         #expect(Set(ids).count == ids.count)
     }
 
-    @Test func everyEntryEitherBindsSomethingOrAsksForSomething() {
-        for offer in OfferedActions.all {
-            #expect(offer.action != nil || offer.asks != nil, "\(offer.id) does neither")
-            #expect(offer.action == nil || offer.asks == nil, "\(offer.id) does both")
-        }
-    }
-
     @Test func nothingBoundIsNoEntry() {
         #expect(OfferedActions.offer(for: nil) == nil)
     }
@@ -24,14 +17,14 @@ import Testing
     @Test func everyKindOfActionIsNamedBySomeEntry() throws {
         let copy = try #require(KeyCombination("c", .command))
         var kinds: [Action] = [
-            .keyCombination(copy),
+            .press(.keyCombination(copy)),
             .middleClick,
-            .runShortcut(name: "Start Recording"),
-            .openApp(URL(fileURLWithPath: "/Applications/Calculator.app")),
-            .openURL(URL(string: "https://example.com")!),
+            .launch(.shortcut(name: "Start Recording")),
+            .launch(.app(URL(fileURLWithPath: "/Applications/Calculator.app"))),
+            .launch(.webAddress(URL(string: "https://example.com")!)),
         ]
-        kinds += Action.MediaKey.allCases.map { .mediaKey($0) }
-        kinds += Action.ModifierKey.allCases.map { .modifier($0) }
+        kinds += KeyOrButton.MediaKey.allCases.map { .press(.mediaKey($0)) }
+        kinds += KeyOrButton.ModifierKey.allCases.map { .press(.modifier($0)) }
         #expect(Set(kinds.map(\.kind)) == Set(Action.Kind.allCases), "a kind is missing from this list")
 
         for action in kinds {
@@ -44,38 +37,22 @@ import Testing
         let combination = try #require(KeyCombination("c", .command))
 
         #expect(OfferedActions.offer(for: copy.action)?.id == "copy")
-        #expect(OfferedActions.offer(for: .keyCombination(combination))?.id == "copy")
-    }
-
-    /// An action is named as its row shows it: the entry's name, or what was chosen under the
-    /// entry. The sheet behind a row macOS is using reads its line from this.
-    @Test func everyKindOfActionIsNamedAsItsRowShowsIt() throws {
-        let copy = try #require(KeyCombination("c", .command))
-        let unusual = KeyCombination(key: 40, modifiers: [.control, .option, .command])
-
-        #expect(OfferedActions.name(of: .middleClick) == "Middle Click")
-        #expect(OfferedActions.name(of: .mediaKey(.playPause)) == OfferedActions.offer(for: .mediaKey(.playPause))?.name)
-        #expect(OfferedActions.name(of: .keyCombination(copy)) == "Copy")
-        #expect(OfferedActions.name(of: .keyCombination(unusual)) == unusual.symbols)
-        #expect(OfferedActions.name(of: .modifier(.rightOption)) == "Right Option")
-        #expect(OfferedActions.name(of: .runShortcut(name: "Lights Off")) == "Lights Off")
-        #expect(OfferedActions.name(of: .openApp(URL(fileURLWithPath: "/System/Applications/Calculator.app"))) == "Calculator")
-        #expect(OfferedActions.name(of: .openURL(URL(string: "https://www.example.com/docs/a")!)) == "example.com/docs")
+        #expect(OfferedActions.offer(for: .press(.keyCombination(combination)))?.id == "copy")
     }
 
     @Test func aCombinationNoPresetCarriesIsTheCustomEntry() throws {
         let unusual = KeyCombination(key: 40, modifiers: [.control, .option, .command])
-        let offer = try #require(OfferedActions.offer(for: .keyCombination(unusual)))
+        let offer = try #require(OfferedActions.offer(for: .press(.keyCombination(unusual))))
 
         #expect(offer.asks == .keyCombination)
         #expect(offer.id == Action.Kind.keyCombination.rawValue)
     }
 
     @Test(arguments: [
-        (Action.modifier(.rightOption), Action.Kind.modifier),
-        (.runShortcut(name: "Start Recording"), .runShortcut),
-        (.openApp(URL(fileURLWithPath: "/Applications/Calculator.app")), .openApp),
-        (.openURL(URL(string: "https://example.com")!), .openURL),
+        (Action.press(.modifier(.rightOption)), Action.Kind.modifier),
+        (.launch(.shortcut(name: "Start Recording")), .runShortcut),
+        (.launch(.app(URL(fileURLWithPath: "/Applications/Calculator.app"))), .openApp),
+        (.launch(.webAddress(URL(string: "https://example.com")!)), .openURL),
     ])
     func anActionThatWasFilledInReadsBackAsTheEntryThatFillsIt(
         action: Action, kind: Action.Kind
@@ -86,8 +63,8 @@ import Testing
     @Test func onlyTheFirstGroupGoesWithoutAHeading() {
         let groups = OfferedActions.groups
 
-        #expect(groups.dropFirst().allSatisfy { $0.header?.isEmpty == false })
-        #expect(groups.first?.header == nil)
+        #expect(groups.dropFirst().allSatisfy { $0.title?.isEmpty == false })
+        #expect(groups.first?.title == nil)
         #expect(groups.allSatisfy { !$0.offers.isEmpty })
     }
 

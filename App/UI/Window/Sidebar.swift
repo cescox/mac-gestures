@@ -45,7 +45,6 @@ struct Sidebar: View {
 private struct Row: View {
     let page: Page
 
-    /// Observed, not copied, so the row stays in step with the store.
     @Environment(BoundActions.self) private var boundActions
 
 
@@ -61,53 +60,40 @@ private struct Row: View {
                 .accessibilityIdentifier(page.rowID)
             Spacer(minLength: 0)
             if hasRunningAction {
-                Sidebar.Mark()
+                Mark()
             }
         }
     }
 
     private var hasRunningAction: Bool {
         guard case let .gesture(fingers) = page else { return false }
-        return Sidebar.hasRunningAction(on: fingers, in: boundActions)
+        return boundActions.running.contains { $0.fingers == fingers }
     }
 
     private var spoken: String {
-        hasRunningAction ? Separator.spoken(page.title, Sidebar.Mark.spoken) : page.title
-    }
-}
-
-extension Sidebar {
-    /// Whether a gesture page has an action that runs: the same answer the performer acts on, so
-    /// the mark and the firing cannot disagree. A binding macOS has, or on a hidden row, runs
-    /// nothing.
-    @MainActor
-    static func hasRunningAction(on fingers: Int, in boundActions: BoundActions) -> Bool {
-        OfferedGestures.gestures(fingers: fingers)
-            .contains { boundActions.status(of: $0)?.isRunning == true }
+        hasRunningAction ? Separator.spoken(page.title, Mark.spoken) : page.title
     }
 }
 
 /// What a gesture row draws beside its title: that something runs here. The label's own colour,
 /// never the accent: a coloured dot reads as unread in macOS, and the sidebar turns a selected
 /// row's contents white, where an accent dot would sink into the fill.
-extension Sidebar {
-    struct Mark: View {
-        private static let size: CGFloat = 8
+private struct Mark: View {
+    private static let size: CGFloat = 8
 
-        static let spoken = String(
-            localized: "Actions set",
-            comment: """
-                Read out after a gesture's title on its sidebar row — "Three Fingers, Actions \
-                set" — while an action on that gesture runs. Never drawn on screen: the row draws \
-                a dot instead.
-                """)
+    static let spoken = String(
+        localized: "Actions set",
+        comment: """
+            Read out after a gesture's title on its sidebar row — "Three Fingers, Actions \
+            set" — while an action on that gesture runs. Never drawn on screen: the row draws \
+            a dot instead.
+            """)
 
-        var body: some View {
-            Circle()
-                .fill(.primary)
-                .frame(width: Self.size, height: Self.size)
-                .accessibilityHidden(true)
-        }
+    var body: some View {
+        Circle()
+            .fill(.primary)
+            .frame(width: Self.size, height: Self.size)
+            .accessibilityHidden(true)
     }
 }
 

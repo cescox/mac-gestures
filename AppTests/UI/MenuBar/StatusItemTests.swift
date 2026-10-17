@@ -9,8 +9,8 @@ final class StatusItemTests: UITestCase {
         XCTAssertEqual(app.windows.count, 0, "a launch put a window on screen uninvited")
 
         let lines = app.menuLines()
-        XCTAssertTrue(lines.contains("Settings…"), "the menu offers no way in")
-        XCTAssertTrue(lines.contains("Quit"), "the menu offers no way out")
+        XCTAssertTrue(lines.contains(StatusMenuCopy.settings), "the menu offers no way in")
+        XCTAssertTrue(lines.contains(StatusMenuCopy.quit), "the menu offers no way out")
     }
 
     func testSettingsOpensTheOneWindow() {

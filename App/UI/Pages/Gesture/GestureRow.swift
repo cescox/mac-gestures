@@ -1,5 +1,5 @@
 // Scoped, because `SwiftUI` declares a `Gesture` of its own.
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 import SwiftUI
 
 /// One row of a gesture page: its name, what it does and a chevron, or a note that macOS is
@@ -11,8 +11,8 @@ struct GestureRow: View {
     @Binding var highlighted: Gesture?
     let inset: CGFloat
 
-    @Environment(SystemOptions.self) private var systemOptions
     @Environment(BoundActions.self) private var boundActions
+    @Environment(SystemOptions.self) private var systemOptions
     @Environment(\.shortcuts) private var shortcuts
 
     @State private var isEditing = false
@@ -27,10 +27,7 @@ struct GestureRow: View {
                 mapping(boundActions[gesture])
             }
         }
-        .onHover { if $0 { highlighted = gesture } }
-        .background {
-            if highlighted == gesture { Rectangle().fill(.quinary).padding(-inset) }
-        }
+        .highlightedOnHover(gesture, in: $highlighted, inset: inset)
         .background {
             GeometryReader { slot in
                 Color.clear.preference(
@@ -42,48 +39,56 @@ struct GestureRow: View {
     /// The row of a gesture macOS is using. Anywhere on it opens the explaining sheet, so the row
     /// does not light under the pointer and then do nothing when clicked.
     private func taken(by option: SystemOption) -> some View {
-        Button { isExplaining = true } label: {
-            LabeledContent {
-                SystemGestureNote()
-            } label: {
-                Text(gesture.shortName)
-                    .foregroundStyle(.primary)
-            }
-        }
-        .buttonStyle(Pressed(inset: inset))
-        .accessibilityLabel(gesture.shortName)
-        .accessibilityValue(SystemGestureNote.line)
-        .help(SystemGestureNote.moreInfo)
-        .sheet(isPresented: $isExplaining) {
+        row(spoken: SystemGestureNote.line, opening: $isExplaining) {
+            SystemGestureNote()
+        } sheet: {
             SystemGestureSheet(gesture: gesture, option: option)
         }
-        // On this row rather than inside the note, for the reason the mapping row's is below.
-        .preference(key: GesturePage.SheetOpen.self, value: isExplaining)
+        .help(SystemGestureNote.moreInfo)
     }
 
-    /// The row as a button: the gesture's name, what it does, the chevron.
+    /// The row of a gesture the app has.
     private func mapping(_ action: Action?) -> some View {
-        Button { isEditing = true } label: {
-            LabeledContent {
-                // On the footprint's baseline, which the row's title stands on: centred, a value
-                // with a keycap sat a point below the title.
-                ZStack(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) {
-                    Footprint()
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        if let action {
-                            ActionLabel(action: action)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text(Self.noAction)
-                                .foregroundStyle(.secondary)
-                        }
-                        Image(systemName: "chevron.right")
-                            .font(.body.weight(.semibold))
-                            .imageScale(.small)
-                            .foregroundStyle(.tertiary)
-                            .centredOnCapitals()
-                    }
+        row(
+            spoken: action.map { ActionLabel.spoken($0, shortcuts: shortcuts) } ?? Self.noAction,
+            opening: $isEditing
+        ) {
+            RowValue {
+                if let action {
+                    ActionLabel(action: action)
+                } else {
+                    Text(Self.noAction)
                 }
+            } glyph: {
+                Image(systemName: "chevron.right")
+                    .font(.body.weight(.semibold))
+                    .imageScale(.small)
+                    .foregroundStyle(.tertiary)
+            }
+        } sheet: {
+            MappingSheet(gesture: gesture, saved: action)
+        }
+        .contextMenu {
+            Button(action == nil ? Self.addAction : Self.changeAction) { isEditing = true }
+            if action != nil {
+                Divider()
+                RemoveActionButton { isConfirmingRemoval = true }
+            }
+        }
+        .confirmingRemoval(of: gesture, isPresented: $isConfirmingRemoval) {
+            boundActions[gesture] = nil
+        }
+    }
+
+    /// The one shape every row has. The open sheet is reported from here, so no row kind can
+    /// forget to.
+    private func row<Value: View, Sheet: View>(
+        spoken: String, opening isOpen: Binding<Bool>,
+        @ViewBuilder value: () -> Value, @ViewBuilder sheet: @escaping () -> Sheet
+    ) -> some View {
+        Button { isOpen.wrappedValue = true } label: {
+            LabeledContent {
+                value()
             } label: {
                 // Full ink: inside a form, a button's label is drawn dimmed otherwise.
                 Text(gesture.shortName)
@@ -92,23 +97,8 @@ struct GestureRow: View {
         }
         .buttonStyle(Pressed(inset: inset))
         .accessibilityLabel(gesture.shortName)
-        .accessibilityValue(action.map { ActionLabel.spoken($0, shortcuts: shortcuts) } ?? Self.noAction)
-        .contextMenu {
-            Button(action == nil ? Self.addAction : Self.changeAction) { isEditing = true }
-            if action != nil {
-                Divider()
-                Button(MappingSheet.removeAction) { isConfirmingRemoval = true }
-            }
-        }
-        .confirmingRemoval(of: gesture, isPresented: $isConfirmingRemoval) {
-            boundActions[gesture] = nil
-        }
-        .sheet(isPresented: $isEditing) {
-            MappingSheet(gesture: gesture, saved: action)
-        }
-        // Here, not on the row as a whole: a preference set outside another replaces it, and the
-        // note of a row macOS has sets its own.
-        .preference(key: GesturePage.SheetOpen.self, value: isEditing)
+        .accessibilityValue(spoken)
+        .reportingSheet(isPresented: isOpen, content: sheet)
     }
 
     /// Darker than the hover fill while held, so a click registers before the sheet arrives.
@@ -139,21 +129,38 @@ struct GestureRow: View {
         comment: "Item in the secondary-click menu of a gesture row with an action. Opens the sheet that changes it; the ellipsis says a window follows.")
 }
 
+private extension View {
+    /// A row the pointer enters takes the pad and keeps it until another row does. The fill is
+    /// grown out by `inset`, to the box's hairlines.
+    func highlightedOnHover(
+        _ gesture: Gesture, in highlighted: Binding<Gesture?>, inset: CGFloat
+    ) -> some View {
+        onHover { if $0 { highlighted.wrappedValue = gesture } }
+            .background {
+                if highlighted.wrappedValue == gesture { Rectangle().fill(.quinary).padding(-inset) }
+            }
+    }
+
+    /// Presents `content` as a sheet and tells the page it is open. One modifier, because a
+    /// preference set outside another replaces it rather than joining it.
+    func reportingSheet<Sheet: View>(
+        isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Sheet
+    ) -> some View {
+        sheet(isPresented: isPresented, content: content)
+            .preference(key: GesturePage.SheetOpen.self, value: isPresented.wrappedValue)
+    }
+}
+
 /// Says macOS is using the gesture, ending in an ⓘ (a picture only; the row is the button).
 /// It names no setting: long names would wrap some rows.
 private struct SystemGestureNote: View {
     var body: some View {
-        // On the footprint, so the row is as tall as the others; without it rows below moved.
-        ZStack(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) {
-            Footprint()
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(Self.line)
-                    .foregroundStyle(.secondary)
-                Image(systemName: "info.circle")
-                    .font(Self.glyph)
-                    .foregroundStyle(.secondary)
-                    .centredOnCapitals()
-            }
+        RowValue {
+            Text(Self.line)
+        } glyph: {
+            Image(systemName: "info.circle")
+                .font(Self.glyph)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -176,12 +183,31 @@ private struct SystemGestureNote: View {
             """)
 }
 
+/// The row's trailing value, on the footprint's baseline, which is the title's: centred instead,
+/// a value with a keycap or icon would sit a point low.
+private struct RowValue<Copy: View, Glyph: View>: View {
+    @ViewBuilder let copy: Copy
+    @ViewBuilder let glyph: Glyph
+
+    var body: some View {
+        ZStack(alignment: Alignment(horizontal: .trailing, vertical: .firstTextBaseline)) {
+            Footprint()
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                copy
+                    .foregroundStyle(.secondary)
+                glyph
+                    .centredOnCapitals()
+            }
+        }
+    }
+}
+
 /// What every row stands on, so all are one height: as tall as the General page's switch rows.
 private struct Footprint: View {
     var body: some View {
         // Read here, since the guide's closure is `@Sendable`; rounded so the words sit on a whole
         // point at every display scale.
-        let baseline = (Self.height / 2 + capitalsHalfHeight).rounded()
+        let baseline = (Self.height / 2 + NSFont.capitalsHalfHeight).rounded()
         Color.clear
             .frame(width: 0, height: Self.height)
             .alignmentGuide(.firstTextBaseline) { _ in baseline }

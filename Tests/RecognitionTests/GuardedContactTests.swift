@@ -16,7 +16,7 @@ import Recognition
         stream.lifts(1, 2, 3, 4, 9)
         let settled = recogniser.read(stream.report(), at: 0.060)
 
-        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.tapped.map(\.fingers) == [4])
         #expect(settled.instants == [0.060])
     }
 
@@ -32,10 +32,10 @@ import Recognition
         stream.lifts(9)
         let later = recogniser.read(stream.report(), at: 0.300) + recogniser.everythingStillOwed()
 
-        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.tapped.map(\.fingers) == [4])
         #expect(settled.instants == [0.060])
-        #expect(later.taps.isEmpty)
-        #expect(later.refused.map(\.travel).isEmpty)
+        #expect(later.tapped.isEmpty)
+        #expect(later.strayed.isEmpty)
     }
 
     /// A healed dropout keeps the landing origin; read as a landing where it came back, a brush
@@ -54,11 +54,10 @@ import Recognition
         stream.lifts(1, 2, 3, 4, 9)
         let settled = recogniser.read(stream.report(), at: 0.060)
 
-        #expect(settled.taps.map(\.fingers) == [4])
+        #expect(settled.tapped.map(\.fingers) == [4])
         #expect(settled.instants == [0.060])
     }
 
-    /// Where a contact landed decides, never where it is now.
     @Test func aContactThatLandsInTheGuardAndSlidesOutStaysOut() {
         var recogniser = Recogniser(thresholds: .guarded)
         var stream = Reporting()
@@ -71,8 +70,8 @@ import Recognition
         stream.lifts(1, 2, 3, 4, 9)
         let settled = recogniser.read(stream.report(), at: 0.060)
 
-        #expect(settled.taps.map(\.fingers) == [4])
-        #expect(settled.refused.map(\.travel).isEmpty)
+        #expect(settled.tapped.map(\.fingers) == [4])
+        #expect(settled.strayed.isEmpty)
     }
 
     /// Read as a lift, a short drag towards the edge would settle as a tap.
@@ -87,17 +86,17 @@ import Recognition
         stream.lifts(2, at: brush)
         let settled = recogniser.read(stream.report(), at: 0.060)
 
-        #expect(settled.taps.isEmpty)
+        #expect(settled.tapped.isEmpty)
         #expect(settled.fired.swipes == [.swipe(fingers: 2, .down)])
-        #expect(settled.refused.isEmpty)
+        #expect(settled.strayed.isEmpty)
     }
 
-    /// A guarded contact's origin is what guards it, so a rested brush returning further in must
-    /// not get a new one.
+    /// Its origin is what guards it: a return further in must not give it a new one outside the
+    /// guard.
     @Test func aRestedBrushThatComesBackFurtherInWithATapStaysOut() {
         var recogniser = Recogniser(thresholds: .guarded)
         var stream = Reporting()
-        var settled: [Outcome] = []
+        var settled: [GestureEvent] = []
 
         stream.lands(9, at: brush)
         settled += recogniser.read(stream.report(), at: 0)
@@ -110,8 +109,22 @@ import Recognition
         settled += recogniser.read(stream.report(), at: 0.400)
         settled += recogniser.everythingStillOwed()
 
-        #expect(settled.taps.map(\.fingers) == [4])
-        #expect(settled.fired == [Gesture.taps(fingers: 4, count: 1)])
+        #expect(settled.tapped.map(\.fingers) == [4])
+        #expect(settled.fired == [Gesture.tap(fingers: 4, count: 1)])
+    }
+
+    @Test func aRestingFingerThatComesBackInsideTheGuardLeavesTheStrokeItLandedWith() {
+        var recogniser = Recogniser(thresholds: .guarded)
+        var stream = Reporting()
+
+        stream.lands(1, 2)
+        _ = recogniser.read(stream.report(), at: 0)
+        stream.lifts(2)
+        _ = recogniser.read(stream.report(), at: 1.000)
+        stream.lands(2, at: brush)
+        _ = recogniser.read(stream.report(), at: 1.030)
+
+        #expect(recogniser.strokes.map(\.tapWindowCloses) == [0.250, nil])
     }
 
     /// It is never a one-finger tap, so a double tap with a brush after it still fires as a double.
@@ -119,7 +132,7 @@ import Recognition
         var recogniser = Recogniser(thresholds: .guarded)
         var tapping = Tapping()
         var stream = Reporting()
-        var settled: [Outcome] = []
+        var settled: [GestureEvent] = []
 
         settled += tapping.tap(3, landing: 0, lifting: 0.050, through: &recogniser)
         settled += tapping.tap(3, landing: 0.200, lifting: 0.250, through: &recogniser)
@@ -129,8 +142,8 @@ import Recognition
         settled += recogniser.read(stream.report(), at: 0.350)
         settled += recogniser.everythingStillOwed()
 
-        #expect(settled.taps.map(\.fingers) == [3, 3])
-        #expect(settled.fired == [Gesture.taps(fingers: 3, count: 2)])
+        #expect(settled.tapped.map(\.fingers) == [3, 3])
+        #expect(settled.fired == [Gesture.tap(fingers: 3, count: 2)])
     }
 
     @Test func aContactThatLandedInTheGuardNeverSwipes() {
@@ -148,8 +161,6 @@ import Recognition
         #expect(recogniser.everythingStillOwed().isEmpty)
     }
 
-    /// A guarded contact never had a window to run out, so its stroke has none and draws unlit; its
-    /// own stroke, since a guarded contact joins nothing.
     @Test func aGuardedContactOnTheGlassIsAStrokeWithNoWindow() {
         var recogniser = Recogniser(thresholds: .guarded)
         var stream = Reporting()
@@ -158,25 +169,25 @@ import Recognition
         stream.lands(9, at: brush)
         _ = recogniser.read(stream.report(), at: 0)
 
-        #expect(recogniser.glass.map(\.tapWindowCloses) == [0.250, nil])
+        #expect(recogniser.strokes.map(\.tapWindowCloses) == [0.250, nil])
     }
 
     @Test func withTheGuardOffABrushIsAFingerAndLights() {
         var off = Thresholds()
-        off.isPalmGuardOn = false
+        off.palmGuard = nil
         var recogniser = Recogniser(thresholds: off)
         var stream = Reporting()
 
         stream.lands(1, 2, 3, 4)
         stream.lands(9, at: brush)
         _ = recogniser.read(stream.report(), at: 0)
-        #expect(recogniser.glass.map(\.fingers) == [5])
-        #expect(recogniser.glass.map(\.tapWindowCloses) == [0.250])
+        #expect(recogniser.strokes.map(\.fingers) == [5])
+        #expect(recogniser.strokes.map(\.tapWindowCloses) == [0.250])
 
         stream.lifts(1, 2, 3, 4, 9)
         let settled = recogniser.read(stream.report(), at: 0.060)
 
-        #expect(settled.taps.map(\.fingers) == [5])
+        #expect(settled.tapped.map(\.fingers) == [5])
     }
 
     @Test func theGuardIsMeasuredFromEachTrackpadsOwnEdges() {
@@ -195,6 +206,6 @@ import Recognition
         let settled = recogniser.read(stream.report(on: 1), at: 0.060)
             + recogniser.read(stream.report(on: 2), at: 0.060)
 
-        #expect(settled.taps.map(\.fingers) == [3, 2])
+        #expect(settled.tapped.map(\.fingers) == [3, 2])
     }
 }

@@ -5,14 +5,10 @@ import Testing
 /// reads right, so only the singular is asserted. `name` is not called: it reads `Bundle.main`.
 @Suite struct GestureCopyTests {
     @Test func oneFingerReadsAsOneFingerRatherThanOneFingers() {
-        #expect(String(localized: "\(1) Fingers", bundle: Self.catalogue) == "1 Finger")
+        #expect(String(localized: "\(1) Fingers", bundle: .tests) == "1 Finger")
     }
 
     @Test func oneTapReadsAsOneTapRatherThanOneTaps() {
-        #expect(String(localized: "\(1) Taps", bundle: Self.catalogue) == "1 Tap")
+        #expect(String(localized: "\(1) Taps", bundle: .tests) == "1 Tap")
     }
-
-    private static var catalogue: Bundle { Bundle(for: BundleAnchor.self) }
-
-    private final class BundleAnchor: NSObject {}
 }

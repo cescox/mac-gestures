@@ -44,7 +44,7 @@ private struct TrackpadCard: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            TrackpadGlyph(millimetres: trackpad.millimetres)
+            TrackpadGlyph(width: trackpad.width, height: trackpad.height)
             VStack(spacing: 2) {
                 Text(trackpad.name)
                 if let caption = trackpad.caption {
@@ -66,7 +66,9 @@ private struct TrackpadCard: View {
 /// `EmptyPad` at this trackpad's proportions. It claims no model: only the proportions tell
 /// two of these apart.
 private struct TrackpadGlyph: View {
-    let millimetres: (wide: Millimetres, high: Millimetres)?
+    /// What the registry says this trackpad measures, nil where it said nothing.
+    let width: Millimetres?
+    let height: Millimetres?
 
     /// The ratio drawn for a trackpad reporting no size: between the two real shapes.
     private static let assumed: Double = 1.5
@@ -81,8 +83,8 @@ private struct TrackpadGlyph: View {
     }
 
     private var widthOverHeight: Double {
-        guard let millimetres, millimetres.high.value > 0 else { return Self.assumed }
-        return millimetres.wide.value / millimetres.high.value
+        guard let width, let height else { return Self.assumed }
+        return width.value / height.value
     }
 }
 

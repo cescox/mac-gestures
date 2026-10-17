@@ -1,10 +1,8 @@
 import Foundation
 import Testing
-import struct Recognition.Thresholds
 
-/// The owner: one live `Settings`, saved on every change and pushed to whoever holds each value.
-/// `push` stands in for the engine. Each test uses its own defaults suite, never the standard
-/// domain, which would change the settings of the app installed on this machine.
+/// The owner: one live `Settings`, saved on every change, a key at a time. What is pinned here is
+/// whether to write, and what an unreadable value loads as.
 @MainActor
 @Suite struct SettingsStoreTests {
     // MARK: - Loading
@@ -13,7 +11,7 @@ import struct Recognition.Thresholds
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
-        #expect(SettingsStore.load(from: suite.defaults) == Settings())
+        #expect(SettingsStore(defaults: suite.defaults).settings == Settings())
     }
 
     /// `defaults write` stores a string unless given a type flag; that must read as the default,
@@ -23,8 +21,8 @@ import struct Recognition.Thresholds
         defer { suite.remove() }
         suite.defaults.set("not a number", forKey: "togetherInterval")
 
-        #expect(SettingsStore.load(from: suite.defaults).thresholds.togetherInterval
-            == Thresholds().togetherInterval)
+        #expect(SettingsStore(defaults: suite.defaults).settings.recognition.togetherInterval
+            == RecognitionSettings().togetherInterval)
     }
 
     /// A key apiece: an untouched threshold keeps its shipped value beside changed ones, and one
@@ -34,10 +32,10 @@ import struct Recognition.Thresholds
         defer { suite.remove() }
         suite.defaults.set(0.5, forKey: "multiTapInterval")
 
-        let loaded = SettingsStore.load(from: suite.defaults)
+        let loaded = SettingsStore(defaults: suite.defaults).settings
 
-        #expect(loaded.thresholds.multiTapInterval == 0.5)
-        #expect(loaded.thresholds.togetherInterval == Thresholds().togetherInterval)
+        #expect(loaded.recognition.multiTapInterval == 0.5)
+        #expect(loaded.recognition.togetherInterval == RecognitionSettings().togetherInterval)
         #expect(loaded.isOn == Settings().isOn)
     }
 
@@ -48,10 +46,10 @@ import struct Recognition.Thresholds
         defer { suite.remove() }
         suite.defaults.set(true, forKey: "isPalmGuardOn")
 
-        let loaded = SettingsStore.load(from: suite.defaults)
+        let loaded = SettingsStore(defaults: suite.defaults).settings
 
-        #expect(loaded.thresholds.isPalmGuardOn == true)
-        #expect(loaded.thresholds.palmGuardWidth == 7)
+        #expect(loaded.recognition.isPalmGuardOn == true)
+        #expect(loaded.recognition.palmGuardWidth == RecognitionSettings().palmGuardWidth)
     }
 
     /// A build without the switch left no key behind, so its taps keep reading the same.
@@ -60,10 +58,10 @@ import struct Recognition.Thresholds
         defer { suite.remove() }
         suite.defaults.set(0.5, forKey: "multiTapInterval")
 
-        let loaded = SettingsStore.load(from: suite.defaults)
+        let loaded = SettingsStore(defaults: suite.defaults).settings
 
-        #expect(loaded.thresholds.isMultiTapOn)
-        #expect(loaded.thresholds.multiTapInterval == 0.5)
+        #expect(loaded.recognition.isMultiTapOn)
+        #expect(loaded.recognition.multiTapInterval == 0.5)
     }
 
     // MARK: - Saving
@@ -72,73 +70,33 @@ import struct Recognition.Thresholds
     @Test func aChangeIsSavedAndLoadsBackUnchanged() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        let store = SettingsStore(on: suite.defaults)
+        let store = SettingsStore(defaults: suite.defaults)
 
         var changed = Settings()
-        changed.thresholds.togetherInterval = 0.1
-        changed.thresholds.tapWindow = 0.3
-        changed.thresholds.drift = 12
-        changed.thresholds.isMultiTapOn = false
-        changed.thresholds.multiTapInterval = 0.5
-        changed.thresholds.isPalmGuardOn = true
-        changed.thresholds.palmGuardWidth = 4
+        changed.recognition.togetherInterval = 0.1
+        changed.recognition.tapWindow = 0.3
+        changed.recognition.drift = 12
+        changed.recognition.isMultiTapOn = false
+        changed.recognition.multiTapInterval = 0.5
+        changed.recognition.isPalmGuardOn = true
+        changed.recognition.palmGuardWidth = 4
         changed.isOn = false
         changed.isLogging = false
         store.settings = changed
 
-        #expect(SettingsStore.load(from: suite.defaults) == changed)
+        #expect(SettingsStore(defaults: suite.defaults).settings == changed)
     }
 
     @Test func loadingDoesNotWriteBackWhatWasJustRead() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
-        _ = SettingsStore(on: suite.defaults)
+        _ = SettingsStore(defaults: suite.defaults)
 
         #expect(suite.stored.isEmpty)
     }
 
-    // MARK: - Pushing
-
-    @Test func eachIsToldOnlyWhenItsOwnValueChanges() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        var thresholdPushes = 0
-        var loggingPushes: [Bool] = []
-        let store = SettingsStore(
-            on: suite.defaults, pushThresholds: { _ in thresholdPushes += 1 },
-            pushLogging: { loggingPushes.append($0) })
-
-        var changed = Settings()
-        changed.thresholds.multiTapInterval = 0.5
-        store.settings = changed
-
-        #expect(thresholdPushes == 1)
-        #expect(loggingPushes.isEmpty)
-
-        changed.isLogging = false
-        store.settings = changed
-
-        #expect(thresholdPushes == 1)
-        #expect(loggingPushes == [false])
-    }
-
-    @Test func switchingRecordingOnTellsOnlyTheRecording() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        var loggingPushes = 0
-        var recordingPushes: [Bool] = []
-        let store = SettingsStore(
-            on: suite.defaults, pushLogging: { _ in loggingPushes += 1 },
-            pushRecording: { recordingPushes.append($0) })
-
-        var changed = Settings()
-        changed.isRecording = true
-        store.settings = changed
-
-        #expect(recordingPushes == [true])
-        #expect(loggingPushes == 0)
-    }
+    // MARK: - What is written
 
     /// The one default about the person rather than the build: a recording is a record of their
     /// hands.
@@ -146,68 +104,7 @@ import struct Recognition.Thresholds
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
 
-        #expect(SettingsStore.load(from: suite.defaults).isRecording == false)
-    }
-
-    /// The engine is told rather than asked: nothing in it reads a store.
-    @Test func changingTheThresholdsPushesTheNewValue() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        var pushed: Thresholds?
-        let store = SettingsStore(on: suite.defaults, pushThresholds: { pushed = $0 })
-
-        var changed = Settings()
-        changed.thresholds.multiTapInterval = 0.5
-        store.settings = changed
-
-        #expect(pushed?.multiTapInterval == 0.5)
-    }
-
-    @Test func switchingMultipleTapsOffPushesTheWholeThresholds() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        var pushed: Thresholds?
-        let store = SettingsStore(on: suite.defaults, pushThresholds: { pushed = $0 })
-
-        var changed = Settings()
-        changed.thresholds.isMultiTapOn = false
-        store.settings = changed
-
-        #expect(pushed == changed.thresholds)
-        #expect(suite.stored.keys.sorted() == ["isMultiTapOn"])
-    }
-
-    @Test func switchingMultipleTapsTellsTheBindingsOnlyWhenItMoves() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        var multiTapPushes: [Bool] = []
-        let store = SettingsStore(on: suite.defaults, pushMultiTap: { multiTapPushes.append($0) })
-
-        var changed = Settings()
-        changed.thresholds.multiTapInterval = 0.5
-        store.settings = changed
-        #expect(multiTapPushes.isEmpty)
-
-        changed.thresholds.isMultiTapOn = false
-        store.settings = changed
-        #expect(multiTapPushes == [false])
-    }
-
-    @Test func switchingTheAppOffTellsOnlyListening() {
-        let suite = DefaultsSuite.fresh()
-        defer { suite.remove() }
-        var thresholdPushes = 0
-        var onPushes: [Bool] = []
-        let store = SettingsStore(
-            on: suite.defaults, pushThresholds: { _ in thresholdPushes += 1 },
-            pushOn: { onPushes.append($0) })
-
-        var changed = Settings()
-        changed.isOn = false
-        store.settings = changed
-
-        #expect(onPushes == [false])
-        #expect(thresholdPushes == 0)
+        #expect(SettingsStore(defaults: suite.defaults).settings.isRecording == false)
     }
 
     /// The other keys were never written at all, so a slider dragged on every tick does not carry
@@ -215,10 +112,10 @@ import struct Recognition.Thresholds
     @Test func onlyTheChangedKeyIsWritten() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        let store = SettingsStore(on: suite.defaults)
+        let store = SettingsStore(defaults: suite.defaults)
 
         var changed = Settings()
-        changed.thresholds.multiTapInterval = 0.5
+        changed.recognition.multiTapInterval = 0.5
         store.settings = changed
 
         #expect(suite.stored.keys.sorted() == ["multiTapInterval"])
@@ -228,12 +125,10 @@ import struct Recognition.Thresholds
     @Test func writingAnUnchangedValueDoesNothing() {
         let suite = DefaultsSuite.fresh()
         defer { suite.remove() }
-        var pushed = false
-        let store = SettingsStore(on: suite.defaults, pushThresholds: { _ in pushed = true })
+        let store = SettingsStore(defaults: suite.defaults)
 
         store.settings = Settings()
 
-        #expect(!pushed)
         #expect(suite.stored.isEmpty)
     }
 }

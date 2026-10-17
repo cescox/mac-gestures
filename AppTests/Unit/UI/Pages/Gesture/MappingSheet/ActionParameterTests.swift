@@ -4,12 +4,12 @@ import Testing
 @Suite struct ActionParameterTests {
     @Test func aModifierKeyIsListedWithItsGlyph() throws {
         let keys = ActionParameter.modifierKeys
-        let rightOption = try #require(keys.first { $0.id == Action.ModifierKey.rightOption.rawValue })
-        let function = try #require(keys.first { $0.id == Action.ModifierKey.function.rawValue })
+        let rightOption = try #require(keys.first { $0.id == KeyOrButton.ModifierKey.rightOption.rawValue })
+        let function = try #require(keys.first { $0.id == KeyOrButton.ModifierKey.function.rawValue })
 
-        #expect(keys.count == Action.ModifierKey.allCases.count)
+        #expect(keys.count == KeyOrButton.ModifierKey.allCases.count)
         #expect(rightOption.name == "Right Option")
-        #expect(rightOption.keycap == ActionLabel.keycap(of: .modifier(.rightOption)))
+        #expect(rightOption.keycap == ActionLabel.keycap(of: .press(.modifier(.rightOption))))
         #expect(function.keycap == "fn")
     }
 
@@ -45,7 +45,7 @@ import Testing
 
     /// Its glyph is the name again, drawn; VoiceOver reading both says the key twice.
     @Test func aModifierKeyIsSpokenByItsNameAlone() throws {
-        let rightOption = try #require(ActionParameter.modifierKeys.first { $0.id == Action.ModifierKey.rightOption.rawValue })
+        let rightOption = try #require(ActionParameter.modifierKeys.first { $0.id == KeyOrButton.ModifierKey.rightOption.rawValue })
         #expect(rightOption.spoken == "Right Option")
     }
 }

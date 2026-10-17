@@ -2,10 +2,8 @@ import AppKit
 import Foundation
 import Testing
 
-/// What the menu bar icon says in each state, and what the drawn icon promises in every one.
-///
-/// The drawing tests ask only what nothing else would notice breaking: a template, one size,
-/// three pictures, the slash's direction, and the badge leaving the pad's top edge whole.
+/// What the menu bar icon says in each state, and what the drawn icon promises in every one. Which
+/// state applies is `ListeningTests`'.
 @MainActor
 @Suite struct StatusIconTests {
     // MARK: - What it says aloud
@@ -27,8 +25,8 @@ import Testing
         #expect(StatusIcon.spoken(for: .switchedOff) == "\(Self.name), Off")
     }
 
-    @Test func noTwoSituationsAreHeardTheSame() {
-        let heard = Self.situations.map(StatusIcon.spoken(for:))
+    @Test func noTwoStatesAreHeardTheSame() {
+        let heard = Self.states.map(StatusIcon.spoken(for:))
         #expect(Set(heard).count == heard.count)
     }
 
@@ -37,20 +35,20 @@ import Testing
     /// Without this the icon keeps the colours it was composed in: the fade is alpha so that it
     /// survives templating, and would turn into a grey matching nothing around it.
     @Test func everyIconIsATemplate() {
-        for situation in Self.situations {
-            #expect(StatusIcon.image(for: situation).isTemplate)
+        for state in Self.states {
+            #expect(StatusIcon.image(for: state).isTemplate)
         }
     }
 
-    @Test func everySituationIsDrawnAtTheSameSize() {
-        let sizes = Set(Self.situations.map { StatusIcon.image(for: $0).size.debugDescription })
+    @Test func everyStateIsDrawnAtTheSameSize() {
+        let sizes = Set(Self.states.map { StatusIcon.image(for: $0).size.debugDescription })
         #expect(sizes.count == 1)
     }
 
     /// Compared against each other, not a stored image. Catches a mark that silently stopped
     /// drawing: the icon would still be the right size and a template.
-    @Test func eachSituationIsADifferentPicture() throws {
-        let drawn = try Self.situations.map {
+    @Test func eachStateIsADifferentPicture() throws {
+        let drawn = try Self.states.map {
             try #require(StatusIcon.image(for: $0).tiffRepresentation)
         }
         #expect(Set(drawn).count == drawn.count)
@@ -71,8 +69,8 @@ import Testing
     }
 
     @Test func theIconIsShapedLikeATrackpad() {
-        for situation in Self.situations {
-            let size = StatusIcon.image(for: situation).size
+        for state in Self.states {
+            let size = StatusIcon.image(for: state).size
             #expect(size.width > size.height)
         }
     }
@@ -101,7 +99,7 @@ import Testing
         #expect(edge.faintest >= 0.95 * edge.strongest)
     }
 
-    private static let situations: [Listening.State] = [.watching, .switchedOff, .permissionMissing]
+    private static let states: [Listening.State] = [.watching, .switchedOff, .permissionMissing]
 }
 
 /// The alpha the icon drew, so a test can ask where the ink landed rather than what a constant
@@ -116,8 +114,8 @@ private struct DrawnIcon {
 
     private let pixels: NSBitmapImageRep
 
-    init(_ situation: Listening.State) throws {
-        let drawn = try #require(StatusIcon.image(for: situation).tiffRepresentation)
+    init(_ state: Listening.State) throws {
+        let drawn = try #require(StatusIcon.image(for: state).tiffRepresentation)
         pixels = try #require(NSBitmapImageRep(data: drawn))
     }
 

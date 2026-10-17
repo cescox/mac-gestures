@@ -43,14 +43,14 @@ import Testing
     /// Keys wear their keycap instead, and an app its own icon, so neither kind's entry has one.
     @Test func anEntryWearsTheFaceItsRowWould() throws {
         let entries = MappingSheet.groups(shortcuts: nil).flatMap(\.entries)
-        func icon(_ id: String) throws -> ActionLabel.Icon? {
+        func icon(_ id: String) throws -> ActionIcon? {
             try #require(entries.first { $0.id == id }).icon
         }
 
         #expect(try icon("middleClick") == .symbol("computermouse"))
-        #expect(try icon(Action.MediaKey.mute.rawValue) == .symbol("speaker.slash"))
+        #expect(try icon(KeyOrButton.MediaKey.mute.rawValue) == .symbol("speaker.slash"))
         #expect(try icon(Action.Kind.openURL.rawValue) == .symbol("globe"))
-        #expect(try icon(Action.Kind.runShortcut.rawValue) == ActionLabel.icon(of: .runShortcut(name: "Any")))
+        #expect(try icon(Action.Kind.runShortcut.rawValue) == ActionIcon(of: .launch(.shortcut(name: "Any"))))
         #expect(try icon(Action.Kind.openApp.rawValue) == nil)
         #expect(try icon("copy") == nil)
     }
@@ -67,7 +67,7 @@ import Testing
     /// An address edited into something that is not one no longer answers, and Done must not store
     /// the last one that did.
     @Test func anAnswerTakenBackLeavesNothingForDone() throws {
-        let saved = Action.openURL(try #require(URL(string: "https://apple.com")))
+        let saved = Action.launch(.webAddress(try #require(URL(string: "https://apple.com"))))
         var draft = MappingSheet.Draft(saved: saved)
         draft.fill(nil)
 
@@ -82,13 +82,13 @@ import Testing
         let copy = try #require(KeyCombination("c", .command))
         let unusual = try #require(KeyCombination("k", [.control, .option, .command]))
 
-        #expect(MappingSheet.caption(MappingSheet.Draft(saved: .keyCombination(copy))).contains("⌘C"))
-        #expect(MappingSheet.caption(MappingSheet.Draft(saved: .keyCombination(unusual))).contains("click the keys"))
+        #expect(MappingSheet.caption(MappingSheet.Draft(saved: .press(.keyCombination(copy)))).contains("⌘C"))
+        #expect(MappingSheet.caption(MappingSheet.Draft(saved: .press(.keyCombination(unusual)))).contains("click the keys"))
     }
 
     @Test func doneNeedsAnActionThatCanRun() {
-        let gone = Action.openApp(URL(fileURLWithPath: "/Applications/Gone Away.app"))
-        let resize = Action.runShortcut(name: "Resize Image")
+        let gone = Action.launch(.app(URL(fileURLWithPath: "/Applications/Gone Away.app")))
+        let resize = Action.launch(.shortcut(name: "Resize Image"))
 
         #expect(!MappingSheet.canFinish(MappingSheet.Draft(saved: nil), shortcuts: nil))
         #expect(!MappingSheet.canFinish(MappingSheet.Draft(saved: gone), shortcuts: nil))
@@ -102,13 +102,13 @@ import Testing
         let copy = try #require(KeyCombination("c", .command))
         let unusual = try #require(KeyCombination("k", [.control, .option, .command]))
 
-        #expect(MappingSheet.caption(MappingSheet.Draft(saved: .keyCombination(copy))) == "Presses ⌘C.")
-        #expect(!MappingSheet.caption(MappingSheet.Draft(saved: .keyCombination(unusual))).contains("app"))
+        #expect(MappingSheet.caption(MappingSheet.Draft(saved: .press(.keyCombination(copy)))) == "Presses ⌘C.")
+        #expect(!MappingSheet.caption(MappingSheet.Draft(saved: .press(.keyCombination(unusual)))).contains("app"))
     }
 
     @Test func aMissingAppOrShortcutSaysSo() {
-        let gone = Action.openApp(URL(fileURLWithPath: "/Applications/Gone Away.app"))
-        let resize = Action.runShortcut(name: "Resize Image")
+        let gone = Action.launch(.app(URL(fileURLWithPath: "/Applications/Gone Away.app")))
+        let resize = Action.launch(.shortcut(name: "Resize Image"))
 
         #expect(MappingSheet.caption(MappingSheet.Draft(saved: gone)).hasPrefix("This app is no longer on this Mac."))
         #expect(MappingSheet.caption(MappingSheet.Draft(saved: resize), shortcuts: ["Crop"])

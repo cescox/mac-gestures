@@ -28,7 +28,7 @@ final class GesturePageTests: UITestCase {
         window.scrollToTheRow(reading: "Click").click()
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "the Click row opened no sheet")
-        sheet.buttons[MappingSheetControl.cancel].click()
+        sheet.buttons[MappingSheetCopy.cancel].click()
         XCTAssertFalse(sheet.isThere(within: 1), "Cancel left the sheet up")
     }
 

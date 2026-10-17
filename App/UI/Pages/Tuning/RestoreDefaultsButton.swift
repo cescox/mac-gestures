@@ -1,13 +1,14 @@
 import SwiftUI
-import struct Recognition.Thresholds
 
-/// Restore Defaults for one group of thresholds, and the question it asks first. Greyed when there
-/// is nothing to restore.
-/// It sits on the left of its row, never inside the box it resets: it puts values back rather than
-/// moving on.
+/// Restore Defaults for one group of thresholds, and the question it asks first. Greyed when
+/// there is nothing to restore.
+///
+/// One button for both places, each handed only its own group, so the name is true wherever it
+/// appears. It sits on the left of its row, never inside the box it resets: it puts values back
+/// rather than moving on, so it is set apart from the button beside it.
 struct RestoreDefaultsButton: View {
     let group: ThresholdGroup
-    @Binding var thresholds: Thresholds
+    @Binding var settings: RecognitionSettings
 
     @State private var confirming = false
 
@@ -28,10 +29,10 @@ struct RestoreDefaultsButton: View {
         } label: {
             Text(Self.title)
         }
-        .disabled(group.allAreShipped(in: thresholds))
-        .confirmationDialog(Text(group.restoreQuestion), isPresented: $confirming) {
+        .disabled(group.allAreShipped(in: settings))
+        .confirmationDialog(Text(group.restoreTitle), isPresented: $confirming) {
             Button(role: .destructive) {
-                group.restoreDefaults(in: &thresholds)
+                group.restoreDefaults(in: &settings)
             } label: {
                 Text(Self.title)
             }

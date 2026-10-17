@@ -1,6 +1,5 @@
 import AppKit
 import SwiftUI
-import struct Recognition.Thresholds
 
 /// The thresholds behind *Advanced*. Dismissed, not confirmed: every slider has already written
 /// through `SettingsStore`.
@@ -8,18 +7,16 @@ struct AdvancedSheet: View {
     @Environment(SettingsStore.self) private var settingsStore
     @Environment(\.dismiss) private var dismiss
 
-    /// Bound through the store so each write reaches the engine.
-    private var thresholds: Binding<Thresholds> {
-        Bindable(settingsStore).settings.thresholds
+    private var settings: Binding<RecognitionSettings> {
+        Bindable(settingsStore).settings.recognition
     }
 
-    /// Kept narrow so a row's title stays close to its slider. 500 is the narrowest width that
-    /// wraps no more caption lines than any wider one; editing a caption can move that.
+    /// The narrowest width that wraps no more caption lines than a wider one; wider drives each
+    /// title from its slider.
     private static let width: CGFloat = 500
 
-    /// The column the readings sit in, so every track ends at one edge whatever its row says.
-    /// Measured in the font the `Text` draws, or the widest row clips. Computed, not stored:
-    /// `NSFont` is not `Sendable`.
+    /// Its labels are the widest reading each row can produce; the `Text` uses this same font or
+    /// the widest row clips.
     private static var readings: Column {
         Column(
             font: .monospacedDigitSystemFont(
@@ -31,25 +28,20 @@ struct AdvancedSheet: View {
     }
 
     var body: some View {
-        SheetLayout(title: Self.title, width: Self.width) {
+        SheetLayout(width: Self.width) {
+            Text(Self.title)
+                .font(.headline)
+        } content: {
             Form {
                 // Greyed, not hidden, while a switch is off: the switch is on the page behind.
                 ThresholdGroup.advanced.sections(
-                    writing: thresholds, readings: Self.readings, hidesIgnoredSliders: false)
+                    writing: settings, readings: Self.readings, hidesIgnoredSliders: false)
             }
-            .formStyle(.grouped)
-            // As tall as what is in it: a stated height would promise how long every caption is in
-            // every language.
-            .fixedSize(horizontal: false, vertical: true)
+            .fitted()
         } buttons: {
-            RestoreDefaultsButton(group: ThresholdGroup.advanced, thresholds: thresholds)
+            RestoreDefaultsButton(group: ThresholdGroup.advanced, settings: settings)
             Spacer()
-            Button {
-                dismiss()
-            } label: {
-                Text("Done", comment: "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it.")
-            }
-            .keyboardShortcut(.defaultAction)
+            DoneButton { dismiss() }
         }
     }
 

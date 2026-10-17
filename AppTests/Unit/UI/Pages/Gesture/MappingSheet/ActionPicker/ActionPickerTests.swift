@@ -13,7 +13,7 @@ import Testing
 
     @Test func aLongNameStopsAtTheCeiling() {
         let ceiling: CGFloat = 200
-        let long = [ActionPicker.Group(header: nil, entries: [
+        let long = [ActionPicker.Group(title: nil, entries: [
             ActionPicker.Entry(id: "long", name: String(repeating: "A Very Long Name ", count: 12), keycap: nil),
         ])]
         func fittingWidth(cappedAt maxWidth: CGFloat?) -> CGFloat {
@@ -50,7 +50,7 @@ import Testing
         host.frame = NSRect(x: 0, y: 0, width: 400, height: 40)
         let window = NSWindow.parking(host)
         host.layoutSubtreeIfNeeded()
-        let popUp = try #require(Self.descendants(of: host).lazy.compactMap { $0 as? EntryPopUp }.first)
+        let popUp = try #require(host.descendants.lazy.compactMap { $0 as? EntryPopUp }.first)
 
         model.selection = "paste-text"
         await waitForTheNextTurns()
@@ -67,16 +67,12 @@ import Testing
         let host = NSHostingView(rootView: picker)
         host.frame = NSRect(x: 0, y: 0, width: 200, height: 30)
         host.layoutSubtreeIfNeeded()
-        let popUp = try #require(descendants(of: host).lazy.compactMap { $0 as? EntryPopUp }.first)
+        let popUp = try #require(host.descendants.lazy.compactMap { $0 as? EntryPopUp }.first)
         final class Count { var value = 0 }
         let count = Count()
         popUp.open = { _ in count.value += 1 }
         let window = NSWindow.parking(host)
         await waitForTheNextTurns()
         return (popUp, window, { count.value })
-    }
-
-    private static func descendants(of view: NSView) -> [NSView] {
-        [view] + view.subviews.flatMap(descendants(of:))
     }
 }

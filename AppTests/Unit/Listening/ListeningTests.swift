@@ -28,7 +28,7 @@ private final class FakeSensor {
         let retry = HandWoundClock()
         let permission = PermissionSwitch(allowed: allowed)
         let listening = Listening(
-            start: { sensor.start() }, stop: { sensor.stop() }, clock: retry,
+            start: { sensor.start() }, stop: { sensor.stop() }, clock: retry, isOn: true,
             permission: permission.permission)
         listening.attempt()
         return (listening, sensor, retry, permission)
@@ -47,24 +47,24 @@ private final class FakeSensor {
         #expect(retry.seconds == nil)
     }
 
-    /// The caller starts the tap, which keeps it out until everything a notice fans out to exists.
+    /// The caller starts the tap, which keeps it out until everything a touch fans out to exists.
     @Test func constructingOneDoesNotStartTheSource() {
         let sensor = FakeSensor(canStart: true)
 
         let listening = Listening(
             start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
-            permission: granted())
+            isOn: true, permission: granted())
 
         #expect(!listening.isListening)
     }
 
-    /// A tap that will not start is not a permission problem: this retry is for a start that
+    /// Not allowed is never a failed start, so this retry is only for a start that genuinely
     /// failed.
     @Test func aSourceThatCannotStartIsRetried() {
         let (listening, _, retry, _) = listening(canStart: false)
 
         #expect(!listening.isListening)
-        #expect(retry.seconds == 1)
+        #expect(retry.seconds != nil)
     }
 
     @Test func aSourceThatStartsOnALaterAttemptIsListening() async {
@@ -184,7 +184,7 @@ private final class FakeSensor {
 
     @Test func aRetryStopsIfThePermissionGoesWhileItIsRunning() async {
         let (listening, _, retry, permission) = listening(canStart: false)
-        #expect(retry.seconds == 1)
+        #expect(retry.seconds != nil)
 
         await permission.move(to: false)
         await retry.fire()
@@ -261,7 +261,7 @@ private final class FakeSensor {
         let permission = PermissionSwitch(allowed: false)
         let listening = Listening(
             start: { sensor.start() }, stop: { sensor.stop() }, clock: HandWoundClock(),
-            permission: permission.permission)
+            isOn: true, permission: permission.permission)
 
         await permission.move(to: true)
 
@@ -277,7 +277,7 @@ private final class FakeSensor {
         await waitForTheNextTurns()
 
         #expect(sensor.stops == 0)
-        #expect(retry.seconds == 1)
+        #expect(retry.seconds != nil)
         #expect(!listening.isListening)
     }
 

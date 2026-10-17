@@ -1,5 +1,5 @@
 import enum Recognition.Direction
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 import Testing
 
 /// The offered gestures, as the rule they follow. `ScoreTests` holds no run past three taps, so a
@@ -14,9 +14,8 @@ import Testing
     @Test func aPageShowsItsClickThenItsTapsThenItsSwipes() {
         let boxes = OfferedGestures.boxes(fingers: 4)
 
-        #expect(boxes.map(\.kind) == [.click, .taps, .swipe])
         #expect(boxes[0].gestures == [.click(fingers: 4)])
-        #expect(boxes[1].gestures == OfferedGestures.tapCounts.map { .taps(fingers: 4, count: $0) })
+        #expect(boxes[1].gestures == OfferedGestures.tapCounts.map { .tap(fingers: 4, count: $0) })
         #expect(boxes[2].gestures == [.left, .right, .up, .down].map { .swipe(fingers: 4, $0) })
     }
 
@@ -26,11 +25,20 @@ import Testing
         #expect(clicks.map(\.fingers) == OfferedGestures.fingerCounts)
     }
 
-    @Test func everyRowOfABoxIsOfItsKind() {
+    @Test func everyRowOfABoxIsOfOneKind() {
         for fingers in OfferedGestures.fingerCounts {
             for box in OfferedGestures.boxes(fingers: fingers) {
-                #expect(box.gestures.allSatisfy { $0.kind == box.kind })
+                #expect(Set(box.gestures.map(Self.kind)).count == 1)
             }
+        }
+    }
+
+    private static func kind(_ gesture: Gesture) -> String {
+        switch gesture.kind {
+        case .tap: "tap"
+        case .swipe: "swipe"
+        case .click: "click"
+        case .move: "move"
         }
     }
 
@@ -39,7 +47,7 @@ import Testing
         let taps = boxes[1]
         let swipes = boxes[2]
 
-        #expect(taps.shown(isMultiTapOn: false) == [.taps(fingers: 3, count: 1)])
+        #expect(taps.shown(isMultiTapOn: false) == [.tap(fingers: 3, count: 1)])
         #expect(taps.gestures.count == OfferedGestures.tapCounts.count)
         #expect(swipes.shown(isMultiTapOn: false) == swipes.gestures)
         #expect(boxes[0].shown(isMultiTapOn: false) == boxes[0].gestures)

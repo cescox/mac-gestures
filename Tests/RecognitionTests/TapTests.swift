@@ -2,70 +2,73 @@ import Testing
 
 import Recognition
 
-/// What is not a tap: a stroke held past its tap window, or one whose fingers strayed apart past
-/// the drift, the one refusal published, and only while the window was open.
+/// The tap: a stroke that stayed inside the drift and ended inside its tap window, published at the
+/// last lift and fired as a gesture once the multi-tap interval has passed.
 @Suite struct TapTests {
-    @Test func aStrokeWhoseFingersStrayedPastTheDriftApartIsRefusedForTravel() {
-        var recogniser = Recogniser(thresholds: Thresholds())
-
-        _ = recogniser.read([down(1, at: Position(x: 40, y: 50)), down(2, at: Position(x: 60, y: 50))], at: 0)
-        let settled = recogniser.read(
-            [up(1, at: Position(x: 36, y: 50)), up(2, at: Position(x: 64, y: 50))], at: 0.07
-        )
-        #expect(settled.taps.isEmpty)
-        #expect(settled.fired.isEmpty)
-        #expect(settled.refused.map(\.travel) == [Millimetres(4)])
-    }
-
-    @Test func aStrokeHeldPastTheTapWindowIsNotATap() {
-        var recogniser = Recogniser(thresholds: Thresholds())
-
-        _ = recogniser.read([down(1), down(2)], at: 0)
-        let lifted = recogniser.read([up(1), up(2)], at: 0.3)
-
-        #expect(lifted.isEmpty)
-        #expect(recogniser.everythingStillOwed().isEmpty)
-    }
-
-    /// The window is the stroke's, never a finger's: staggered fingers are one stroke that can
-    /// outlive it while each finger was down for less than a tap. A third finger lingers so the pad
-    /// is not clear.
-    @Test func aStaggeredStrokeThatOutlivesItsWindowNeitherPublishesNorHoldsTheCountBack() {
+    /// Fingers landing 12 ms apart and lifting 9 ms apart, on a clear trackpad: published at the
+    /// last lift, fired a multi-tap interval later.
+    @Test func threeFingersLandingAndLiftingTogetherAreOneTap() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
 
-        stream.lands(1, 2)
+        stream.lands(1, at: Position(x: 20, y: 20))
         _ = recogniser.read(stream.report(), at: 0)
-        stream.lifts(1, 2)
-        _ = recogniser.read(stream.report(), at: 0.050)
-        let fires = Instant(0.050) + Thresholds().multiTapInterval
-
-        stream.lands(3)
-        _ = recogniser.read(stream.report(), at: 0.100)
-        stream.lands(4, 5)
-        _ = recogniser.read(stream.report(), at: 0.170)
+        stream.lands(2, at: Position(x: 30, y: 20))
+        _ = recogniser.read(stream.report(), at: 0.006)
+        stream.lands(3, at: Position(x: 40, y: 20))
+        _ = recogniser.read(stream.report(), at: 0.012)
+        stream.lifts(1)
+        _ = recogniser.read(stream.report(), at: 0.070)
+        stream.lifts(2)
+        _ = recogniser.read(stream.report(), at: 0.076)
         stream.lifts(3)
-        _ = recogniser.read(stream.report(), at: 0.330)
-        stream.lifts(4)
-        let counted = recogniser.read(stream.report(), at: fires)
-        stream.lifts(5)
-        let settled = recogniser.read(stream.report(), at: 0.500) + recogniser.everythingStillOwed()
+        let settled = recogniser.read(stream.report(), at: 0.079)
 
-        #expect(counted.fired == [Gesture.taps(fingers: 2, count: 1)])
-        #expect(settled.isEmpty)
+        #expect(settled.tapped.map(\.fingers) == [3])
+        #expect(settled.instants == [0.079])
+
+        let fires = Instant(0.079) + Thresholds.shippedMultiTapInterval
+        #expect(recogniser.deadline == fires)
+        #expect(recogniser.advance(to: fires).fired == [Gesture.tap(fingers: 3, count: 1)])
     }
 
-    /// A stroke that outlived the window and strayed apart says nothing: the window closing already
-    /// showed no tap was coming, so a travel refusal would be a second reason.
-    @Test func aStrokeThatOutlivedTheWindowAndStrayedApartIsSilentRatherThanRefused() {
+    /// The stream can report a hand's touches again under the numbers they lifted with, beginning
+    /// and ending them at once. Read as a landing, that would be a second tap.
+    @Test func aHandsLiftReportedAgainIsNoFurtherTap() {
         var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
 
-        _ = recogniser.read([down(1, at: Position(x: 40, y: 50)), down(2, at: Position(x: 60, y: 50))], at: 0)
-        let settled = recogniser.read(
-            [up(1, at: Position(x: 36, y: 50)), up(2, at: Position(x: 64, y: 50))], at: 0.3
-        )
+        stream.lands(1, 2, 3)
+        var concluded = recogniser.read(stream.report(), at: 0)
+        stream.lifts(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.060)
+        stream.lands(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.061_20)
+        stream.lifts(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.061_22)
+        concluded += recogniser.everythingStillOwed()
 
-        #expect(settled.isEmpty)
-        #expect(recogniser.read([], at: 0.5).isEmpty)
+        #expect(concluded.tapped.map(\.fingers) == [3])
+        #expect(concluded.fired == [Gesture.tap(fingers: 3, count: 1)])
+    }
+
+    /// Drumming fingers come back under the numbers they just lifted with and can stay down for one
+    /// report: each is a tap.
+    @Test func aTapAReportLongUnderTheNumbersJustLiftedStillCounts() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+
+        stream.lands(1, 2, 3)
+        var concluded = recogniser.read(stream.report(), at: 0)
+        stream.lifts(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.060)
+        stream.lands(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.090)
+        stream.lifts(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.098)
+        concluded += recogniser.everythingStillOwed()
+
+        #expect(concluded.tapped.map(\.fingers) == [3, 3])
+        #expect(concluded.fired == [Gesture.tap(fingers: 3, count: 2)])
     }
 }

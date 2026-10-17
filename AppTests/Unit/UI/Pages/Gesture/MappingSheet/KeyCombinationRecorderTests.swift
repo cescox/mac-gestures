@@ -12,7 +12,7 @@ import Testing
     /// recording itself, and arming on that one would hide the combination just taken behind *Press
     /// keys…*.
     @Test func itTakesTheKeyboardWhenItLandsInAWindowAndNotAgainAfterRecording() {
-        let field = RecordingField()
+        let field = KeyCombinationRecorder.Field()
         field.pickedWith = .pointer
         let window = NSWindow.parking(NSView())
         #expect(window.firstResponder !== field, "nothing to be first responder in yet")
@@ -120,16 +120,11 @@ import Testing
         }
     }
 
-    private static func ringMaskIsDrawn(by field: RecordingField) -> Bool {
-        let bitmap = NSBitmapImageRep(
-            bitmapDataPlanes: nil, pixelsWide: Int(field.bounds.width), pixelsHigh: Int(field.bounds.height),
-            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-            colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-        NSColor.black.set()
-        field.drawFocusRingMask()
-        NSGraphicsContext.restoreGraphicsState()
+    private static func ringMaskIsDrawn(by field: KeyCombinationRecorder.Field) -> Bool {
+        let bitmap = NSBitmapImageRep.drawn(size: field.bounds.size) {
+            NSColor.black.set()
+            field.drawFocusRingMask()
+        }
         let centre = bitmap.colorAt(x: Int(field.bounds.midX), y: Int(field.bounds.midY))
         return (centre?.alphaComponent ?? 0) > 0
     }
@@ -176,7 +171,7 @@ import Testing
     }
 
     @Test func aRecorderRemovedWhileListeningDropsTheFocus() {
-        for input in [Input.pointer, .keyboard] {
+        for input in [PointerOrKeyboard.pointer, .keyboard] {
             let (window, field) = aFieldInAWindow()
             let next = NSTextField(string: "next")
             window.contentView?.addSubview(next)
@@ -262,6 +257,31 @@ import Testing
         #expect(taken == KeyCombination(key: 12, modifiers: .command))
     }
 
+    /// AppKit offers a key equivalent to the key window's views before the menu bar. Offered
+    /// through the content view, where that walk starts. The keys are those of the standard menus
+    /// SwiftUI builds, which a test cannot build without the app.
+    @Test func whileListeningItTakesEveryKeyEquivalentTheMenuBarOffers() throws {
+        let equivalents: [(String, NSEvent.ModifierFlags)] = [
+            ("q", .command), ("h", .command), ("h", [.option, .command]), ("z", .command),
+            ("z", [.shift, .command]), ("x", .command), ("c", .command), ("v", .command),
+            ("a", .command), ("w", .command), ("m", .command),
+        ]
+        for (equivalent, flags) in equivalents {
+            let (window, field) = aFieldInAWindow()
+            var taken: KeyCombination?
+            field.recorded = { taken = $0 }
+            field.arm(pickedWith: .keyboard)
+            let key = try #require(KeyboardLayout.key(for: equivalent), "no key types \(equivalent)")
+
+            let answered = window.contentView?.performKeyEquivalent(
+                with: NSEvent.keyPress(key, typing: equivalent, holding: flags))
+
+            #expect(answered == true, "\(equivalent) went past the recorder")
+            #expect(taken == KeyCombination(
+                key: key, modifiers: .init(flags: CGEventFlags(rawValue: UInt64(flags.rawValue)))))
+        }
+    }
+
     // MARK: - What it shows
 
     /// Over a combination it asks for *new* keys, because the old ones stay what Done stores until
@@ -272,12 +292,12 @@ import Testing
         field.combination = held
 
         #expect(field.stringValue == held.symbols)
-        #expect(field.accessibilityLabel() == RecordingField.spoken(held, listening: false))
+        #expect(field.accessibilityLabel() == KeyCombinationRecorder.Field.spoken(held, listening: false))
 
         field.arm(pickedWith: .pointer)
         #expect(window.firstResponder === field)
         #expect(field.stringValue.isEmpty && field.placeholderString == "Press new keys…")
-        #expect(field.accessibilityLabel() == RecordingField.spoken(held, listening: true))
+        #expect(field.accessibilityLabel() == KeyCombinationRecorder.Field.spoken(held, listening: true))
 
         window.makeFirstResponder(nil)
         #expect(field.stringValue == held.symbols)
@@ -293,14 +313,14 @@ import Testing
         window.makeFirstResponder(nil)
 
         #expect(field.stringValue.isEmpty && field.placeholderString == "Record Keys…")
-        #expect(field.accessibilityLabel() == RecordingField.spoken(nil, listening: false))
+        #expect(field.accessibilityLabel() == KeyCombinationRecorder.Field.spoken(nil, listening: false))
     }
 
     /// Its width is fixed and a text field wraps what does not fit, so a wide placeholder made the
     /// row grow and pushed every row below it down.
     @Test func itStaysOneLineTallWhateverItSays() {
         let (window, field) = aFieldInAWindow()
-        field.preferredMaxLayoutWidth = RecordingField.width
+        field.preferredMaxLayoutWidth = KeyCombinationRecorder.Field.width
         field.combination = KeyCombination(key: 36, modifiers: [.function, .control, .option, .shift, .command])
         let oneLine = field.intrinsicContentSize.height
 
@@ -322,7 +342,7 @@ import Testing
     /// A text field's bezel is layer content, and AppKit paints it through the cell instead the
     /// moment a subclass overrides `draw(_:)`, leaving an opaque bezel beside a translucent one.
     @Test func itsBezelIsDrawnAsLayerContentLikeAnyTextFieldsIs() {
-        #expect(RecordingField().wantsUpdateLayer)
+        #expect(KeyCombinationRecorder.Field().wantsUpdateLayer)
     }
 
     // MARK: - What a screen reader hears
@@ -331,10 +351,10 @@ import Testing
     /// words.
     @Test func whatIsSpokenFollowsWhetherItIsListeningAndWhatItHolds() {
         let held = KeyCombination(key: 12, modifiers: .command)
-        #expect(RecordingField.spoken(nil, listening: true) == "Key combination, listening")
-        #expect(RecordingField.spoken(held, listening: true) == "Key combination, listening")
-        #expect(RecordingField.spoken(nil, listening: false) == "Key combination, empty")
-        #expect(RecordingField.spoken(held, listening: false).hasPrefix("Key combination, "))
+        #expect(KeyCombinationRecorder.Field.spoken(nil, listening: true) == "Key combination, listening")
+        #expect(KeyCombinationRecorder.Field.spoken(held, listening: true) == "Key combination, listening")
+        #expect(KeyCombinationRecorder.Field.spoken(nil, listening: false) == "Key combination, empty")
+        #expect(KeyCombinationRecorder.Field.spoken(held, listening: false).hasPrefix("Key combination, "))
     }
 
     // MARK: -
@@ -344,13 +364,13 @@ import Testing
         context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
 
     /// Done by hand because a window never shown discards mouse events before either step.
-    private static func click(_ field: RecordingField, in window: NSWindow) {
+    private static func click(_ field: KeyCombinationRecorder.Field, in window: NSWindow) {
         if field.needsPanelToBecomeKey { window.makeFirstResponder(field) }
         field.mouseDown(with: click)
     }
 
-    private func aFieldInAWindow() -> (NSWindow, RecordingField) {
-        let field = RecordingField()
+    private func aFieldInAWindow() -> (NSWindow, KeyCombinationRecorder.Field) {
+        let field = KeyCombinationRecorder.Field()
         return (.parking(field), field)
     }
 }

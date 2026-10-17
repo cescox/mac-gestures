@@ -47,20 +47,32 @@ struct Scratch {
     }
 
     var trackpads: [Line.Trackpad] { lines().read.compactMap { if case let .trackpad(t) = $0 { t } else { nil } } }
-    var reports: [Line.Report] { lines().read.compactMap { if case let .report(r) = $0 { r } else { nil } } }
+    var reports: [Line.Touches] { lines().read.compactMap { if case let .touches(r) = $0 { r } else { nil } } }
+    var gestureEvents: [Line.GestureEvent] { lines().read.compactMap { if case let .gestureEvent(g) = $0 { g } else { nil } } }
     var marks: [Line.Mark] { lines().read.compactMap { if case let .mark(m) = $0 { m } else { nil } } }
 
-    func events() throws -> [Recording.Reader.Event] {
-        try files().flatMap { try Recording.Reader.events(of: $0) }
+    func events() throws -> [(TrackpadEvent, at: Instant)] {
+        try files().flatMap { try Recording.events(of: $0) }
     }
 
-    /// Named as though opened `days` ago, holding `bytes`; pruning reads the name and the size, so
-    /// neither has to be real.
     func write(aged days: Int, bytes: Int) {
-        let opened = Date(timeIntervalSinceNow: -Double(days) * 24 * 60 * 60)
+        write(opened: days, lastWritten: days, bytes: bytes)
+    }
+
+    /// Named as though opened `opened` days ago and last written `lastWritten` days ago; pruning
+    /// reads the name, modification date and size, so none has to be real.
+    func write(opened: Int, lastWritten: Int, bytes: Int) {
+        let file = directory.appending(path: Recording.Disk.name(openedAt: Self.daysAgo(opened)))
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? Data(repeating: 0x2E, count: bytes)
-            .write(to: directory.appending(path: Recording.name(openedAt: opened)))
+        try? Data(repeating: 0x2E, count: bytes).write(to: file)
+        try? FileManager.default.setAttributes(
+            [.modificationDate: Self.daysAgo(lastWritten)],
+            ofItemAtPath: file.path(percentEncoded: false)
+        )
+    }
+
+    private static func daysAgo(_ days: Int) -> Date {
+        Date(timeIntervalSinceNow: -Double(days) * 24 * 60 * 60)
     }
 
     func remove() {

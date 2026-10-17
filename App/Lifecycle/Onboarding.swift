@@ -1,6 +1,6 @@
 import Foundation
 import Observation
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 
 /// The sheet that sets the app up. Decided at launch and only then, and owed until the finish step
 /// records it, so quitting halfway shows it again. The views lay this out and decide nothing.
@@ -82,7 +82,13 @@ final class Onboarding {
 
     /// Whether Look up has the three-finger tap, which moves the offer to four fingers. Read live.
     var isLookUpOnThreeFingers: Bool {
-        systemOptions.owner(of: Self.threeFingerTap) == .lookUp
+        switch systemOptions.owner(of: Self.threeFingerTap) {
+        case .lookUp?: true
+        case .threeFingerDrag?, .pagesWithThreeFingers?, .spacesWithThreeFingers?,
+            .spacesWithFourFingers?, .missionControlWithThreeFingers?, .appExposeWithThreeFingers?,
+            .missionControlWithFourFingers?, .appExposeWithFourFingers?, nil:
+            false
+        }
     }
 
     /// Three, or four while Look up owns the three-finger tap.
@@ -94,14 +100,14 @@ final class Onboarding {
         isLookUpOnThreeFingers ? Self.fourFingerTap : Self.threeFingerTap
     }
 
-    private static let threeFingerTap = Gesture.taps(fingers: 3, count: 1)
-    private static let fourFingerTap = Gesture.taps(fingers: 4, count: 1)
+    private static let threeFingerTap = Gesture.tap(fingers: 3, count: 1)
+    private static let fourFingerTap = Gesture.tap(fingers: 4, count: 1)
     private static let offeredTaps = [threeFingerTap, fourFingerTap]
 
     /// What the finish step says, read live: the permission first, then what runs.
     var ending: Ending {
         guard permission.isAllowed else { return .permissionMissing }
-        let running = OfferedGestures.all.filter { boundActions.status(of: $0)?.isRunning == true }
+        let running = boundActions.running
         if let middleClick {
             if running == [middleClick] { return .readyWithMiddleClick(fingers: middleClick.fingers) }
             if running.isEmpty, boundActions.status(of: middleClick)?.isWithheld == true {

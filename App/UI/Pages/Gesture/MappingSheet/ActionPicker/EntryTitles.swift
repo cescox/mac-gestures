@@ -70,18 +70,18 @@ import AppKit
     /// The space macOS leaves between a name and its key equivalent, which keycaps stand in for.
     static let gap: CGFloat = 30
 
-    private static func iconImage(_ icon: ActionLabel.Icon, ink: NSColor,
+    private static func iconImage(_ icon: ActionIcon, ink: NSColor,
                                   under appearance: NSAppearance) -> NSImage? {
         var ink = ink
         appearance.performAsCurrentDrawingAppearance { ink = ink.usingColorSpace(.sRGB) ?? ink }
-        return icon.image(size: ActionLabel.iconSize, ink: ink)
+        return icon.image(size: ActionIcon.size, ink: ink)
     }
 
     /// Transparent: an attachment with no picture has no width.
     private static func appendSpacer(to text: NSMutableAttributedString) {
         let spacer = NSTextAttachment()
-        spacer.image = NSImage(size: NSSize(width: ActionLabel.faceGap, height: 1))
-        spacer.bounds = NSRect(x: 0, y: 0, width: ActionLabel.faceGap, height: 1)
+        spacer.image = NSImage(size: NSSize(width: ActionIcon.faceGap, height: 1))
+        spacer.bounds = NSRect(x: 0, y: 0, width: ActionIcon.faceGap, height: 1)
         text.append(NSAttributedString(attachment: spacer))
     }
 

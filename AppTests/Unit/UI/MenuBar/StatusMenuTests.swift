@@ -4,8 +4,9 @@ import Recordings
 import Testing
 
 /// What the status menu offers, in what order, and what it does not. Written against the menu
-/// `StatusMenu` fills, so the UI suite keeps only what needs a running app. A release build's
-/// missing debug tools are decided outside this target; this checks nil ones add nothing.
+/// `StatusMenu` fills itself, so the UI suite keeps only what needs a running app. Whether a
+/// release build constructs no debug tools is decided by an `#if DEBUG` this target never runs;
+/// this checks that without them nothing of them reaches the menu.
 @MainActor @Suite struct StatusMenuTests {
     // MARK: - Order
 
@@ -41,7 +42,7 @@ import Testing
     }
 
     @Test func theDebugSectionSitsBetweenSettingsAndQuit() throws {
-        let titles = titles(of: filledMenu(summary: DebugSummary()))
+        let titles = titles(of: filledMenu(debugTools: debugTools()))
 
         let settings = try #require(titles.firstIndex(of: "Settings…"))
         let debug = try #require(titles.firstIndex(of: "Debug"))
@@ -53,7 +54,7 @@ import Testing
 
     // MARK: - The debug section
 
-    @Test func nothingDebugAppearsWithoutARecordingOrASummary() {
+    @Test func nothingDebugAppearsWithoutTheDebugTools() {
         let menu = filledMenu()
 
         #expect(!titles(of: menu).contains("Debug"))
@@ -63,12 +64,13 @@ import Testing
     @Test func theMarkIsOfferedOnlyWhileARecordingIsRunning() {
         let scratch = URL(filePath: NSTemporaryDirectory()).appending(path: "menu-\(UUID())")
         defer { try? FileManager.default.removeItem(at: scratch) }
-        let writer = Recording.Writer(Recording(in: scratch), flushingEvery: nil)
+        let recording = Recording(in: scratch, flushingEvery: nil)
 
-        let off = titles(of: filledMenu(recording: writer))
+        let off = titles(of: filledMenu(debugTools: debugTools(recording: recording)))
         #expect(!off.contains { $0.contains("Mark This in the Recording") })
 
-        let on = titles(of: filledMenu(recording: writer, isRecording: true))
+        let on = titles(
+            of: filledMenu(debugTools: debugTools(recording: recording), isRecording: true))
         #expect(on.contains("Debug"))
         #expect(on.contains { $0.contains("Mark This in the Recording") })
     }
@@ -94,20 +96,25 @@ import Testing
     // MARK: - The menu under test
 
     private func filledMenu(
-        recording: Recording.Writer? = nil,
-        summary: DebugSummary? = nil,
+        debugTools: DebugTools? = nil,
         isRecording: Bool = false,
         isOn: Bool = false,
         isAllowed: Bool = true
     ) -> NSMenu {
-        let app = AppParts(allowed: isAllowed, isOn: isOn, recording: recording, summary: summary)
+        let domains = Domains()
+        domains.app.defaults.set(isRecording, forKey: "isRecording")
+        let app = AppParts(domains: domains, allowed: isAllowed, isOn: isOn, debugTools: debugTools)
         defer { app.remove() }
-        // Switched on the way General switches it, so the store is what starts the recording.
-        app.settingsStore.settings.isRecording = isRecording
         let menu = app.statusMenu
         menu.menuNeedsUpdate(menu)
         return menu
     }
 
     private func titles(of menu: NSMenu) -> [String] { menu.items.map(\.title) }
+
+    private func debugTools(recording: Recording? = nil) -> DebugTools {
+        DebugTools(
+            log: DebugLog { _ in }, recording: recording, summary: DebugSummary(),
+            marker: RecordingMarker(marking: recording))
+    }
 }

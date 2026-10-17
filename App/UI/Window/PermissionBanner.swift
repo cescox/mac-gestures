@@ -16,8 +16,8 @@ struct PermissionBanner: View {
 
     var body: some View {
         HStack {
-            // The one warning symbol the app draws. Hidden from VoiceOver: the words carry the
-            // news.
+            // The app draws macOS's warning only for what cannot work. Hidden from VoiceOver: the
+            // words carry the news.
             Image(systemName: "exclamationmark.triangle.fill")
                 .foregroundStyle(.yellow)
                 .accessibilityHidden(true)
@@ -34,4 +34,3 @@ struct PermissionBanner: View {
         .background(Color.yellow.opacity(Self.tint), ignoresSafeAreaEdges: [])
     }
 }
-

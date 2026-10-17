@@ -11,7 +11,7 @@ import Testing
         let sideTop = glass.height * (1 - PalmGuard.sideHeight)
         let alongTheSide = glass.height * 0.75
 
-        let area = GuardedArea.area(of: PalmGuard(width: width), on: .full)
+        let area = Pad.GuardedArea.area(of: PalmGuard(width: width), on: .full)
 
         #expect(area.contains(CGPoint(x: glass.midX, y: glass.maxY - depth + 0.5)))
         #expect(!area.contains(CGPoint(x: glass.midX, y: glass.maxY - depth - 0.5)))
@@ -30,7 +30,7 @@ import Testing
         let depth = 7 * glass.width / Pad.reservedProportions.width
         let sideTop = glass.height * (1 - PalmGuard.sideHeight)
 
-        let area = GuardedArea.area(of: PalmGuard(width: 7), on: .full)
+        let area = Pad.GuardedArea.area(of: PalmGuard(width: 7), on: .full)
 
         #expect(!area.contains(CGPoint(x: depth - 1, y: sideTop + 1)))
         #expect(!area.contains(CGPoint(x: glass.maxX - depth + 1, y: sideTop + 1)))
@@ -43,7 +43,7 @@ import Testing
         let glass = CGRect(origin: .zero, size: Pad.Glass.full.size)
         let sideTop = glass.height * (1 - PalmGuard.sideHeight)
 
-        let edge = GuardedArea.edge(of: PalmGuard(width: 7), on: .full)
+        let edge = Pad.GuardedArea.edge(of: PalmGuard(width: 7), on: .full)
 
         // Loosely: an arc is flattened to curves in single precision.
         let bounds = edge.boundingRect
@@ -57,7 +57,7 @@ import Testing
     @Test func nothingLiesAlongTheTopEdge() throws {
         let widest = PalmGuard(width: Millimetres(ThresholdSlider.palmGuardWidth.scale.range.upperBound))
 
-        let area = GuardedArea.area(of: widest, on: .full)
+        let area = Pad.GuardedArea.area(of: widest, on: .full)
 
         #expect(area.boundingRect.minY > 0)
     }
@@ -77,7 +77,7 @@ import Testing
         let reserved = Pad.reservedProportions
         let sideTop = glass.height * (1 - PalmGuard.sideHeight)
         let sideDepth = width / reserved.width * glass.width
-        let area = GuardedArea.area(of: palmGuard, on: .full)
+        let area = Pad.GuardedArea.area(of: palmGuard, on: .full)
 
         func covers(_ point: CGPoint) -> Bool {
             palmGuard.covers(

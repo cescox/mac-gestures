@@ -3,7 +3,7 @@ import Testing
 import Recognition
 
 /// Fingers that go past the drift together while on the glass, fired once at the crossing with the
-/// way they went. Exactly at the drift it is still a tap.
+/// way they went, ending the gesture being counted. Exactly at the drift it is still a tap.
 @Suite struct SwipeTests {
     /// Lifting afterwards publishes nothing: the stroke has already been answered.
     @Test(arguments: [
@@ -20,17 +20,17 @@ import Recognition
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
         stream.moves(1, 2, 3, to: atTheDrift)
-        #expect(recogniser.read(stream.report(), at: 0.030).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.030).withoutMoves.isEmpty)
         stream.moves(1, 2, 3, to: past)
         let swiped = recogniser.read(stream.report(), at: 0.060)
 
         #expect(swiped.fired == [Gesture.swipe(fingers: 3, direction)])
-        #expect(swiped.instants == [0.060])
-        #expect(recogniser.glass.contacts.count == 3)
+        #expect(swiped.withoutMoves.instants == [0.060])
+        #expect(recogniser.strokes.contacts.count == 3)
 
         stream.lifts(1, 2, 3)
-        #expect(recogniser.read(stream.report(), at: 0.090).isEmpty)
-        #expect(recogniser.everythingStillOwed().isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.090).withoutMoves.isEmpty)
+        #expect(recogniser.everythingStillOwed().withoutMoves.isEmpty)
     }
 
     @Test func aStrokeThatMovedTogetherExactlyTheDriftIsATap() {
@@ -41,12 +41,12 @@ import Recognition
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
         stream.moves(1, 2, 3, to: atTheDrift)
-        #expect(recogniser.read(stream.report(), at: 0.030).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.030).withoutMoves.isEmpty)
         stream.lifts(1, 2, 3)
         let settled = recogniser.read(stream.report(), at: 0.060)
 
-        #expect(settled.taps.map(\.fingers) == [3])
-        #expect(settled.refused.isEmpty)
+        #expect(settled.tapped.map(\.fingers) == [3])
+        #expect(settled.strayed.isEmpty)
         #expect(settled.fired.isEmpty)
     }
 
@@ -60,16 +60,39 @@ import Recognition
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
         stream.moves(1, 2, 3, to: partWay)
-        #expect(recogniser.read(stream.report(), at: 0.045).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.045).withoutMoves.isEmpty)
         stream.lifts(1)
-        #expect(recogniser.read(stream.report(), at: 0.060).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.060).withoutMoves.isEmpty)
         stream.moves(2, 3, to: past)
         let swiped = recogniser.read(stream.report(), at: 0.075)
 
         #expect(swiped.fired == [Gesture.swipe(fingers: 3, .up)])
         stream.lifts(2, 3)
-        #expect(recogniser.read(stream.report(), at: 0.090).isEmpty)
-        #expect(recogniser.everythingStillOwed().isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.090).withoutMoves.isEmpty)
+        #expect(recogniser.everythingStillOwed().withoutMoves.isEmpty)
+    }
+
+    /// Kept in case the trackpad only dropped it, but nothing says it is still there: the fingers
+    /// still down swipe as the three they are.
+    @Test func aFingerRaisedFromARestingHandIsNotOfTheSwipeTheRestMake() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+        let past = middleOfTheGlass + Displacement(dx: 1, dy: 0) * (Thresholds().drift.value + 0.5)
+
+        stream.lands(1)
+        _ = recogniser.read(stream.report(), at: 0)
+        stream.lands(2, 3, 4)
+        _ = recogniser.read(stream.report(), at: 0.010)
+        stream.lifts(1)
+        _ = recogniser.read(stream.report(), at: 1.000)
+        _ = recogniser.read(stream.report(), at: 1.500)
+        #expect(recogniser.fingersDown == 3)
+
+        stream.moves(2, 3, 4, to: past)
+        let swiped = recogniser.read(stream.report(), at: 1.515)
+
+        #expect(swiped.fired == [Gesture.swipe(fingers: 3, .right)])
+        #expect(swiped.begun.map(\.fingers) == [3])
     }
 
     /// It has settled on its own by then, here as a tap of one: the far side of the dropout
@@ -82,21 +105,20 @@ import Recognition
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
         stream.lifts(1)
-        #expect(recogniser.read(stream.report(), at: 0.060).isEmpty)
-        let settled = recogniser.read([], at: 0.060 + Recogniser.dropoutInterval)
-        #expect(settled.taps.map(\.fingers) == [1])
+        #expect(recogniser.read(stream.report(), at: 0.060).withoutMoves.isEmpty)
+        let settled = recogniser.advance(to: 0.060 + Recogniser.dropoutInterval)
+        #expect(settled.tapped.map(\.fingers) == [1])
 
         stream.moves(2, 3, to: past)
         let swiped = recogniser.read(stream.report(), at: 0.200)
-        #expect(swiped.fired == [Gesture.swipe(fingers: 2, .up)])
+        // The lone tap's count goes first, ended by the swipe.
+        #expect(swiped.fired == [Gesture.tap(fingers: 1, count: 1), Gesture.swipe(fingers: 2, .up)])
         stream.lifts(2, 3)
-        #expect(recogniser.read(stream.report(), at: 0.230).isEmpty)
-        // The lone tap's gesture is still counting, as a swipe leaves any counted gesture.
-        #expect(recogniser.everythingStillOwed().fired == [Gesture.taps(fingers: 1, count: 1)])
+        #expect(recogniser.read(stream.report(), at: 0.230).withoutMoves.isEmpty)
+        #expect(recogniser.everythingStillOwed().isEmpty)
     }
 
-    /// A swipe whose last finger lifts in the report that crosses the drift is still a swipe: a
-    /// travel refusal would make the fastest swipes the ones that do nothing.
+    /// A stray here would make the fastest swipes the ones that do nothing.
     @Test func aSwipeThatCrossesAsItsLastFingerLiftsStillFires() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
@@ -106,13 +128,36 @@ import Recognition
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
         stream.moves(1, 2, 3, to: partWay)
-        #expect(recogniser.read(stream.report(), at: 0.030).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.030).withoutMoves.isEmpty)
         stream.lifts(1, 2, 3, at: past)
         let lifted = recogniser.read(stream.report(), at: 0.045)
 
         #expect(lifted.fired == [Gesture.swipe(fingers: 3, .left)])
-        #expect(lifted.refused.isEmpty)
-        #expect(recogniser.everythingStillOwed().isEmpty)
+        #expect(lifted.strayed.isEmpty)
+        #expect(recogniser.everythingStillOwed().withoutMoves.isEmpty)
+    }
+
+    /// Read as fingers, the repeated touches would cross and fire the swipe a second time.
+    @Test func aSwipesLiftReportedAgainSwipesNothing() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+        let behind = middleOfTheGlass + Displacement(dx: 4, dy: 0)
+
+        stream.lands(1, 2, 3, 4)
+        var concluded = recogniser.read(stream.report(), at: 0)
+        stream.moves(1, 2, 3, 4, to: pastTheDrift)
+        concluded += recogniser.read(stream.report(), at: 0.050)
+        stream.lifts(1, 2, 3, 4)
+        concluded += recogniser.read(stream.report(), at: 0.100)
+        stream.lands(1, 2, 3, 4, at: behind)
+        concluded += recogniser.read(stream.report(), at: 0.101_20)
+        stream.lifts(1, 2, 3, 4, at: pastTheDrift)
+        concluded += recogniser.read(stream.report(), at: 0.101_22)
+        concluded += recogniser.everythingStillOwed()
+
+        #expect(concluded.withoutMoves.fired == [Gesture.swipe(fingers: 4, .right)])
+        #expect(concluded.tapped.isEmpty)
+        #expect(concluded.strayed.isEmpty)
     }
 
     @Test func aDiagonalSwipeReadsAsTheAxisItWentFurtherAlong() {
@@ -149,14 +194,29 @@ import Recognition
 
         let turned = middleOfTheGlass + Displacement(dx: 15, dy: 40)
         stream.moves(1, 2, 3, to: turned)
-        #expect(recogniser.read(stream.report(), at: 0.100).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.100).withoutMoves.isEmpty)
         stream.lifts(1)
-        #expect(recogniser.read(stream.report(), at: 0.120).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.120).withoutMoves.isEmpty)
         stream.moves(2, 3, to: turned + Displacement(dx: 0, dy: 20))
-        #expect(recogniser.read(stream.report(), at: 0.150).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.150).withoutMoves.isEmpty)
         stream.lifts(2, 3)
-        #expect(recogniser.read(stream.report(), at: 0.200).isEmpty)
-        #expect(recogniser.everythingStillOwed().isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.200).withoutMoves.isEmpty)
+        #expect(recogniser.everythingStillOwed().withoutMoves.isEmpty)
+    }
+
+    @Test func aStrokeSaysWhenItCrossed() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+
+        stream.lands(1, 2, 3)
+        _ = recogniser.read(stream.report(), at: 0)
+        #expect(recogniser.strokes.map(\.crossed) == [nil])
+        stream.moves(1, 2, 3, to: pastTheDrift)
+        _ = recogniser.read(stream.report(), at: 0.050)
+        stream.lifts(1)
+        _ = recogniser.read(stream.report(), at: 0.200)
+
+        #expect(recogniser.strokes.map(\.crossed).allSatisfy { $0 == 0.050 })
     }
 
     @Test func aSwipeThatHesitatesBeforeMovingStillFires() {
@@ -165,14 +225,14 @@ import Recognition
 
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
-        #expect(recogniser.read(stream.report(), at: 0.500).isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.500).withoutMoves.isEmpty)
         stream.moves(1, 2, 3, to: middleOfTheGlass + Displacement(dx: 0, dy: -15))
         let swiped = recogniser.read(stream.report(), at: 0.550)
 
         #expect(swiped.fired == [Gesture.swipe(fingers: 3, .down)])
         stream.lifts(1, 2, 3)
-        #expect(recogniser.read(stream.report(), at: 0.600).isEmpty)
-        #expect(recogniser.everythingStillOwed().isEmpty)
+        #expect(recogniser.read(stream.report(), at: 0.600).withoutMoves.isEmpty)
+        #expect(recogniser.everythingStillOwed().withoutMoves.isEmpty)
     }
 
     @Test func twoFingersSwipeLikeAnyOtherCount() {
@@ -187,53 +247,104 @@ import Recognition
         #expect(swiped.fired == [Gesture.swipe(fingers: 2, .up)])
     }
 
-    /// A swipe neither joins nor displaces the gesture being counted.
-    @Test func aSwipeLeavesTheCountedGestureStanding() {
+    @Test func aSwipeFiresTheCountedGestureFirst() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
 
         stream.lands(1, 2, 3)
         _ = recogniser.read(stream.report(), at: 0)
         stream.lifts(1, 2, 3)
-        let tapped = recogniser.read(stream.report(), at: 0.070)
-        #expect(tapped.taps.map(\.fingers) == [3])
-        let counted = recogniser.pending
+        _ = recogniser.read(stream.report(), at: 0.060)
 
         stream.lands(4, 5, 6)
-        _ = recogniser.read(stream.report(), at: 0.150)
+        _ = recogniser.read(stream.report(), at: 0.120)
         stream.moves(4, 5, 6, to: middleOfTheGlass + Displacement(dx: -15, dy: 0))
-        let swiped = recogniser.read(stream.report(), at: 0.200)
-        #expect(swiped.fired == [Gesture.swipe(fingers: 3, .left)])
-        #expect(recogniser.pending == counted)
+        let swiped = recogniser.read(stream.report(), at: 0.150)
+
+        #expect(swiped.first?.fired == Gesture.tap(fingers: 3, count: 1))
+        #expect(swiped.fired == [Gesture.tap(fingers: 3, count: 1), Gesture.swipe(fingers: 3, .left)])
+        #expect(swiped.withoutMoves.instants == [0.150, 0.150])
+        #expect(recogniser.pending == nil)
 
         stream.lifts(4, 5, 6)
-        _ = recogniser.read(stream.report(), at: 0.250)
-        #expect(recogniser.everythingStillOwed().fired == [Gesture.taps(fingers: 3, count: 1)])
+        _ = recogniser.read(stream.report(), at: 0.180)
+        #expect(recogniser.everythingStillOwed().fired.isEmpty)
     }
 
-    /// A stroke that swiped holds no count back: it was answered while down, so it cannot be the
-    /// joining tap however soon it lifted.
-    @Test func aStrokeThatSwipedHoldsNoCountBack() {
+    /// One finger sliding is pointing: a resting thumb or a finger creeping between taps.
+    @Test func aLoneFingerSwipingLeavesTheCountStanding() {
         var recogniser = Recogniser(thresholds: Thresholds())
         var stream = Reporting()
+        var concluded: [GestureEvent] = []
 
         stream.lands(1, 2, 3)
-        _ = recogniser.read(stream.report(), at: 0)
+        concluded += recogniser.read(stream.report(), at: 0)
         stream.lifts(1, 2, 3)
-        _ = recogniser.read(stream.report(), at: 0.070)
-        let fires = Instant(0.070) + Thresholds().multiTapInterval
+        concluded += recogniser.read(stream.report(), at: 0.060)
+        stream.lands(4, at: thumb)
+        concluded += recogniser.read(stream.report(), at: 0.120)
+        stream.moves(4, to: thumb + Displacement(dx: 10, dy: 0))
+        let swiped = recogniser.read(stream.report(), at: 0.150)
+        stream.lifts(4)
+        concluded += swiped + recogniser.read(stream.report(), at: 0.180)
+        stream.lands(5, 6, 7)
+        concluded += recogniser.read(stream.report(), at: 0.240)
+        stream.lifts(5, 6, 7)
+        concluded += recogniser.read(stream.report(), at: 0.300)
+        concluded += recogniser.everythingStillOwed()
 
-        stream.lands(4, at: Position(x: 20, y: 20))
-        _ = recogniser.read(stream.report(), at: 0.100)
-        stream.lands(5)
-        _ = recogniser.read(stream.report(), at: 0.200)
-        stream.moves(5, to: middleOfTheGlass + Displacement(dx: -15, dy: 0))
-        let swiped = recogniser.read(stream.report(), at: 0.250)
-        #expect(swiped.fired == [Gesture.swipe(fingers: 1, .left)])
-        stream.lifts(5)
-        _ = recogniser.read(stream.report(), at: fires - Recogniser.dropoutInterval / 2)
+        #expect(swiped.fired == [Gesture.swipe(fingers: 1, .right)])
+        #expect(concluded.fired == [Gesture.swipe(fingers: 1, .right), Gesture.tap(fingers: 3, count: 2)])
+    }
 
-        #expect(recogniser.nextRead == fires)
-        #expect(recogniser.read([], at: fires).fired == [Gesture.taps(fingers: 3, count: 1)])
+    @Test func aSwipeOfFewerFingersThanTheCountLeavesItStanding() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+        var concluded: [GestureEvent] = []
+
+        stream.lands(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0)
+        stream.lifts(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.060)
+        stream.lands(4, 5)
+        concluded += recogniser.read(stream.report(), at: 0.120)
+        stream.moves(4, 5, to: pastTheDrift)
+        concluded += recogniser.read(stream.report(), at: 0.150)
+        stream.lifts(4, 5)
+        concluded += recogniser.read(stream.report(), at: 0.180)
+        stream.lands(6, 7, 8)
+        concluded += recogniser.read(stream.report(), at: 0.240)
+        stream.lifts(6, 7, 8)
+        concluded += recogniser.read(stream.report(), at: 0.300)
+        concluded += recogniser.everythingStillOwed()
+
+        #expect(concluded.fired == [Gesture.swipe(fingers: 2, .right), Gesture.tap(fingers: 3, count: 2)])
+    }
+
+    @Test func tapsOnEitherSideOfASwipeAreCountedApart() {
+        var recogniser = Recogniser(thresholds: Thresholds())
+        var stream = Reporting()
+        var concluded: [GestureEvent] = []
+
+        stream.lands(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0)
+        stream.lifts(1, 2, 3)
+        concluded += recogniser.read(stream.report(), at: 0.060)
+        stream.lands(4, 5, 6)
+        concluded += recogniser.read(stream.report(), at: 0.120)
+        stream.moves(4, 5, 6, to: middleOfTheGlass + Displacement(dx: -15, dy: 0))
+        concluded += recogniser.read(stream.report(), at: 0.150)
+        stream.lifts(4, 5, 6)
+        concluded += recogniser.read(stream.report(), at: 0.180)
+        stream.lands(7, 8, 9)
+        concluded += recogniser.read(stream.report(), at: 0.240)
+        stream.lifts(7, 8, 9)
+        concluded += recogniser.read(stream.report(), at: 0.300)
+        concluded += recogniser.everythingStillOwed()
+
+        #expect(concluded.fired == [
+            Gesture.tap(fingers: 3, count: 1), Gesture.swipe(fingers: 3, .left),
+            Gesture.tap(fingers: 3, count: 1),
+        ])
     }
 }

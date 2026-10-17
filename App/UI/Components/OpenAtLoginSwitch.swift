@@ -9,7 +9,7 @@ import SwiftUI
 struct OpenAtLoginSwitch: View {
     /// A line under the switch's name saying why. Part of the switch's label, never laid out beside
     /// it: a hidden label is still read by VoiceOver and fails the accessibility audit.
-    var reason: String? = nil
+    var why: String? = nil
 
     @State private var isRegistered = LoginItem.isRegistered
 
@@ -22,8 +22,8 @@ struct OpenAtLoginSwitch: View {
         ) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.title)
-                if let reason {
-                    Text(reason)
+                if let why {
+                    Text(why)
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)

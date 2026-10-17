@@ -3,69 +3,65 @@ import Foundation
 import Observation
 import Recognition
 
-/// The live path, whole: the sensor, engine, timer and event filter, and the one object a page
-/// takes. The sensor's report closure calls this object, so it is built here rather than handed in.
-/// A press the filter takes is reported from here as a click when its button comes up. Never
-/// synthesise the lifts a notice leaves unreported: a resting hand would read as a clean tap.
+/// The live path: the sensor, the filter, the engine and the clock that moves it on.
+///
+/// Every route in goes through `hear(_:at:)` or `advance(to:)`, so none skips a step.
+/// Gesture event handlers must not block: a release is read inside the filter's tap callback.
+/// Never synthesise unreported lifts: a resting hand would read as a clean tap.
 @MainActor
 @Observable
 public final class TrackpadMonitor {
     private var recogniser: Recogniser
 
     @ObservationIgnored private let clock: Scheduling
-    @ObservationIgnored private let report: (Outcome) -> Void
-    @ObservationIgnored private let notice: (Notice) -> Void
-    @ObservationIgnored private let press: (Press) -> Void
+    /// The reader's clock, which the anchor pairs a stamped instant with.
+    @ObservationIgnored private let now: @MainActor () -> Date
+    @ObservationIgnored private let onGestureEvent: (GestureEvent) -> Void
+    @ObservationIgnored private let watch: (TrackpadEvent?, Instant) -> Void
 
     /// The stream's clock read beside the reader's, at one read; kept while the two clocks agree
     /// with it.
     @ObservationIgnored private var anchor: Anchor?
 
+    /// Whether the filter took the press under way from macOS; a claimed click is the app's only
+    /// then. Stored at the press, never read off the release: a tap re-enabled mid-press hands the
+    /// release to the sensor.
+    @ObservationIgnored private var pressIsTaken = false
+
     /// Implicitly unwrapped: its closure captures this object, which has to be whole first.
     @ObservationIgnored private var sensor: TrackpadSensor!
 
-    /// The scroll and press tap beside it; readable for tests.
-    @ObservationIgnored let filter = EventFilter()
+    /// Implicitly unwrapped for the sensor's reason; readable for tests.
+    @ObservationIgnored private(set) var filter: EventFilter!
 
-    /// No default for `thresholds`: an engine judging by values nobody chose cannot be built. The
-    /// filter starts with nothing claimed, and `set(claims:)` tells it the rest as bindings move.
-    /// `stream`, `pressed` and `notice` pass straight out again; `report` is the one thing decided
-    /// here.
+    /// No default for `thresholds`: an engine judging by values nobody chose cannot be built.
+    ///
+    /// `watch` is told after every read, with the event (nil for a deadline) and its instant: after
+    /// the engine has read and before any gesture event is passed on.
     public init(
         thresholds: Thresholds,
         clock: Scheduling,
-        stream: @escaping ([Reading], [Sample], Instant) -> Void = { _, _, _ in },
-        pressed: @escaping (Press) -> Void = { _ in },
-        notice: @escaping (Notice) -> Void = { _ in },
-        report: @escaping (Outcome) -> Void
+        now: @escaping @MainActor () -> Date = { Date() },
+        watch: @escaping (TrackpadEvent?, Instant) -> Void = { _, _ in },
+        onGestureEvent: @escaping (GestureEvent) -> Void
     ) {
         self.recogniser = Recogniser(thresholds: thresholds)
         self.clock = clock
-        self.report = report
-        self.notice = notice
-        self.press = pressed
-        self.sensor = TrackpadSensor(
-            stream: { [weak self] readings, samples, time in
-                // Handed on before the engine reads, so a watcher is never behind what the engine
-                // has acted on.
-                stream(readings, samples, time)
-                self?.reported(samples, at: time)
-            },
-            pressed: { [weak self] in self?.pressed($0) },
-            notice: { [weak self] in self?.heard($0) }
-        )
+        self.now = now
+        self.onGestureEvent = onGestureEvent
+        self.watch = watch
+        self.sensor = TrackpadSensor { [weak self] said, time in
+            self?.hear(said, at: time, taken: false)
+        }
+        self.filter = EventFilter { [weak self] said, time in self?.hear(said, at: time, taken: true) }
     }
 
-    /// Starts both taps or neither: a sensor without its filter would let a bound swipe scroll and
-    /// a bound click click. The filter, created second, is delivered each event first, so a press
-    /// reaches the engine from whichever tap saw it; told twice, the engine marks one hand once.
+    /// Starts both taps or neither: a sensor without its filter would let a bound swipe scroll
+    /// and a bound click click. The filter, created second, is delivered each event first.
     @discardableResult
     public func start() -> Bool {
         guard sensor.start() else { return false }
-        guard filter.start(
-            pressed: { [unowned self] in pressed($0) },
-            released: { [unowned self] in released(at: $0) }
-        ) else {
+        guard filter.start() else {
             sensor.stop()
             return false
         }
@@ -77,104 +73,112 @@ public final class TrackpadMonitor {
         filter.stop()
     }
 
-    // MARK: - The readings
+    /// False once a start could not watch the registry: fingers on a trackpad that leaves then
+    /// stay until listening stops.
+    public var watchesDepartures: Bool { sensor.watchesDepartures }
 
-    public var glass: [Stroke] { recogniser.glass }
+    // MARK: - What it publishes
+
+    /// What is on the glass, stroke by stroke: what the pad draws.
+    public var strokes: [Stroke] { recogniser.strokes }
 
     /// The gesture being counted and the instant it fires.
     public var pending: PendingGesture? { recogniser.pending }
 
+    /// When a finger last landed on that trackpad, or nil if none has.
+    public func lastLanding(on trackpad: TrackpadNumber) -> Instant? {
+        recogniser.lastLanding(on: trackpad)
+    }
+
     /// When `instant` falls on the reader's clock, or now before the first stamped event. The one
     /// sanctioned crossing out of the stream's timebase.
     public func date(of instant: Instant) -> Date {
-        anchor?.date(of: instant) ?? Date()
+        anchor?.date(of: instant) ?? now()
     }
 
-    // MARK: - Reports and the timer
+    // MARK: - The funnel
 
-    /// One report from the sensor: the engine reads it, then the filter is told the hand it left on
-    /// the glass. Only a report can raise the count: nothing else says fingers are down.
-    func reported(_ samples: [Sample], at time: Instant) {
-        read(samples, at: time)
-        filter.handFingers = recogniser.hand?.fingers ?? 0
-    }
-
-    /// Feeds the engine what the stream reported at `time`, rearms the timer, and passes on what
-    /// settled. An empty read is time passing, which is what the timer calls.
-    func read(_ samples: [Sample], at time: Instant) {
-        let now = Date()
-        if anchor?.agrees(with: time, at: now) != true {
-            anchor = Anchor(instant: time, date: now)
-        }
-        let outcomes = recogniser.read(samples, at: time)
-        // Time passing can take a hand off the glass but never put one on, so a read only lowers
-        // the count: a gone hand left standing keeps the tap on and takes the next press.
-        filter.handFingers = min(filter.handFingers, recogniser.hand?.fingers ?? 0)
-
-        // The timer first: a report runs whatever the app hangs off it, and the deadline is not
-        // that code's to delay.
-        if let deadline = recogniser.nextRead {
-            // A deadline already past is owed at once.
-            clock.schedule(in: max(0, deadline - time), repeats: false) { [weak self] in
-                self?.read([], at: deadline)
+    /// What the stream said, placed on its clock and read. `taken` is true for what the filter
+    /// tells. Only a stamped instant moves the anchor; an unstamped event is placed through it, or
+    /// at the stream's own zero before the first stamped one.
+    func hear(_ said: TrackpadEvent, at stamped: Instant?, taken: Bool = false) {
+        if case .pressed = said { pressIsTaken = taken }
+        let time: Instant
+        if let stamped {
+            let now = now()
+            if anchor?.agrees(with: stamped, at: now) != true {
+                anchor = Anchor(instant: stamped, date: now)
             }
+            time = stamped
         } else {
+            time = currentInstant
+        }
+        let concluded = recogniser.read(said, at: time)
+        watch(said, time)
+        keepInStep(from: time)
+        passOn(concluded)
+    }
+
+    /// Moves the engine on to the deadline the clock was armed for, finishing as a read does.
+    private func advance(to deadline: Instant) {
+        let concluded = recogniser.advance(to: deadline)
+        watch(nil, deadline)
+        keepInStep(from: deadline)
+        passOn(concluded)
+    }
+
+    /// Now on the stream's clock, through the anchor; the stream's own zero before the first
+    /// stamped event.
+    private var currentInstant: Instant {
+        anchor?.instant(of: now()) ?? Instant(0)
+    }
+
+    /// Follows every change to the engine, before anything is passed on.
+    private func keepInStep(from time: Instant) {
+        filter.fingersDown = recogniser.fingersDown
+        armTheClock(from: time)
+    }
+
+    /// Arms the clock at the engine's deadline, or stops it with none owed. Before anything is
+    /// passed on, so the app's handlers cannot delay the deadline.
+    private func armTheClock(from time: Instant) {
+        guard let deadline = recogniser.deadline else {
             clock.cancel()
+            return
         }
-
-        for outcome in outcomes { report(outcome) }
-    }
-
-    /// A press of the trackpad, bound or not: the engine is told, so the hand of a click nobody
-    /// bound is never also a tap.
-    func pressed(_ press: Press) {
-        recogniser.pressed(at: press.at)
-        self.press(press)
-    }
-
-    /// The button of a press the filter took has come up: reports the click, if the engine answers.
-    /// Reported on a later turn of the main actor, never inside the filter's callback: the window
-    /// server waits on it, and a slow click could get the tap switched off.
-    func released(at time: Instant) {
-        let outcomes = recogniser.released(at: time)
-        guard !outcomes.isEmpty else { return }
-        Task { @MainActor [weak self] in
-            for outcome in outcomes { self?.report(outcome) }
+        // A deadline already past is owed at once.
+        clock.schedule(in: max(0, deadline - time), repeats: false) { [weak self] in
+            self?.advance(to: deadline)
         }
     }
 
-    /// Answers the notices the engine and the filter have to hear, then passes every notice on. A
-    /// departure is placed on the stream's clock by converting now back through the anchor.
-    func heard(_ said: Notice) {
-        switch said {
-        case .trackpadsForgotten:
-            recogniser.forgetTheGlass()
-        case .trackpadLeft:
-            if let now = anchor?.instant(of: Date()) {
-                recogniser.trackpadLeft(at: now)
-                // An empty read at that instant arms the timer for when the wait runs out.
-                read([], at: now)
-            }
-        case .tapReenabled:
-            // The sensor forgot every touch, so the count its last report left is about nothing.
-            filter.handFingers = 0
-        case .departuresUnwatched:
-            break
-        }
-        notice(said)
+    /// Passes each gesture event on, in order, less a claimed click whose press macOS was shown.
+    /// That happens when a finger's report lands in the press's own frame, after the filter let
+    /// the press through: passed on, it would run beside macOS's own click.
+    private func passOn(_ concluded: [GestureEvent]) {
+        for event in concluded where !isClickMacOSAlreadyMade(event) { onGestureEvent(event) }
     }
 
-    /// Replaces the thresholds the engine judges by, from the next decision onward. The engine is
-    /// told, never asked.
+    /// Whether the event fires a click the app claims for a press the filter let through to macOS.
+    private func isClickMacOSAlreadyMade(_ event: GestureEvent) -> Bool {
+        guard !pressIsTaken, let gesture = event.fired, case .click = gesture.kind else {
+            return false
+        }
+        return claims.takesPresses(of: gesture.fingers)
+    }
+
+    /// Replaces the thresholds from the next decision onward, and passes on what could not
+    /// survive the change.
     public func set(thresholds: Thresholds) {
-        recogniser.set(thresholds: thresholds)
+        let concluded = recogniser.set(thresholds: thresholds)
+        // Regrouping can change the fingers down and the deadline, with no report to say so.
+        keepInStep(from: currentInstant)
+        passOn(concluded)
     }
 
-    /// What the filter takes, from the next scroll or press onward. Told, never asked: the tap is
-    /// off while nothing claimed is down, so no event arrives to ask on.
-    public func set(claims: Claims) {
-        filter.claims = claims
+    /// What the filter takes, from the next scroll or press onward.
+    public var claims: Claims {
+        get { filter.claims }
+        set { filter.claims = newValue }
     }
-
-    public var claims: Claims { filter.claims }
 }

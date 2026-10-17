@@ -14,13 +14,13 @@ import Testing
 
     @Test func aSavedActionShowsTheEntryThatNamesIt() throws {
         let copy = try #require(KeyCombination("c", .command))
-        #expect(MappingSheet.Draft(saved: .keyCombination(copy)).shown?.id == "copy")
+        #expect(MappingSheet.Draft(saved: .press(.keyCombination(copy))).shown?.id == "copy")
     }
 
     /// A recorder holding a combination no entry names is the only thing that can show it.
     @Test func theEntryBeingPickedOutranksWhatIsHeld() throws {
         let unusual = try #require(KeyCombination("k", [.control, .option, .command]))
-        var draft = MappingSheet.Draft(saved: .keyCombination(unusual))
+        var draft = MappingSheet.Draft(saved: .press(.keyCombination(unusual)))
         draft.pick(Self.keyCombination, with: .pointer)
 
         #expect(draft.shown?.id == Action.Kind.keyCombination.rawValue)
@@ -31,7 +31,7 @@ import Testing
         let copy = try #require(KeyCombination("c", .command))
         var draft = MappingSheet.Draft(saved: nil)
         draft.pick(Self.keyCombination, with: .pointer)
-        draft.fill(.keyCombination(copy))
+        draft.fill(.press(.keyCombination(copy)))
 
         #expect(draft.shown?.id == "copy")
         #expect(draft.shown?.asks == nil)
@@ -120,5 +120,5 @@ import Testing
 
     private static let openApp = OfferedActions.offer(id: Action.Kind.openApp.rawValue)!
     private static let keyCombination = OfferedActions.offer(id: Action.Kind.keyCombination.rawValue)!
-    private static let firefox = Action.openApp(URL(fileURLWithPath: "/Applications/Firefox.app"))
+    private static let firefox = Action.launch(.app(URL(fileURLWithPath: "/Applications/Firefox.app")))
 }

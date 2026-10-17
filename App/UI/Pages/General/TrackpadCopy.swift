@@ -15,7 +15,7 @@ extension Trackpad {
         case let .reported(name):
             name
         case .magicTrackpad:
-            // A product name, kept out of the catalog as the app's name is.
+            // A product name: kept out of the catalog, as the app's name is.
             "Magic Trackpad"
         case .unknown:
             String(
@@ -32,7 +32,7 @@ extension Trackpad {
     /// or nil where there is none.
     var connection: String? {
         switch transport {
-        // Trademarks that go untranslated in every locale, so each is written out, not catalogued.
+        // Trademarks, untranslated in every locale.
         case Transport.bluetooth: "Bluetooth"
         case Transport.usb: "USB"
         default: nil
@@ -49,9 +49,9 @@ extension Trackpad {
 
     /// Whole millimetres: the registry measures the sensor, which runs wider than the trackpad.
     private var measurement: String? {
-        guard let millimetres else { return nil }
+        guard let width, let height else { return nil }
         return String(
-            localized: "\(Int(millimetres.wide.value.rounded())) × \(Int(millimetres.high.value.rounded())) mm",
+            localized: "\(Int(width.value.rounded())) × \(Int(height.value.rounded())) mm",
             comment: """
                 A trackpad's size on its card in General, as "156 × 110 mm". Both values are whole \
                 millimetres, width first.

@@ -1,11 +1,13 @@
 import Foundation
 import enum Recognition.Direction
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 
-/// A gesture's copy: its halves ("3 Fingers", "2 Taps") and each finger count's title.
+/// A gesture's copy: its halves — "3 Fingers", and "2 Taps", "Swipe Left" or "Click" — and the
+/// title of each offered finger count, "Three Fingers".
 ///
-/// The plural comes from the catalog, never a `count == 1` test. Not movable into a package target:
-/// it does not compile a String Catalog, so the lookup would read "1 Taps".
+/// The plural comes from the string catalog, never a `count == 1` test: several languages have more
+/// than two forms. None of it can move into a package target, which does not compile a String
+/// Catalog, so the lookup would return its key with the number substituted — "1 Taps".
 extension Gesture {
     /// The whole gesture on one line — *3 Fingers · 2 Taps*.
     var name: String {
@@ -14,10 +16,11 @@ extension Gesture {
 
     /// The half of a gesture that is not its finger count — *2 Taps*, *Swipe Left*, *Click*.
     var shortName: String {
-        switch self {
+        switch kind {
         case .click: Self.click
-        case let .taps(_, count): Self.taps(count)
-        case let .swipe(_, direction): Self.swipe(direction)
+        case let .tap(count): Self.taps(count)
+        case let .swipe(direction): Self.swipe(direction)
+        case .move: fatalError("A move is never offered, so none is named")
         }
     }
 
@@ -62,8 +65,9 @@ extension Gesture {
         String(
             localized: "\(count) Fingers",
             comment: """
-                How many fingers a gesture is made of, on Tuning's readout — as "3 Fingers" in \
-                "3 Fingers · 2 Taps". Every count the trackpad reports reaches this, one included.
+                How many fingers a gesture is made of — as "3 Fingers" in "3 Fingers · 2 Taps" on \
+                Tuning's readout and along the bottom of onboarding's pad. Every count the \
+                trackpad reports reaches this, one included.
                 """
         )
     }
@@ -72,8 +76,12 @@ extension Gesture {
         String(
             localized: "\(count) Taps",
             comment: """
-                How many taps a gesture is made of — a row on a gesture page, and the second half \
-                of "3 Fingers · 2 Taps" on Tuning's readout.
+                How many taps a gesture is made of. It shows as the name of its row on a gesture \
+                page, which VoiceOver reads as well; as the title of the gesture's sheet, and what \
+                VoiceOver calls the sheet for choosing its action; after the page's title, in what \
+                VoiceOver reads for the pad demonstrating it; as the value in "Remove the action \
+                from %@?"; and as the second half of "3 Fingers · 2 Taps" on Tuning's readout and \
+                along the bottom of onboarding's pad.
                 """
         )
     }
@@ -83,8 +91,12 @@ extension Gesture {
         localized: "Click",
         comment: """
             A gesture of pressing the trackpad down until it clicks, with the page's number of \
-            fingers, as against touching it lightly, which is a tap. The name of its row on a \
-            gesture page, and the second half of "3 Fingers · Click" on Tuning's readout.
+            fingers, as against touching it lightly, which is a tap. It shows as the name of its \
+            row on a gesture page, which VoiceOver reads as well; as the title of the gesture's \
+            sheet, and what VoiceOver calls the sheet for choosing its action; after the page's \
+            title, in what VoiceOver reads for the pad demonstrating it; as the value in "Remove \
+            the action from %@?"; and as the second half of "3 Fingers · Click" on Tuning's \
+            readout and along the bottom of onboarding's pad.
             """
     )
 
@@ -94,27 +106,53 @@ extension Gesture {
             String(
                 localized: "Swipe Up",
                 comment: """
-                    A swipe's direction, as "3 Fingers · Swipe Up" on Tuning's readout when \
-                    fingers went up the trackpad, away from the person.
+                    A swipe's direction: fingers went up the trackpad, away from the person. It \
+                    shows as the name of its row on a gesture page, which VoiceOver reads as well; \
+                    as the title of the gesture's sheet, and what VoiceOver calls the sheet for \
+                    choosing its action; after the page's title, in what VoiceOver reads for the \
+                    pad demonstrating it; as the value in "Remove the action from %@?"; and as the \
+                    second half of "3 Fingers · Swipe Up" on Tuning's readout and along the bottom \
+                    of onboarding's pad.
                     """
             )
         case .down:
             String(
                 localized: "Swipe Down",
                 comment: """
-                    A swipe's direction, as "3 Fingers · Swipe Down" on Tuning's readout when \
-                    fingers went down the trackpad, towards the person.
+                    A swipe's direction: fingers went down the trackpad, towards the person. It \
+                    shows as the name of its row on a gesture page, which VoiceOver reads as well; \
+                    as the title of the gesture's sheet, and what VoiceOver calls the sheet for \
+                    choosing its action; after the page's title, in what VoiceOver reads for the \
+                    pad demonstrating it; as the value in "Remove the action from %@?"; and as the \
+                    second half of "3 Fingers · Swipe Down" on Tuning's readout and along the \
+                    bottom of onboarding's pad.
                     """
             )
         case .left:
             String(
                 localized: "Swipe Left",
-                comment: "A swipe's direction, as \"3 Fingers · Swipe Left\" on Tuning's readout."
+                comment: """
+                    A swipe's direction: fingers went left across the trackpad. It shows as the \
+                    name of its row on a gesture page, which VoiceOver reads as well; as the title \
+                    of the gesture's sheet, and what VoiceOver calls the sheet for choosing its \
+                    action; after the page's title, in what VoiceOver reads for the pad \
+                    demonstrating it; as the value in "Remove the action from %@?"; and as the \
+                    second half of "3 Fingers · Swipe Left" on Tuning's readout and along the \
+                    bottom of onboarding's pad.
+                    """
             )
         case .right:
             String(
                 localized: "Swipe Right",
-                comment: "A swipe's direction, as \"3 Fingers · Swipe Right\" on Tuning's readout."
+                comment: """
+                    A swipe's direction: fingers went right across the trackpad. It shows as the \
+                    name of its row on a gesture page, which VoiceOver reads as well; as the title \
+                    of the gesture's sheet, and what VoiceOver calls the sheet for choosing its \
+                    action; after the page's title, in what VoiceOver reads for the pad \
+                    demonstrating it; as the value in "Remove the action from %@?"; and as the \
+                    second half of "3 Fingers · Swipe Right" on Tuning's readout and along the \
+                    bottom of onboarding's pad.
+                    """
             )
         }
     }

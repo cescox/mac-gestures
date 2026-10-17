@@ -36,7 +36,7 @@ final class StatusMenuHeader: NSView {
 
     init(listening: Listening, settingsStore: SettingsStore) {
         self.listening = listening
-        control = OnOffSwitch(settingsStore: settingsStore)
+        control = OnOffSwitch(listening: listening, settingsStore: settingsStore)
         super.init(frame: .zero)
 
         // The menu's own font, at size 0: AppKit's "whatever the menu is drawn at".

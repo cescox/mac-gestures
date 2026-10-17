@@ -1,5 +1,5 @@
 import Foundation
-import enum Recognition.Gesture
+import struct Recognition.Gesture
 
 /// A destination in the sidebar.
 enum Page: Hashable {

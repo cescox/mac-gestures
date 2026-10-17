@@ -1,7 +1,6 @@
 import CoreGraphics
 
-/// One key event on its way out: a key going down or up, and the modifier flags in force.
-/// A value rather than a `CGEvent`, so a test can read back what the app decided to send.
+/// One key event on its way out: a key going down or coming up, with the modifier flags in force.
 struct Keystroke: Equatable, Sendable {
     let key: CGKeyCode
     let isDown: Bool

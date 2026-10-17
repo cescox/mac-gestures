@@ -9,6 +9,6 @@ final class StartingStateTests: UITestCase {
     func testAStatedStartingStateOutranksWhatThisMacHasStored() {
         let app = XCUIApplication.launched(switchedOn: false)
 
-        XCTAssertEqual(app.stateLine(), "Off", "the app ignored the state the test asked it to start in")
+        XCTAssertEqual(app.stateLine(), DebugSummaryCopy.off, "the app ignored the state the test asked it to start in")
     }
 }

@@ -14,13 +14,13 @@ import Testing
         let window = try #require(controller.window)
         Self.settle()
         let frame = try #require(window.contentView?.superview)
-        let toolbarSwitch = try #require(Self.descendants(of: frame).first { $0 is NSSwitch })
+        let toolbarSwitch = try #require(frame.descendants.first { $0 is NSSwitch })
 
-        let start = try #require(Self.descendants(of: window).first { $0.canBecomeKeyView && $0 !== toolbarSwitch })
+        let start = try #require(window.contentView?.descendants.first { $0.canBecomeKeyView && $0 !== toolbarSwitch })
         window.makeFirstResponder(start)
         var reached = false
         for _ in 0..<40 where !reached {
-            window.sendEvent(Self.tab(in: window, backwards: false))
+            window.sendEvent(Self.tab(in: window))
             reached = window.firstResponder === toolbarSwitch
         }
         #expect(reached)
@@ -37,7 +37,7 @@ import Testing
         let controller = app.newWindow()
         let window = try #require(controller.window)
         let frame = try #require(window.contentView?.superview)
-        let toolbarSwitch = try #require(Self.descendants(of: frame).first { $0 is NSSwitch })
+        let toolbarSwitch = try #require(frame.descendants.first { $0 is NSSwitch })
 
         let placed = toolbarSwitch.convert(toolbarSwitch.bounds, to: nil)
         #expect(!window.isVisible)
@@ -47,9 +47,9 @@ import Testing
     // MARK: - What closing it leaves behind
 
     // The app is a login item and the window opens and closes over weeks: one that stayed alive
-    // would keep drawing. `close()` on a window never ordered onto a screen posts nothing, so what
-    // is checked is the state a close leaves behind.
-
+    // would keep answering every change it observes. `close()` on a window never ordered onto a
+    // screen posts nothing, so what is checked is the state a close leaves behind. The UI suite's
+    // `testClosingTheWindowReleasesIt` cannot see whether the old window is still there.
     @Test func aWindowNobodyHoldsIsFreed() {
         let app = AppParts()
         defer { app.remove() }
@@ -94,15 +94,7 @@ import Testing
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
     }
 
-    private static func descendants(of window: NSWindow) -> [NSView] {
-        window.contentView.map(descendants(of:)) ?? []
-    }
-
-    private static func descendants(of view: NSView) -> [NSView] {
-        [view] + view.subviews.flatMap(descendants(of:))
-    }
-
-    private static func tab(in window: NSWindow, backwards: Bool) -> NSEvent {
-        .keyPress(48, typing: backwards ? "\u{19}" : "\t", holding: backwards ? [.shift] : [], in: window)
+    private static func tab(in window: NSWindow) -> NSEvent {
+        .keyPress(48, typing: "\t", holding: [], in: window)
     }
 }

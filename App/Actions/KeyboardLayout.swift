@@ -28,14 +28,16 @@ enum KeyboardLayout {
 
     /// Keys macOS draws as a symbol. Function keys are here because `UCKeyTranslate` answers for
     /// them with a private-use scalar. Not localised: they are printed legends.
-    private static let symbols: [CGKeyCode: String] = [
-        53: "⎋", 36: "↩", 76: "⌤", 48: "⇥", 49: "␣", 51: "⌫", 117: "⌦", 71: "⌧",
-        123: "←", 124: "→", 125: "↓", 126: "↑",
-        115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
-        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6",
-        98: "F7", 100: "F8", 101: "F9", 109: "F10", 103: "F11", 111: "F12",
-        105: "F13", 107: "F14", 113: "F15", 106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
-    ]
+    private static let symbols: [CGKeyCode: String] = Dictionary(uniqueKeysWithValues: [
+        (kVK_Escape, "⎋"), (kVK_Return, "↩"), (kVK_ANSI_KeypadEnter, "⌤"), (kVK_Tab, "⇥"),
+        (kVK_Space, "␣"), (kVK_Delete, "⌫"), (kVK_ForwardDelete, "⌦"), (kVK_ANSI_KeypadClear, "⌧"),
+        (kVK_LeftArrow, "←"), (kVK_RightArrow, "→"), (kVK_DownArrow, "↓"), (kVK_UpArrow, "↑"),
+        (kVK_Home, "↖"), (kVK_End, "↘"), (kVK_PageUp, "⇞"), (kVK_PageDown, "⇟"),
+        (kVK_F1, "F1"), (kVK_F2, "F2"), (kVK_F3, "F3"), (kVK_F4, "F4"), (kVK_F5, "F5"),
+        (kVK_F6, "F6"), (kVK_F7, "F7"), (kVK_F8, "F8"), (kVK_F9, "F9"), (kVK_F10, "F10"),
+        (kVK_F11, "F11"), (kVK_F12, "F12"), (kVK_F13, "F13"), (kVK_F14, "F14"), (kVK_F15, "F15"),
+        (kVK_F16, "F16"), (kVK_F17, "F17"), (kVK_F18, "F18"), (kVK_F19, "F19"), (kVK_F20, "F20"),
+    ].map { (CGKeyCode($0), $1) })
 
     private struct Keyboard {
         let source: String

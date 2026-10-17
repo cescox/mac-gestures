@@ -10,11 +10,11 @@ struct ActionLabel: View {
 
     var body: some View {
         // Name on the baseline so the row can align it; icon and keycap centred on the capitals.
-        HStack(alignment: .firstTextBaseline, spacing: Self.faceGap) {
-            if Self.isMissing(action, shortcuts: shortcuts) {
+        HStack(alignment: .firstTextBaseline, spacing: ActionIcon.faceGap) {
+            if action.isMissing(shortcuts: shortcuts) {
                 Self.warning
                     .centredOnCapitals()
-            } else if let icon = Self.icon(of: action) {
+            } else if let icon = ActionIcon(of: action) {
                 Self.image(icon)
                     .centredOnCapitals()
             }
@@ -34,143 +34,64 @@ struct ActionLabel: View {
         .accessibilityLabel(Self.spoken(action, shortcuts: shortcuts))
     }
 
-    /// Whether the thing an action opens or runs is no longer there. Known, never guessed:
-    /// `shortcuts` is nil while the library is being read or could not be, and no Shortcut is
-    /// called missing then.
-    static func isMissing(_ action: Action, shortcuts: [String]?) -> Bool {
-        switch action {
-        case let .openApp(url): !FileManager.default.fileExists(atPath: url.path)
-        case let .runShortcut(name): shortcuts.map { !$0.contains(name) } ?? false
-        default: false
-        }
-    }
-
-    /// The face of an action that cannot run, drawn by `Icon.warning` so it is one picture
-    /// everywhere.
     @MainActor static var warning: some View {
-        Image(nsImage: Icon.warning.image(size: iconSize, ink: .labelColor) ?? NSImage())
-    }
-
-    /// The gap between a face and the name, one value for every place an action is drawn: the row,
-    /// the closed pop-up's title and the App button.
-    static let faceGap: CGFloat = 6
-
-    enum Icon: Equatable {
-        case file(URL)
-        case symbol(String)
-        case warning
-
-        /// The icon for AppKit to draw, in a square of `size`, so a title measures the same
-        /// whichever it leads. A symbol is drawn in `ink`: nothing in a drawn title tints it.
-        @MainActor func image(size: CGFloat, ink: NSColor) -> NSImage? {
-            let square = NSSize(width: size, height: size)
-            switch self {
-            // Drawn into an image of its own: the Finder's icon comes back shared and holding many
-            // sizes, and one resized in place was drawn at another.
-            case let .file(url):
-                let icon = NSWorkspace.shared.icon(forFile: url.path)
-                return NSImage(size: square, flipped: false) { rect in
-                    icon.draw(in: rect)
-                    return true
-                }
-            case let .symbol(name):
-                return Self.centred(symbol: name, in: square,
-                                    colours: .init(paletteColors: [ink]), pointSize: size * 0.8)
-            case .warning:
-                return Self.centred(symbol: "exclamationmark.triangle.fill", in: square,
-                                    colours: .preferringMulticolor(), pointSize: size * 0.8)
-            }
-        }
-
-        /// A symbol drawn centred in an image as wide as the glyph, so its gap to the name matches
-        /// any other icon's: in a full square a narrow glyph carried a margin each side.
-        private static func centred(symbol name: String, in square: NSSize,
-                                    colours: NSImage.SymbolConfiguration, pointSize: CGFloat) -> NSImage? {
-            let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular).applying(colours)
-            guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-                .withSymbolConfiguration(configuration) else { return nil }
-            let drawn = symbol.size
-            return NSImage(size: NSSize(width: ceil(drawn.width), height: square.height), flipped: false) { rect in
-                symbol.draw(in: NSRect(x: rect.midX - drawn.width / 2, y: rect.midY - drawn.height / 2,
-                                       width: drawn.width, height: drawn.height))
-                return true
-            }
-        }
-    }
-
-    static func icon(of action: Action) -> Icon? {
-        switch action {
-        case let .openApp(url): .file(url)
-        case .mediaKey(.mute): .symbol("speaker.slash")
-        default: icon(of: action.kind)
-        }
-    }
-
-    /// The face every action of a kind shares; apps and keys have none.
-    static func icon(of kind: Action.Kind) -> Icon? {
-        switch kind {
-        case .runShortcut:
-            NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.shortcuts").map(Icon.file)
-        case .openURL: .symbol("globe")
-        case .middleClick: .symbol("computermouse")
-        case .keyCombination, .modifier, .mediaKey, .openApp: nil
-        }
+        Image(
+            nsImage: ActionIcon.warning.image(size: ActionIcon.size, ink: .labelColor) ?? NSImage())
     }
 
     /// Nil where the keycap is the whole face.
     static func name(of action: Action) -> String? {
-        if case .keyCombination = action {
-            guard let offer = OfferedActions.offer(for: action), offer.action == action else { return nil }
-            return offer.name
+        switch action {
+        case .press(.keyCombination): OfferedActions.offer(binding: action)?.name
+        case .press(.modifier), .press(.mediaKey), .press(.middleButton), .launch: action.name
         }
-        return OfferedActions.name(of: action)
     }
 
     static func keycap(of action: Action) -> String? {
         switch action {
-        case let .keyCombination(combination): combination.symbols.isEmpty ? nil : combination.symbols
-        case let .modifier(key): key.symbol
-        case let .mediaKey(key): key.symbol
-        default: nil
+        case let .press(.keyCombination(combination)):
+            combination.symbols.isEmpty ? nil : combination.symbols
+        case let .press(.modifier(key)): key.symbol
+        case let .press(.mediaKey(key)): key.symbol
+        case .press(.middleButton), .launch: nil
         }
     }
 
     /// Not for a glyph that is just the name drawn.
     static func speaksKeys(of action: Action) -> Bool {
-        if case .keyCombination = action { true } else { false }
+        switch action {
+        case .press(.keyCombination): true
+        case .press(.modifier), .press(.mediaKey), .press(.middleButton), .launch: false
+        }
     }
 
     static func spoken(_ action: Action, shortcuts: [String]? = nil) -> String {
-        guard !isMissing(action, shortcuts: shortcuts) else {
-            let name = OfferedActions.name(of: action)
+        guard !action.isMissing(shortcuts: shortcuts) else {
+            let name = action.name
             return String(
                 localized: "\(name), not found",
                 comment: "What VoiceOver reads for a gesture's action when the app it opens or the Shortcut it runs is no longer there. The value is the app's or the Shortcut's name.")
         }
         guard speaksKeys(of: action), let keys = keycap(of: action) else {
-            return OfferedActions.name(of: action)
+            return action.name
         }
         return name(of: action).map { Separator.spoken($0, keys) } ?? keys
     }
 
-    @ViewBuilder private static func image(_ icon: Icon) -> some View {
+    @ViewBuilder private static func image(_ icon: ActionIcon) -> some View {
         switch icon {
         case let .file(url):
             Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
                 .resizable()
-                .frame(width: iconSize, height: iconSize)
+                .frame(width: ActionIcon.size, height: ActionIcon.size)
         case .symbol:
             // The picture the closed pop-up draws, so the two cannot differ in size.
-            Image(nsImage: icon.image(size: iconSize, ink: .black) ?? NSImage())
+            Image(nsImage: icon.image(size: ActionIcon.size, ink: .black) ?? NSImage())
                 .renderingMode(.template)
         case .warning:
             warning
         }
     }
-
-    /// The side of every icon, wherever an action is drawn. Sized to the text beside it, so the
-    /// same app is never two sizes on one page.
-    static let iconSize: CGFloat = 16
 
     /// Cut in the middle, so long names differing at their end read apart.
     static func shortened(_ name: String, toFit width: CGFloat) -> String {
@@ -185,24 +106,5 @@ struct ActionLabel: View {
         return "…"
     }
 
-    /// Where a long name stops, an app's or a Shortcut's. Truncated in the middle, where two long
-    /// names that differ at their end still read apart.
     private static let nameWidth: CGFloat = 220
-}
-
-extension View {
-    /// Centres a glyph on the capitals of its line rather than the baseline.
-    func centredOnCapitals() -> some View {
-        alignmentGuide(.firstTextBaseline) { $0.height / 2 + capitalsHalfHeight }
-    }
-}
-
-let capitalsHalfHeight = NSFont.preferredFont(forTextStyle: .body).capHeight / 2
-
-extension ActionPicker.Entry {
-    @MainActor init(id: String, name: String, showing action: Action) {
-        self.init(id: id, name: name, keycap: ActionLabel.keycap(of: action))
-        icon = ActionLabel.icon(of: action)
-        speaksKeycap = ActionLabel.speaksKeys(of: action)
-    }
 }

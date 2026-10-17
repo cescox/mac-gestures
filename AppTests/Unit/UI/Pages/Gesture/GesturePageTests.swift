@@ -1,11 +1,8 @@
 import CoreGraphics
 import Testing
 
-/// How far a lit row is grown back out over the form's own insets, pinned as a rule.
 @MainActor
 @Suite struct GesturePageTests {
-    // Half the narrowest gap between two rows: more would light a row into its neighbour, which a
-    // grouped `Form` does not clip.
     private let unevenRows = [0.0, 30.0, 54.0].map {
         CGRect(x: 0, y: $0, width: 100, height: 20)
     }

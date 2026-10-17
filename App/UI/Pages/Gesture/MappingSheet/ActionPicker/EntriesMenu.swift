@@ -18,7 +18,7 @@ import AppKit
 
     private var built: (menu: NSMenu, appearance: NSAppearance, column: NSParagraphStyle)?
 
-    private(set) var openedWith = Input.pointer
+    private(set) var openedWith = PointerOrKeyboard.pointer
 
     private var highlightedID: String?
 
@@ -63,7 +63,7 @@ import AppKit
 
         for (index, group) in groups.enumerated() {
             if index > 0 { menu.addItem(.separator()) }
-            if let header = group.header { menu.addItem(.sectionHeader(title: header)) }
+            if let title = group.title { menu.addItem(.sectionHeader(title: title)) }
             for entry in group.entries {
                 let item = NSMenuItem(title: entry.name, action: nil, keyEquivalent: "")
                 if entry.keycap != nil {

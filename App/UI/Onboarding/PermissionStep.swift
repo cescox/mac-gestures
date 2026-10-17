@@ -27,7 +27,7 @@ struct PermissionStep: View {
             // appears.
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 ProgressView().controlSize(.small)
-                Text(Self.waiting)
+                Text(Self.waitingLine)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -120,7 +120,7 @@ struct PermissionStep: View {
                 """)
     }
 
-    private static let waiting = String(
+    private static let waitingLine = String(
         localized: "Waiting for you to switch on \(Bundle.main.name)…",
         comment: """
             Shown under the steps once System Settings has been opened from onboarding, beside a \

@@ -4,18 +4,16 @@ import SwiftUI
 /// scroller; what is pinned is its top inset, not a view above it, or the titlebar draws a rule
 /// across the pane. Every distance is the scene padding.
 struct PageLayout<Pinned: View, Content: View>: View {
-    private let pinned: Pinned
+    private let pinned: Pinned?
     private let content: Content
-    private let hasPinned: Bool
 
     init(@ViewBuilder pinned: () -> Pinned, @ViewBuilder content: () -> Content) {
         self.pinned = pinned()
         self.content = content()
-        self.hasPinned = true
     }
 
     var body: some View {
-        if hasPinned {
+        if let pinned {
             scroller
                 .safeAreaInset(edge: .top, spacing: 0) {
                     pinned
@@ -38,14 +36,14 @@ struct PageLayout<Pinned: View, Content: View>: View {
 
 extension PageLayout where Pinned == EmptyView {
     init(@ViewBuilder content: () -> Content) {
-        self.pinned = EmptyView()
+        self.pinned = nil
         self.content = content()
-        self.hasPinned = false
     }
 }
 
 extension Form {
-    /// This form as a box: the grouped drawing without the scroller and inset the page provides.
+    /// This form as a box: the grouped drawing without the scroller and inset the page provides. A
+    /// sheet's form is `fitted()` instead.
     @MainActor func boxed() -> some View {
         formStyle(.grouped)
             .fixedSize(horizontal: false, vertical: true)

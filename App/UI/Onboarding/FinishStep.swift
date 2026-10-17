@@ -27,7 +27,7 @@ struct FinishStep: View {
         let ending = onboarding.ending
         StepLayout(title: Self.title(ending), message: Self.message(ending)) {
             if ending == .middleClickWithheld {
-                Text(Self.withheld)
+                Text(Self.withheldMessage)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8)
@@ -52,8 +52,8 @@ struct FinishStep: View {
                 .background(.quinary, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text(Self.staysInTheMenuBar)
-                Text(Self.comeBack)
+                Text(Self.menuBarTitle)
+                Text(Self.menuBarCaption)
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }
@@ -64,10 +64,9 @@ struct FinishStep: View {
 
     /// The step's one setting, in a box as System Settings draws a switch. Off on a first launch.
     private var openAtLogin: some View {
-        OpenAtLoginSwitch(reason: Self.openAtLoginReason)
+        OpenAtLoginSwitch(why: Self.openAtLoginWhy)
             .toggleStyle(.switch)
-            .padding(12)
-            .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .onboardingBox()
     }
 
     // MARK: - Copy
@@ -126,7 +125,7 @@ struct FinishStep: View {
         }
     }
 
-    private static let withheld = String(
+    private static let withheldMessage = String(
         localized: "Middle click works once Look up is off three fingers.",
         comment: """
             A second paragraph at the end of onboarding, when middle click is on a three-finger \
@@ -134,21 +133,21 @@ struct FinishStep: View {
             Settings › Trackpad names the option.
             """)
 
-    private static let staysInTheMenuBar = String(
+    private static let menuBarTitle = String(
         localized: "\(Bundle.main.name) stays in the menu bar",
         comment: """
             At the end of onboarding, beside a picture of the app's menu bar icon: the app has no Dock \
             icon and keeps running when its window closes. %@ is the app's name.
             """)
 
-    private static let comeBack = String(
+    private static let menuBarCaption = String(
         localized: "Click it there, or open \(Bundle.main.name) again, to come back here.",
         comment: """
             Under "%@ stays in the menu bar" at the end of onboarding; "it" is the menu bar \
             icon. Opening the app again is the second way because macOS can hide menu bar icons. %@ is the app's name.
             """)
 
-    private static let openAtLoginReason = String(
+    private static let openAtLoginWhy = String(
         localized: "So your gestures keep working after a restart.",
         comment: """
             Under the Open at Login switch at the end of onboarding: why somebody would want it.

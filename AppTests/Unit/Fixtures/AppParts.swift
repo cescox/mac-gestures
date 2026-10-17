@@ -1,14 +1,15 @@
 import Clocks
 import Foundation
-import Recordings
 
 /// The app as a launch builds it, over domains and stand-ins of the test's own; `remove()` when the
-/// test ends. The permission is a switch the test moves, `Listening`'s retry runs on a clock nobody
-/// winds, no event tap is created, and the log writes nowhere.
+/// test ends. The permission is a switch the test moves, the clocks are the test's, no event tap
+/// is created, and the debug tools are absent unless handed in.
 @MainActor final class AppParts {
     let domains: Domains
     let assembly: Assembly
     let permissionSwitch: PermissionSwitch
+    let posting = PostingRecorder()
+    let deadlines = HandWoundClock()
 
     var listening: Listening { assembly.listening }
     var settingsStore: SettingsStore { assembly.settingsStore }
@@ -21,7 +22,7 @@ import Recordings
 
     init(
         domains: Domains = Domains(), allowed: Bool = true, isOn: Bool = true,
-        recording: Recording.Writer? = nil, summary: DebugSummary? = nil
+        debugTools: DebugTools? = nil
     ) {
         self.domains = domains
         domains.app.defaults.set(isOn, forKey: "isOn")
@@ -34,11 +35,10 @@ import Recordings
             startTaps: { _ in true },
             stopTaps: { _ in },
             retryClock: HandWoundClock(),
+            deadlineClock: deadlines,
             bringToFront: { fronts.value += 1 },
-            log: DebugLog { _ in },
-            recording: recording,
-            summary: summary,
-            marker: nil))
+            posting: posting,
+            debugTools: debugTools))
     }
 
     /// A window over the app's objects at a first launch's size. The saved frame is forgotten

@@ -20,7 +20,6 @@ struct NumberedSteps: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onboardingBox()
     }
 }

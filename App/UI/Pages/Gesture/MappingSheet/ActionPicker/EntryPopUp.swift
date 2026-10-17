@@ -53,7 +53,7 @@ final class EntryPopUp: NSPopUpButton {
     }
 
     /// Taken once, by `KeyboardFocus`'s rule.
-    var pickedWith: Input? {
+    var pickedWith: PointerOrKeyboard? {
         get { focus.asked }
         set {
             focus.asked = newValue
