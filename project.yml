@@ -17,6 +17,18 @@ packages:
   Engine:
     path: .
 
+# Three builds. Debug is for working on the app and Release is what ships. Dogfood is the copy
+# a developer leaves running all day: optimised like Release, with the debug tools still in.
+#
+# The app is resident and reads every touch frame, so the cost of the build left running is the
+# cost lived with, and an unoptimised one pays for every frame several times over. Release
+# compiles the debug tools out, Record Touches included, and those are why a developer runs a
+# build all day at all. `scripts/build.sh --dogfood` builds it and installs it.
+configs:
+  Debug: debug
+  Dogfood: release
+  Release: release
+
 # What the app and both test bundles share: one toolchain, one signing identity, and no
 # Info.plist kept as a file anywhere.
 #
@@ -40,6 +52,10 @@ settings:
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: NUZL9U3W4L
     GENERATE_INFOPLIST_FILE: YES
+  configs:
+    # What every `#if DEBUG` in App/ reads, so Dogfood keeps the debug tools Release drops.
+    Dogfood:
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
 
 targets:
   App:

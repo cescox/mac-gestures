@@ -5,8 +5,10 @@
 # signature binds to a certificate rather than to a hash. A hash-bound signature costs a
 # fresh Accessibility grant on every rebuild.
 #
-#   ./scripts/build.sh          build and check
-#   ./scripts/build.sh --run    the same, then launch it and stream what it reports
+#   ./scripts/build.sh            build Debug and check
+#   ./scripts/build.sh --run      the same, then launch it and stream what it reports
+#   ./scripts/build.sh --dogfood  build Dogfood and check, then install it in /Applications
+#                                 in place of every copy running
 #
 # The engine is not built here. `swift test` builds and scores it without Xcode, a window
 # or a trackpad, which is the point of keeping it in a package.
@@ -18,7 +20,26 @@ cd "$(dirname "$0")/.."
 SCHEME="App"
 # The product is named once, in project.yml, and read from there.
 PRODUCT="$(sed -n 's/^ *APP_NAME: *//p' project.yml)"
-APP=".build/xcode/Build/Products/Debug/${PRODUCT}.app"
+# Dogfood is the build left running all day; project.yml says why it is not Debug.
+CONFIGURATION="Debug"
+if [ "${1:-}" = "--dogfood" ]; then CONFIGURATION="Dogfood"; fi
+APP=".build/xcode/Build/Products/${CONFIGURATION}/${PRODUCT}.app"
+
+# Quits every running copy of the app, whichever build it is, and returns once each has gone.
+# Two running at once would both act on every gesture, and launching into one still quitting gets
+# it reactivated instead of the new one started. Matched by the bundle's executable path and
+# stopped by pid, never by name, since a name match can reach processes that are not this app.
+# Forced after a few seconds, so a copy that will not quit cannot hang the script.
+quit_running_copies() {
+    local pids
+    pids="$(pgrep -f "/${PRODUCT}.app/Contents/MacOS/${PRODUCT}\$" || true)"
+    for pid in $pids; do kill "$pid"; done
+    for pid in $pids; do
+        for _ in $(seq 50); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+        if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid"; fi
+        while kill -0 "$pid" 2>/dev/null; do sleep 0.1; done
+    done
+}
 
 # ── Build ─────────────────────────────────────────────────────────────────────
 
@@ -34,7 +55,7 @@ if [ ! -d "${SCHEME}.xcodeproj" ] || [ project.yml -nt "${SCHEME}.xcodeproj/proj
 fi
 
 xcodebuild -project "${SCHEME}.xcodeproj" -scheme "$SCHEME" \
-    -configuration Debug -derivedDataPath .build/xcode -quiet build
+    -configuration "$CONFIGURATION" -derivedDataPath .build/xcode -quiet build
 
 # Mandatory after a build, not tidiness: macOS keys its icon cache on the bundle, and a
 # rebuild that changes only the icon does not always move that key. The Dock and Finder
@@ -94,12 +115,21 @@ echo "If the grant looks stuck after a re-sign:  tccutil reset All ${BUNDLE_ID}"
 # ── Run ───────────────────────────────────────────────────────────────────────
 
 if [ "${1:-}" = "--run" ]; then
-    # Waited for, not just asked: `killall` is an async SIGTERM, and launching into a
-    # still-dying instance gets the old one reactivated instead of the new one started.
-    killall "$PRODUCT" 2>/dev/null || true
-    while pgrep -qx "$PRODUCT"; do sleep 0.1; done
+    quit_running_copies
     open "$APP"
     echo
     echo "Streaming. Put a hand on the trackpad; ⌃C to stop."
     /usr/bin/log stream --predicate "subsystem == \"${BUNDLE_ID}\"" --style compact
+fi
+
+# ── Install ───────────────────────────────────────────────────────────────────
+
+if [ "${1:-}" = "--dogfood" ]; then
+    INSTALLED="/Applications/${PRODUCT}.app"
+    quit_running_copies
+    rm -rf "$INSTALLED"
+    ditto "$APP" "$INSTALLED"
+    open "$INSTALLED"
+    echo
+    echo "Installed and launched ${INSTALLED}"
 fi
