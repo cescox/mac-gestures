@@ -1,8 +1,9 @@
 import Foundation
 
-/// What is on the trackpads as the engine believes it: every contact it keeps, and when each stroke
-/// is final. It decides what the fingers did; the recogniser decides what that means. Every write
-/// to a contact is here or in the press it keeps; `Grouping` only reads.
+/// The contacts on the trackpads as the engine sees them, down or lifted and not yet settled,
+/// and when each stroke is final. It decides what the fingers did; the recogniser decides what
+/// that means. Every write to a contact happens here or in the `HeldPress` it keeps. A contact
+/// whose lift is never reported never ends: a stream that falls silent leaves nothing to clear.
 struct Glass {
     /// A touch reported gone and back within this is one contact, not two. A fact about the
     /// hardware, not a setting.
@@ -23,10 +24,16 @@ struct Glass {
     /// it never landed.
     static let frame: TimeInterval = 0.001
 
-    private(set) var thresholds: Thresholds
+    private(set) var thresholds: Thresholds {
+        didSet { keptGrouping = nil }
+    }
 
     /// Every contact in play: down, or lifted and not yet in a settled stroke.
-    private var contacts: [Contact] = []
+    private var contacts: [Contact] = [] {
+        didSet { keptGrouping = nil }
+    }
+
+    private var keptGrouping: Grouping?
 
     /// A trackpad that left: when, and which trackpads have reported since.
     private var departure: (at: Instant, reported: Set<TrackpadNumber>)?
@@ -154,11 +161,12 @@ struct Glass {
             guard case let .lifted(at) = contact.state else { return nil }
             return at
         }
+        // A hand that left in a gap sends no next report: let go here, or its move never ends.
         if let gap = present.compactMap(\.gap).min() {
             return (gap, min(lifts.min() ?? gap, gap))
         }
         guard let first = lifts.min() else { return nil }
-        if lifts.count == present.count, present.count > 1, !grouped().mayComeBack(present) {
+        if lifts.count == present.count, present.count > 1, !grouping.mayComeBack(present) {
             return (lifts.max()!, first)
         }
         return (first + Self.dropoutInterval, first)
@@ -198,7 +206,12 @@ struct Glass {
         forgetWhatCameBackAfterAGap(samples)
         lift(whatIsMissingFrom: samples, at: now)
         forgetTouchesReportedAgain(at: now)
-        heldPress?.follow(samples, from: reported, in: &contacts, at: now, drift: thresholds.drift)
+        // Taken out while it writes: the contacts' `didSet` cannot run inside a write to the press.
+        if var press = heldPress {
+            press.follow(samples, from: reported, in: &contacts, at: now, drift: thresholds.drift)
+            heldPress = press
+        }
+        // After the whole report, so a finger landing in it can be what hid a contact.
         noteWhatWasHidden(at: now)
         noteWhatWasUncovered(at: now, on: Set(samples.map(\.trackpad)))
         let strokes = noteWhatCrossed(at: now)
@@ -425,10 +438,16 @@ struct Glass {
 
     // MARK: - What is on the glass
 
-    /// The contacts grouped as they stand now, built afresh for every question. Never kept: a kept
-    /// grouping goes stale on any write to a contact.
-    private func grouped() -> Grouping {
-        Grouping(of: contacts, by: thresholds)
+    /// The contacts grouped as they stand, kept until the next write. Never stale while a
+    /// grouping is built from the contacts and thresholds alone, whose `didSet` drops it.
+    private mutating func grouped() -> Grouping {
+        let grouping = self.grouping
+        keptGrouping = grouping
+        return grouping
+    }
+
+    private var grouping: Grouping {
+        keptGrouping ?? Grouping(of: contacts, by: thresholds)
     }
 
     private func present(at now: Instant, in grouping: Grouping) -> [Stroke] {

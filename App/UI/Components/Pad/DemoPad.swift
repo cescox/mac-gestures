@@ -19,6 +19,7 @@ struct DemoPad: View {
     /// there.
     @State private var dots: [Pad.Dot] = []
     @State private var acknowledgements: [Pad.Acknowledgement] = []
+    @State private var isOutOfSight = false
 
     /// How long a new performance waits, while something is shown. A pointer crossing rows asks at
     /// every row; each ask restarts the wait, so the hand changes once, when the pointer settles.
@@ -54,8 +55,9 @@ struct DemoPad: View {
             // A handle for UI tests; the name changes with the gesture. Safe here because the pad
             // is one element: an identifier on a SwiftUI view renames every descendant leaf.
             .accessibilityIdentifier("demoPad")
-            .task(id: Playing(performance: demo.performance, isPaused: isPaused)) {
-                guard !isPaused else {
+            .onWindowVisibilityChange { isOutOfSight = !$0 }
+            .task(id: Playing(performance: demo.performance, isPaused: isPaused || isOutOfSight)) {
+                guard !isPaused, !isOutOfSight else {
                     dots = []
                     acknowledgements = []
                     return

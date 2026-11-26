@@ -57,9 +57,33 @@ import Testing
         #expect(isFreed { app.newWindow() })
     }
 
-    /// The one test that puts a window on screen: a sheet cannot be raised over one that is not.
-    /// Awaited rather than pumped: the sheet ends on the next turn of the main actor, which
-    /// cannot run inside this one.
+    /// AppKit keeps the last key window until another becomes key, and a window kept with its
+    /// content goes on laying out the pad. The test plays AppKit's part by holding the window. On
+    /// screen, because a close posts nothing for a window that never was.
+    @Test func aClosedWindowLetsGoOfItsContentWhileTheWindowIsHeld() async throws {
+        let app = AppParts()
+        defer { app.remove() }
+        var held: NSWindow?
+        weak var content: NSViewController?
+        var hadContent = false
+
+        autoreleasepool {
+            let shown = app.newWindow()
+            held = shown.window
+            content = shown.window?.contentViewController
+            hadContent = content != nil
+            shown.window?.orderFront(nil)
+            shown.window?.close()
+        }
+        try #require(hadContent)
+
+        #expect(await eventually { content == nil })
+        withExtendedLifetime(held) {}
+    }
+
+    /// On screen, because a sheet cannot be raised over a window that is not; it closes it before
+    /// it ends. Awaited rather than pumped: the sheet ends on the next turn of the main actor,
+    /// which cannot run inside this one.
     @Test func aWindowThatShowedOnboardingIsFreedWithItsSheetOnceOnboardingEnds() async throws {
         let app = AppParts()
         defer { app.remove() }

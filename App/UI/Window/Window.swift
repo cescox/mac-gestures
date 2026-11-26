@@ -129,11 +129,15 @@ final class Window: NSWindowController {
 
 extension Window: NSWindowDelegate {
     /// A close ends this object. Reported on the next run-loop turn, not inline, or it would be
-    /// freed while AppKit is still inside the close. The app returns to its resting policy: the
-    /// Dock icon belongs to the window.
+    /// freed while AppKit is still inside the close; the window is emptied then too, as AppKit
+    /// keeps the last key window, which would go on laying out the pad unseen.
     func windowWillClose(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
-        DispatchQueue.main.async { [whenClosed] in whenClosed() }
+        DispatchQueue.main.async { [whenClosed, window] in
+            window?.contentViewController = nil
+            window?.toolbar = nil
+            whenClosed()
+        }
     }
 }
 

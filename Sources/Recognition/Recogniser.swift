@@ -39,11 +39,12 @@ public struct Recogniser {
         return lasting.step(following: glass, at: now)
     }
 
-    /// Moves time on to `time` and answers with everything that fell due by then. Early or twice is
-    /// harmless.
+    /// Calling early or twice is harmless.
     public mutating func advance(to time: Instant) -> [GestureEvent] {
         let now = noEarlierThanLatest(time)
-        return everythingOwed(by: now)
+        let owed = everythingOwed(by: now)
+        // Then the glass is brought to now: it settles nothing, but publishes as of this call.
+        return glass.now == now ? owed : owed + settle(by: now)
     }
 
     /// Ends every move under way: its crossing was judged by the old drift.
@@ -61,15 +62,15 @@ public struct Recogniser {
 
     // MARK: - The order of gesture events
 
-    /// Settles every deadline due by `now`, one at a time, then brings the glass to `now` if it is
-    /// not there. A loop, not one pass: settling can create the next deadline. A glass already at
-    /// `now` is left alone, or it would publish again what it just published.
+    /// A loop: settling a tap starts a count that a long silence may already have run out. Leaves
+    /// the glass where the last deadline put it: bringing it on to `now` only republishes it, work
+    /// the next read repeats at once.
     private mutating func everythingOwed(by now: Instant) -> [GestureEvent] {
         var events: [GestureEvent] = []
         while let due = deadline, due <= now {
             events += settle(by: due)
         }
-        return glass.now == now ? events : events + settle(by: now)
+        return events
     }
 
     /// Moves end first, while the glass still keeps their fingers.

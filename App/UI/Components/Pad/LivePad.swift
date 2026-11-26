@@ -12,13 +12,39 @@ struct LivePad: View {
     @Environment(TrackpadMonitor.self) private var monitor
     @Environment(GestureHistory.self) private var history
 
+    /// What the pad showed as its window went out of sight, or nil. Held so a pad nobody sees
+    /// observes nothing.
+    @State private var held: Shown?
+
     var body: some View {
+        let shown = held ?? current
         Pad(
+            dots: shown.dots, acknowledgements: shown.acknowledgements, palmGuard: palmGuard,
+            glass: glass)
+            .onWindowVisibilityChange { isVisible in
+                if !isVisible {
+                    held = held ?? current
+                } else if held != nil {
+                    // Back in sight, the pad shows the glass as it is now; what moved meanwhile is
+                    // not replayed.
+                    var now = Transaction()
+                    now.disablesAnimations = true
+                    withTransaction(now) { held = nil }
+                }
+            }
+    }
+
+    private struct Shown {
+        let dots: [Pad.Dot]
+        let acknowledgements: [Pad.Acknowledgement]
+    }
+
+    private var current: Shown {
+        Shown(
             dots: Self.dots(monitor.strokes, date: monitor.date(of:)),
             acknowledgements: history.recent.compactMap { event, heard in
                 Self.acknowledgement(of: event, heard: heard, lastLanding: monitor.lastLanding(on:))
-            },
-            palmGuard: palmGuard, glass: glass)
+            })
     }
 
     // MARK: - What is on the glass
