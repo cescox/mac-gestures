@@ -82,6 +82,10 @@ final class TrackpadSensor {
         guard let bridged = NSEvent(cgEvent: event) else { return }
         let reported = bridged.allTouches()
         guard !reported.isEmpty else { return }
+        if !Self.keepsTrackpadsListed, let device = reported.first?.device as? NSObject {
+            Self.keepTrackpadsListed(classOf: device)
+            Self.keepsTrackpadsListed = true
+        }
 
         let touches = reported.compactMap { touch in
             Touch(touch, on: Self.trackpad(of: touch.device as? NSObject))
@@ -99,5 +103,22 @@ final class TrackpadSensor {
     /// object for the same device.
     static func trackpad(of device: NSObject?) -> NSObject {
         device ?? unattributed
+    }
+
+    /// The system's notice that a trackpad was removed, on which AppKit forgets it.
+    static let trackpadRemoved = Notification.Name("com.apple.MultitouchSupport.HID.DeviceRemoved")
+
+    /// Whether AppKit has been taken off `trackpadRemoved`, once per process.
+    private static var keepsTrackpadsListed = false
+
+    /// Stops AppKit forgetting a trackpad the system says was removed. Without it a wake can
+    /// leave the app deaf: macOS can announce a trackpad added then removed under one id, and
+    /// AppKit drops the live one for good. Done at the first touch, when AppKit has subscribed.
+    static func keepTrackpadsListed(
+        classOf device: NSObject, on notices: NotificationCenter = DistributedNotificationCenter.default()
+    ) {
+        // Only the removal: a trackpad that really leaves stays listed, and on its return
+        // the notice that it was added finds it there.
+        notices.removeObserver(type(of: device) as AnyObject, name: trackpadRemoved, object: nil)
     }
 }

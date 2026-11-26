@@ -78,4 +78,29 @@ import Recognition
         CGEvent(
             mouseEventSource: nil, mouseType: type, mouseCursorPosition: .zero, mouseButton: button)
     }
+
+    /// A trackpad the system says was removed stays in AppKit's list: the class is taken off the
+    /// removal notice alone, and the notice of one added still reaches it.
+    @Test func aTouchDevicesClassIsTakenOffTheRemovalNoticeAlone() {
+        let notices = NotificationCenter()
+        let added = Notification.Name("com.apple.MultitouchSupport.HID.DeviceAdded")
+        Listing.heard = []
+        notices.addObserver(
+            Listing.self, selector: #selector(Listing.removed(_:)), name: TrackpadSensor.trackpadRemoved,
+            object: nil)
+        notices.addObserver(Listing.self, selector: #selector(Listing.added(_:)), name: added, object: nil)
+
+        TrackpadSensor.keepTrackpadsListed(classOf: Listing(), on: notices)
+        notices.post(name: TrackpadSensor.trackpadRemoved, object: nil)
+        notices.post(name: added, object: nil)
+
+        #expect(Listing.heard == ["added"])
+    }
+}
+
+/// Its class, not any one device, hears the notices, as AppKit's does.
+private final class Listing: NSObject {
+    nonisolated(unsafe) static var heard: [String] = []
+    @objc static func added(_ notice: Notification) { heard.append("added") }
+    @objc static func removed(_ notice: Notification) { heard.append("removed") }
 }

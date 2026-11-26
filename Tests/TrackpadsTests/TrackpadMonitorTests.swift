@@ -1,3 +1,4 @@
+import AppKit
 import Clocks
 import Foundation
 import Testing
@@ -445,6 +446,32 @@ private func tap(
 
         #expect(placed == [500, 501])
         #expect(monitor.date(of: 501) == first)
+    }
+
+    /// The stream's clock stops while the Mac sleeps and the reader's runs on: converted through
+    /// the pair, a trackpad disconnecting on waking would land a night ahead, and the engine would
+    /// read every later report at that instant.
+    @Test func anUnstampedEventAfterASleepIsPlacedNoLaterThanTheStream() {
+        var now = Date(timeIntervalSinceReferenceDate: 0)
+        var placed: [Instant] = []
+        var passedOn: [GestureEvent] = []
+        let timer = HandWoundClock()
+        let workspace = NotificationCenter()
+        let monitor = TrackpadMonitor(
+            thresholds: Thresholds(), clock: timer, now: { now }, workspace: workspace,
+            watch: { _, time in placed.append(time) }, onGestureEvent: { passedOn.append($0) }
+        )
+
+        monitor.hear(.touches([]), at: 500)
+        workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+        now += 12 * 60 * 60
+        monitor.hear(.disconnected, at: nil)
+        tap(1, at: 501, through: monitor)
+        while timer.setFor != nil { timer.fire() }
+
+        #expect(placed.prefix(2) == [500, 500])
+        #expect(passedOn.tapped.map(\.fingers) == [1])
+        #expect(passedOn.allSatisfy { $0.at < 502 })
     }
 
     @Test func anInstantBeforeAnyReadCrossesToNow() {

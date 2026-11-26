@@ -1,3 +1,4 @@
+import AppKit
 import Clocks
 import Foundation
 import Observation
@@ -19,9 +20,14 @@ public final class TrackpadMonitor {
     @ObservationIgnored private let onGestureEvent: (GestureEvent) -> Void
     @ObservationIgnored private let watch: (TrackpadEvent?, Instant) -> Void
 
-    /// The stream's clock read beside the reader's, at one read; kept while the two clocks agree
-    /// with it.
+    /// Kept while the two clocks agree with it, and dropped as the Mac goes to sleep.
     @ObservationIgnored private var anchor: Anchor?
+
+    /// Where an unstamped event is placed after a sleep, until the stream stamps another.
+    @ObservationIgnored private var lastStamped: Instant?
+
+    /// The sleep observer, and the centre to take it off again.
+    @ObservationIgnored private var sleeps: (token: NSObjectProtocol, at: NotificationCenter)?
 
     /// Whether the filter took the press under way from macOS; a claimed click is the app's only
     /// then. Stored at the press, never read off the release: a tap re-enabled mid-press hands the
@@ -36,12 +42,13 @@ public final class TrackpadMonitor {
 
     /// No default for `thresholds`: an engine judging by values nobody chose cannot be built.
     ///
-    /// `watch` is told after every read, with the event (nil for a deadline) and its instant: after
-    /// the engine has read and before any gesture event is passed on.
+    /// `watch` is told after every read, with the event (nil for a deadline) and its instant:
+    /// after the engine has read and before any gesture event is passed on.
     public init(
         thresholds: Thresholds,
         clock: Scheduling,
         now: @escaping @MainActor () -> Date = { Date() },
+        workspace: NotificationCenter = NSWorkspace.shared.notificationCenter,
         watch: @escaping (TrackpadEvent?, Instant) -> Void = { _, _ in },
         onGestureEvent: @escaping (GestureEvent) -> Void
     ) {
@@ -54,6 +61,17 @@ public final class TrackpadMonitor {
             self?.hear(said, at: time, taken: false)
         }
         self.filter = EventFilter { [weak self] said, time in self?.hear(said, at: time, taken: true) }
+        // No queue: told on the posting thread, which for the workspace is the main one.
+        let token = workspace.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.anchor = nil }
+        }
+        self.sleeps = (token, workspace)
+    }
+
+    isolated deinit {
+        if let sleeps { sleeps.at.removeObserver(sleeps.token) }
     }
 
     /// Starts both taps or neither: a sensor without its filter would let a bound swipe scroll
@@ -99,8 +117,10 @@ public final class TrackpadMonitor {
     // MARK: - The funnel
 
     /// What the stream said, placed on its clock and read. `taken` is true for what the filter
-    /// tells. Only a stamped instant moves the anchor; an unstamped event is placed through it, or
-    /// at the stream's own zero before the first stamped one.
+    /// tells: a press it took, and that press's release.
+    ///
+    /// Never place an event ahead of the stream: the engine never lets time run backwards, so
+    /// every later report would read at that instant.
     func hear(_ said: TrackpadEvent, at stamped: Instant?, taken: Bool = false) {
         if case .pressed = said { pressIsTaken = taken }
         let time: Instant
@@ -110,6 +130,7 @@ public final class TrackpadMonitor {
                 anchor = Anchor(instant: stamped, date: now)
             }
             time = stamped
+            lastStamped = stamped
         } else {
             time = currentInstant
         }
@@ -127,10 +148,10 @@ public final class TrackpadMonitor {
         passOn(concluded)
     }
 
-    /// Now on the stream's clock, through the anchor; the stream's own zero before the first
-    /// stamped event.
+    /// Now on the stream's clock, through the anchor; failing that the last stamped instant, then
+    /// zero.
     private var currentInstant: Instant {
-        anchor?.instant(of: now()) ?? Instant(0)
+        anchor?.instant(of: now()) ?? lastStamped ?? Instant(0)
     }
 
     /// Follows every change to the engine, before anything is passed on.
