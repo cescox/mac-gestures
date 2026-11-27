@@ -73,19 +73,6 @@ import Testing
         #expect(Self.title(of: button).string == "Share…")
     }
 
-    /// The cell draws the title from its own paragraph style, so that is where the rule lives.
-    @Test func aCappedControlCutsALongNameInTheMiddle() {
-        func cut(_ button: EntryPopUp) -> NSLineBreakMode? {
-            let title = Self.title(of: button)
-            return (title.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle)?.lineBreakMode
-        }
-        let button = Self.button()
-        #expect(cut(button) != .byTruncatingMiddle)
-
-        button.isCapped = true
-        #expect(cut(button) == .byTruncatingMiddle)
-    }
-
     @Test func theTitleKeepsTheIconWhenItDropsTheEllipsis() {
         var globe = ActionPicker.Entry(id: "openURL", name: "Open URL…", keycap: nil)
         globe.icon = .symbol("globe")
@@ -105,8 +92,8 @@ import Testing
         #expect(Self.list(of: button).items.filter { $0.representedObject is String }.allSatisfy { $0.state == .off })
     }
 
-    /// AppKit draws a title only for an item it has selected, so the prompt stands on an item of
-    /// its own, which the list never shows.
+    /// VoiceOver says nothing when no item is selected, so the prompt stands on an item of its own,
+    /// which the list never shows.
     @Test func aSelectionNoEntryCarriesDrawsThePrompt() {
         let button = Self.button()
         button.prompt = "Choose…"
@@ -117,8 +104,8 @@ import Testing
         #expect(button.selectedItem?.accessibilityLabel() == "Choose…")
     }
 
-    /// AppKit skips the title of a hidden selected item when it draws from the list. Read from the
-    /// drawing: the title's part of the control has ink in it.
+    /// AppKit skips the title of a hidden selected item when it draws from the list, which once
+    /// drew an empty bezel. Read from the drawing: the title's part of the control has ink in it.
     @Test func thePromptIsDrawn() throws {
         let button = Self.button()
         button.prompt = "Choose…"
@@ -131,21 +118,20 @@ import Testing
         #expect(prompt > 0, "the prompt was not drawn")
     }
 
-    /// AppKit hands the cell a frame for the chosen item's own title, and after a pick it fell
-    /// short: *Cut ⌘X* drawn as *Cut…*. Read from the drawing: the ink reaches as far right as the
-    /// title's width says.
+    /// A frame measured for the list item's own title once fell short of the closed control's,
+    /// drawing *Cut ⌘X* as *Cut…*. Read from the drawing, against a stock pop-up showing the same
+    /// title.
     @Test func aPickedTitleIsDrawnWhole() throws {
         let button = Self.button()
         button.prompt = "Choose…"
         button.show("")
         let pasteAsText = try #require(PickerFixture.item("paste-text", in: Self.list(of: button)))
         button.entries.picked(pasteAsText)
+        let stock = NSPopUpButton(frame: .zero, pullsDown: false)
+        stock.addItem(withTitle: "")
+        stock.lastItem?.attributedTitle = Self.title(of: button)
 
-        // Within the keycap's own inset, since its tile is faint at the edge; a truncated title
-        // falls short by a keycap's width and more.
-        let drawnTo = try Self.inkReach(of: button)
-        let wanted = EntryPopUp.TitleCell.titleInsets.left + Self.title(of: button).size().width
-        #expect(drawnTo >= wanted - 8, "the title stops at \(drawnTo) of \(wanted)")
+        #expect(try Self.inkReach(of: button) == (try Self.inkReach(of: stock)))
     }
 
     /// The width is measured once per title, so whatever changes the title must measure it again.
@@ -292,11 +278,14 @@ import Testing
         #expect(keyed == plain)
     }
 
-    @Test func itIsAsWideAsItsTitleAndTheInsets() {
-        let button = Self.button()
-        let insets = EntryPopUp.TitleCell.titleInsets
-        #expect(button.intrinsicContentSize.width
-                == insets.left + insets.right + ceil(Self.title(of: button).size().width))
+    @Test func itIsAsWideAsAStockPopUpShowingItsTitle() {
+        let button = Self.button([ActionPicker.Group(title: nil, entries: PickerFixture.groups.flatMap(\.entries))])
+        button.show("copy")
+        let stock = NSPopUpButton(frame: .zero, pullsDown: false)
+        stock.addItem(withTitle: "")
+        stock.lastItem?.attributedTitle = Self.title(of: button)
+
+        #expect(button.intrinsicContentSize.width == stock.intrinsicContentSize.width)
     }
 
     /// So the list AppKit opens over the control lines its chosen entry up with it.
@@ -334,15 +323,15 @@ import Testing
 
     private static func inkInTitle(of button: EntryPopUp) throws -> Int {
         let drawn = try Drawn(button)
-        let title = Int(8 * drawn.scale)..<Int((button.frame.maxX - EntryPopUp.TitleCell.chrome + 8) * drawn.scale)
+        let title = Int(8 * drawn.scale)..<Int((button.frame.maxX - Self.chrome + 8) * drawn.scale)
         return title.reduce(0) { count, x in
             count + drawn.rows.filter { y in drawn.isInk(x: x, y: y) }.count
         }
     }
 
-    private static func inkReach(of button: EntryPopUp) throws -> CGFloat {
+    private static func inkReach(of button: NSPopUpButton) throws -> CGFloat {
         let drawn = try Drawn(button)
-        let columns = 0..<Int((button.frame.maxX - EntryPopUp.TitleCell.titleInsets.right) * drawn.scale)
+        let columns = 0..<Int((button.frame.maxX - Self.chrome / 2) * drawn.scale)
         let inked = columns.filter { x in
             drawn.rows.contains { y in drawn.isInk(x: x, y: y, deeperThan: 0.3) }
         }
@@ -391,8 +380,14 @@ import Testing
     }
 
     private static func title(of button: EntryPopUp) -> NSAttributedString {
-        (button.cell as? EntryPopUp.TitleCell)?.shownTitle ?? NSAttributedString()
+        (button.cell as? NSPopUpButtonCell)?.menuItem?.attributedTitle ?? NSAttributedString()
     }
+
+    private static let chrome: CGFloat = {
+        let stock = NSPopUpButton(frame: .zero, pullsDown: false)
+        stock.addItem(withTitle: "Aa")
+        return stock.intrinsicContentSize.width - ceil(stock.attributedTitle.size().width)
+    }()
 
     private static func chosen(in button: EntryPopUp) -> String? {
         button.selectedItem?.representedObject as? String

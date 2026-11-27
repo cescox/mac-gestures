@@ -6,7 +6,8 @@ import Testing
     // MARK: - Keyboard traversal
 
     /// The loop the window walks takes toolbar items in after the content, but not a titlebar
-    /// accessory, so a switch placed as one is never reached from the keyboard.
+    /// accessory. Walked a step at a time, not by posting Tab: a window in a test is never key, and
+    /// one that is not key leaves Tab from a control unanswered.
     @Test func theSwitchIsOnTabsPath() throws {
         let app = AppParts()
         defer { app.remove() }
@@ -20,7 +21,7 @@ import Testing
         window.makeFirstResponder(start)
         var reached = false
         for _ in 0..<40 where !reached {
-            window.sendEvent(Self.tab(in: window))
+            window.selectNextKeyView(nil)
             reached = window.firstResponder === toolbarSwitch
         }
         #expect(reached)
@@ -116,9 +117,5 @@ import Testing
 
     private static func settle() {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.3))
-    }
-
-    private static func tab(in window: NSWindow) -> NSEvent {
-        .keyPress(48, typing: "\t", holding: [], in: window)
     }
 }

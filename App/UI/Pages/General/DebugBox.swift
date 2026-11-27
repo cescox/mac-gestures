@@ -2,8 +2,9 @@ import AppKit
 import Recordings
 import SwiftUI
 
-/// General's debug section: scaffolding that a release build does not show, heading included. Its
-/// strings are `verbatim` literals: a bare string given to `Text`, `Toggle` or `Button` is
+/// General's debug section: scaffolding that a release build does not show, heading included.
+///
+/// Its strings are `verbatim` literals: a bare string given to `Text`, `Toggle` or `Button` is
 /// extracted into the string catalog, and no translator should see a build nobody ships.
 struct DebugBox: View {
     @Environment(SettingsStore.self) private var settingsStore
@@ -14,21 +15,14 @@ struct DebugBox: View {
 
     var body: some View {
         if let debugTools {
-            Form {
-                Section {
-                    debugLogging
-                    if let recording = debugTools.recording {
-                        recordingTouches(recording)
-                    }
-                } header: {
-                    // A literal: the heading of scaffolding.
-                    Text(verbatim: "Debug")
+            Section {
+                debugLogging
+                if let recording = debugTools.recording {
+                    recordingTouches(recording)
                 }
+            } header: {
+                Text(verbatim: "Debug")
             }
-            .boxed()
-            // Gives back the space `boxed()` takes: a grouped form still paints its background
-            // there, over the trackpads' names.
-            .scenePadding(.top)
             .onAppearOrActivate {
                 bytes = debugTools.recording?.bytes() ?? 0
             }

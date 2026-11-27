@@ -215,20 +215,20 @@ import Testing
         #expect(taken == KeyCombination(key: Self.tab, modifiers: []))
     }
 
-    /// Tab on a focused recorder that is not listening goes up to the window, which walks the key
-    /// view loop. Only Space is answered unasked.
-    @Test func tabOnAFocusedRecorderThatIsNotListeningMovesTheFocusOn() {
+    /// Read where the key goes rather than where the focus lands: a window in a test is never key,
+    /// and a window that is not key leaves Tab from a control unanswered.
+    @Test func tabOnAFocusedRecorderThatIsNotListeningGoesUpToTheWindow() {
         let (window, field) = aFieldInAWindow()
-        let after = NSTextField(string: "after")
-        window.contentView?.addSubview(after)
-        field.nextKeyView = after
+        let above = KeysPassedUp()
+        above.nextResponder = field.nextResponder
+        field.nextResponder = above
         var taken: KeyCombination?
         field.recorded = { taken = $0 }
 
         window.makeFirstResponder(field)
-        window.sendEvent(NSEvent.keyPress(Self.tab, typing: "\t", in: window))
+        field.keyDown(with: NSEvent.keyPress(Self.tab, typing: "\t", in: window))
 
-        #expect((window.firstResponder as? NSTextView)?.delegate === after)
+        #expect(above.keys == [Self.tab])
         #expect(taken == nil)
     }
 
@@ -367,6 +367,15 @@ import Testing
     private static func click(_ field: KeyCombinationRecorder.Field, in window: NSWindow) {
         if field.needsPanelToBecomeKey { window.makeFirstResponder(field) }
         field.mouseDown(with: click)
+    }
+
+    private final class KeysPassedUp: NSResponder {
+        var keys: [CGKeyCode] = []
+
+        override func keyDown(with event: NSEvent) {
+            keys.append(event.keyCode)
+            super.keyDown(with: event)
+        }
     }
 
     private func aFieldInAWindow() -> (NSWindow, KeyCombinationRecorder.Field) {

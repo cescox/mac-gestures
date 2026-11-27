@@ -1,56 +1,59 @@
 import SwiftUI
 
-/// A page: what is pinned at the top, and the content that scrolls under it. The page owns the one
-/// scroller; what is pinned is its top inset, not a view above it, or the titlebar draws a rule
-/// across the pane. Every distance is the scene padding.
-struct PageLayout<Pinned: View, Content: View>: View {
+/// A page: one grouped form, with what is pinned above it. The pinned view sits in a scroller
+/// that never scrolls: macOS keeps the toolbar clear over a scroller and shows its band only
+/// while the pointer is on it. An empty grouped form is the ground, so the pinned block matches
+/// the form's colour on any macOS. With nothing pinned the form's top margin is taken back.
+struct PageLayout<Pinned: View, Sections: View>: View {
     private let pinned: Pinned?
-    private let content: Content
+    private let sections: Sections
 
-    init(@ViewBuilder pinned: () -> Pinned, @ViewBuilder content: () -> Content) {
+    init(@ViewBuilder pinned: () -> Pinned, @ViewBuilder sections: () -> Sections) {
         self.pinned = pinned()
-        self.content = content()
+        self.sections = sections()
     }
 
     var body: some View {
-        if let pinned {
-            scroller
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    pinned
-                        .frame(maxWidth: .infinity)
-                        .scenePadding(.bottom)
-                        .background(.background)
+        VStack(spacing: 0) {
+            if let pinned {
+                ScrollView {
+                    pinned.frame(maxWidth: .infinity)
                 }
-        } else {
-            scroller
+                .scrollDisabled(true)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Form {
+                sections
+            }
+            .formStyle(.grouped)
+            .padding(.top, pinned == nil ? -GroupedForm.topMargin : 0)
         }
-    }
-
-    private var scroller: some View {
-        ScrollView {
-            content.scenePadding(.bottom)
+        .background {
+            Form {}
+                .formStyle(.grouped)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
-        .scrollBounceBehavior(.basedOnSize)
     }
 }
 
 extension PageLayout where Pinned == EmptyView {
-    init(@ViewBuilder content: () -> Content) {
+    init(@ViewBuilder sections: () -> Sections) {
         self.pinned = nil
-        self.content = content()
+        self.sections = sections()
     }
 }
 
-extension Form {
-    /// This form as a box: the grouped drawing without the scroller and inset the page provides. A
-    /// sheet's form is `fitted()` instead.
-    @MainActor func boxed() -> some View {
-        formStyle(.grouped)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.vertical, -Self.inset)
-    }
+private enum GroupedForm {
+    /// What a grouped form puts above its first box; nothing supported turns it off. Read off an
+    /// empty grouped form, so it is whatever the running macOS adds.
+    @MainActor static let topMargin: CGFloat = measured()
 
-    /// What a grouped form puts above and below its box. Nothing supported turns it off, so it is
-    /// taken back here.
-    private static var inset: CGFloat { 20 }
+    /// A function, not the property's initialiser: the hosting view there warns that the form's
+    /// conformance to View may be isolated.
+    @MainActor private static func measured() -> CGFloat {
+        NSHostingView(
+            rootView: Form {}.formStyle(.grouped).fixedSize(horizontal: false, vertical: true)
+        ).fittingSize.height / 2
+    }
 }

@@ -2,9 +2,8 @@
 import struct Recognition.Gesture
 import SwiftUI
 
-/// A gesture page: the pad with this page's fingers on it, and boxes of rows an action is bound on:
-/// the click, the taps, then the swipes. The pad follows the row the pointer is on, resting until
-/// one is reached; it is pinned and the rows scroll under it.
+/// A gesture page: the pad with this page's fingers on it, and boxes of rows an action is bound on.
+/// The pad follows the row the pointer or keyboard is on. The pad is pinned and the rows scroll.
 struct GesturePage: View {
     let fingers: Int
 
@@ -27,19 +26,15 @@ struct GesturePage: View {
     var body: some View {
         PageLayout {
             DemoPad(fingers: fingers, performing: highlighted, isPaused: isSheetOpen)
-        } content: {
-            // One form for every box, so spacing and footers are the grouped form's own.
-            Form {
-                ForEach(OfferedGestures.boxes(fingers: fingers), id: \.self) { box in
-                    section(box)
-                }
+        } sections: {
+            ForEach(OfferedGestures.boxes(fingers: fingers), id: \.self) { box in
+                section(box)
             }
-            .boxed()
-            .environment(\.shortcuts, shortcuts)
-            .coordinateSpace(.named(Self.rows))
-            .onPreferenceChange(Slots.self) { slots = $0 }
-            .onPreferenceChange(SheetOpen.self) { isSheetOpen = $0 }
         }
+        .environment(\.shortcuts, shortcuts)
+        .coordinateSpace(.named(Self.rows))
+        .onPreferenceChange(Slots.self) { slots = $0 }
+        .onPreferenceChange(SheetOpen.self) { isSheetOpen = $0 }
         .readingShortcuts(into: $shortcuts)
     }
 

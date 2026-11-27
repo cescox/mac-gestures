@@ -9,10 +9,14 @@ import AppKit
 /// control needs nothing of its own.
 @MainActor
 final class StatusMenuHeader: NSView {
-    /// Found against a drawn menu: AppKit publishes no inset for a menu item's title. `leading`
-    /// lines the name up with every icon-less item macOS draws.
+    /// Found against a drawn menu: AppKit publishes no inset for a menu item's title.
+    /// `StatusMenuHeaderTests` fails when a macOS moves the titles.
     private enum Metrics {
-        static let leading: CGFloat = 14
+        /// Puts the name on the edge of the title of every item macOS draws without an icon. macOS
+        /// 26 and 27 set those titles further in than earlier releases, so the row follows each.
+        static var leading: CGFloat {
+            if #available(macOS 27, *) { 16 } else { 38 }
+        }
         static let trailing: CGFloat = 17
         static let top: CGFloat = 7
         static let bottom: CGFloat = 9

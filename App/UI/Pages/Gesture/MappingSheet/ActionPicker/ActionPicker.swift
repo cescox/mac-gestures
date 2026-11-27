@@ -84,8 +84,6 @@ struct ActionPicker: View {
 
         func updateNSView(_ button: EntryPopUp, context: Context) {
             button.onPick = picker.picked
-            // Before the groups and the selection, both of which draw the label.
-            button.isCapped = picker.maxWidth != nil
             button.prompt = picker.prompt
             button.groups = picker.groups
             if button.shownID != picker.selection { button.show(picker.selection) }
@@ -94,7 +92,7 @@ struct ActionPicker: View {
             if picker.pickedWith != nil, picker.hasEntries { button.openOnce() }
         }
 
-        /// Reports the title's width rather than AppKit's widest entry, capped at the ceiling.
+        /// The title's width, not the widest entry's, capped at the ceiling if any.
         func sizeThatFits(_ proposal: ProposedViewSize, nsView: EntryPopUp, context: Context) -> CGSize? {
             var size = nsView.intrinsicContentSize
             if let ceiling = picker.maxWidth { size.width = min(size.width, ceiling) }

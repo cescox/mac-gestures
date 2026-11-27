@@ -17,6 +17,45 @@ import Testing
 
         #expect(window.wasToldItIsKey)
     }
+
+    /// AppKit says nowhere where a menu draws an item's title, so the row's inset is measured, and
+    /// a macOS that moves the titles leaves the name out of line. Needs the menu on screen, and
+    /// reads AppKit's own views by a class name it does not publish.
+    @Test func theNameStartsWhereTheItemTitlesDo() throws {
+        let app = AppParts()
+        defer { app.remove() }
+        let menu = app.statusMenu
+        var name: CGFloat?
+        var title: CGFloat?
+
+        let reading = Timer(timeInterval: 0.3, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                let quit = Self.open?.items.last?.title
+                for window in NSApp.windows where window.isVisible {
+                    for field in window.contentView?.descendants.compactMap({ $0 as? NSTextField }) ?? [] {
+                        // Frame against frame: both are text fields, set in from their own edge by
+                        // the same amount.
+                        if let header = field.superview as? StatusMenuHeader, field.stringValue == Bundle.main.name {
+                            name = header.convert(field.frame, to: nil).minX
+                        } else if "\(type(of: field))" == "_NSMenuItemTextField", field.stringValue == quit {
+                            title = field.convert(field.bounds, to: nil).minX
+                        }
+                    }
+                }
+                Self.open?.cancelTracking()
+            }
+        }
+        RunLoop.main.add(reading, forMode: .eventTracking)
+        Self.open = menu
+        menu.popUp(positioning: nil, at: NSPoint(x: 200, y: 400), in: nil)
+        Self.open = nil
+
+        let nameEdge = try #require(name)
+        let titleEdge = try #require(title)
+        #expect(nameEdge == titleEdge, "the name starts at \(nameEdge), the titles at \(titleEdge)")
+    }
+
+    private static var open: NSMenu?
 }
 
 /// A window that records being told it became key, which a menu's window never does. Not passed to

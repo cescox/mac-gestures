@@ -157,6 +157,8 @@ extension XCUIApplication {
         for key in DockKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(dock[key] ?? false)]
         }
+        // Keyboard navigation on whatever the machine says: off, Tab skips buttons and rows.
+        app.launchArguments += ["-AppleKeyboardUIMode", "3"]
         app.launch()
         // Waited for a frame, not just existence: a status item exists before macOS places it.
         XCTAssertTrue(

@@ -1,13 +1,15 @@
 import AppKit
 
-/// AppKit's pop-up button owning the real list, so every way of opening it is AppKit's. The closed
-/// control draws its own title, as wide as that title, not the menu item's column-aligned one.
+/// AppKit's pop-up button owning the real list, so every way of opening it is AppKit's. The
+/// closed control shows an item of its own through `usesItemFromMenu`, because the list's item
+/// carries a column-aligned title.
 final class EntryPopUp: NSPopUpButton {
     let entries = EntriesMenu()
 
     init() {
         super.init(frame: .zero, pullsDown: false)
-        cell = TitleCell(textCell: "", pullsDown: false)
+        popUpCell.usesItemFromMenu = false
+        popUpCell.menuItem = shown
         entries.opener = self
         // The title first, then the caller: the other order draws one frame at the old width.
         entries.onPick = { [weak self] pick in
@@ -19,7 +21,9 @@ final class EntryPopUp: NSPopUpButton {
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
 
-    private var titleCell: TitleCell { cell as! TitleCell }
+    private var popUpCell: NSPopUpButtonCell { cell as! NSPopUpButtonCell }
+
+    private let shown = NSMenuItem()
 
     var groups: [ActionPicker.Group] {
         get { entries.groups }
@@ -34,13 +38,6 @@ final class EntryPopUp: NSPopUpButton {
     var onPick: ((ActionPicker.Pick) -> Void)?
 
     var shownID: String { entries.selection }
-
-    var isCapped = false {
-        didSet {
-            guard isCapped != oldValue else { return }
-            show(shownID)
-        }
-    }
 
     var prompt: String? {
         didSet { if prompt != oldValue { show(shownID) } }
@@ -94,8 +91,8 @@ final class EntryPopUp: NSPopUpButton {
         }
     }
 
-    /// A selection no entry carries selects a hidden last item: AppKit draws a closed pop-up's
-    /// title only for a selected item, so with nothing selected the prompt was never drawn.
+    /// A selection no entry carries selects a hidden last item: VoiceOver reads a pop-up's selected
+    /// item and would say nothing where the prompt is drawn.
     func show(_ id: String) {
         entries.selection = id
         let list = entries.menu(under: effectiveAppearance)
@@ -109,9 +106,8 @@ final class EntryPopUp: NSPopUpButton {
         let item = entry == nil ? list.items.last : list.items.first { ($0.representedObject as? String) == id }
         select(item)
 
-        let shown = entry.map(Self.answer) ?? prompt.map { ActionPicker.Entry(id: id, name: $0, keycap: nil) }
-        titleCell.shownTitle = shown.map { $0.label(capped: isCapped, under: effectiveAppearance) }
-            ?? NSAttributedString()
+        let title = entry.map(Self.answer) ?? prompt.map { ActionPicker.Entry(id: id, name: $0, keycap: nil) }
+        shown.attributedTitle = title.map { $0.label(under: effectiveAppearance) } ?? NSAttributedString()
         // The prompt item holds no words until told them here.
         list.items.last?.setAccessibilityLabel(entry == nil ? prompt : nil)
         invalidateIntrinsicContentSize()
@@ -127,73 +123,9 @@ final class EntryPopUp: NSPopUpButton {
         return answer
     }
 
-    /// Measured once per title: SwiftUI asks a hosted control for its size dozens of times in
-    /// layout, and only `show` changes the title.
-    override var intrinsicContentSize: NSSize {
-        if let measured { return measured }
-        var size = super.intrinsicContentSize
-        size.width = TitleCell.chrome + ceil(titleCell.shownTitle.size().width)
-        measured = size
-        return size
-    }
-
-    override func invalidateIntrinsicContentSize() {
-        measured = nil
-        super.invalidateIntrinsicContentSize()
-    }
-
-    private var measured: NSSize?
-
     /// A keycap's colours are fixed in its bitmap, so title and list are drawn again.
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         show(shownID)
-    }
-
-    /// Draws the button's own title in place of the selected item's.
-    final class TitleCell: NSPopUpButtonCell {
-        var shownTitle = NSAttributedString()
-
-        /// AppKit's title is not drawn: its frame truncates the title after a pick, and a hidden
-        /// item gets no frame at all. Ours is drawn in `draw(withFrame:in:)`.
-        override func drawTitle(_ title: NSAttributedString, withFrame frame: NSRect,
-                                in controlView: NSView) -> NSRect {
-            frame
-        }
-
-        /// Never drawn by `super.drawTitle`: given a frame, AppKit insets the text past its edge,
-        /// so the title would sit out of line with the open list's chosen entry.
-        override func draw(withFrame cellFrame: NSRect, in controlView: NSView) {
-            super.draw(withFrame: cellFrame, in: controlView)
-            let insets = Self.titleInsets
-            let frame = NSRect(
-                x: cellFrame.minX + insets.left, y: cellFrame.minY + insets.top,
-                width: cellFrame.width - insets.left - insets.right,
-                height: cellFrame.height - insets.top - insets.bottom)
-            let inked = NSMutableAttributedString(attributedString: shownTitle)
-            inked.addAttribute(.foregroundColor,
-                               value: (controlView as? NSControl)?.isEnabled == false
-                                   ? NSColor.disabledControlTextColor : NSColor.controlTextColor,
-                               range: NSRange(location: 0, length: inked.length))
-            let height = ceil(inked.size().height)
-            inked.draw(
-                with: NSRect(x: frame.minX, y: frame.midY - height / 2, width: frame.width, height: height),
-                options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
-        }
-
-        /// Read from a stock pop-up showing a visible item, so the prompt lands where an entry's
-        /// title does.
-        static let titleInsets: NSEdgeInsets = {
-            let stock = NSPopUpButton(frame: .zero, pullsDown: false)
-            stock.addItem(withTitle: "Aa")
-            let bounds = NSRect(origin: .zero, size: stock.intrinsicContentSize)
-            let title = stock.cell!.titleRect(forBounds: bounds)
-            return NSEdgeInsets(top: title.minY, left: title.minX,
-                                bottom: bounds.maxY - title.maxY, right: bounds.maxX - title.maxX)
-        }()
-
-        /// Not read from an empty stock pop-up: its own minimum makes it wider, leaving spare
-        /// width.
-        static var chrome: CGFloat { titleInsets.left + titleInsets.right }
     }
 }

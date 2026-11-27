@@ -86,33 +86,5 @@ import Testing
         #expect(light.keycapPixels(drawnUnder: PickerFixture.aqua) != dark.keycapPixels(drawnUnder: PickerFixture.aqua))
     }
 
-    /// AppKit draws an ellipsis only when told to truncate; a label with no ceiling is never
-    /// narrower than itself.
-    @Test func onlyACappedLabelIsDrawnToTruncate() {
-        let entry = PickerFixture.groups[0].entries[0]
-
-        #expect(Self.truncation(in: entry.label(capped: true, under: PickerFixture.aqua)) == .byTruncatingMiddle)
-        #expect(Self.truncation(in: entry.label(capped: false, under: PickerFixture.aqua)) == nil)
-    }
-
-    /// The paragraph's rule is its first character's, so a label led by an icon or a keycap image
-    /// has to carry the truncation on that too.
-    @Test func aCappedLabelLedByAnIconIsCutInTheMiddleFromItsFirstCharacter() {
-        var entry = ActionPicker.Entry(id: "gone", name: "A Very Long Name", keycap: nil)
-        entry.icon = .warning
-        let label = entry.label(capped: true, under: PickerFixture.aqua)
-
-        let first = label.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle
-        #expect(first?.lineBreakMode == .byTruncatingMiddle)
-    }
-
-    private static func truncation(in text: NSAttributedString) -> NSLineBreakMode? {
-        var mode: NSLineBreakMode?
-        text.enumerateAttribute(.paragraphStyle, in: NSRange(location: 0, length: text.length)) { value, _, _ in
-            if let style = value as? NSParagraphStyle { mode = style.lineBreakMode }
-        }
-        return mode
-    }
-
     private static let darkAqua = NSAppearance(named: .darkAqua)!
 }

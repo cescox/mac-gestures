@@ -19,6 +19,9 @@ struct GestureRow: View {
     @State private var isConfirmingRemoval = false
     @State private var isExplaining = false
 
+    /// Whether the row's button has keyboard focus, which reaches the row as the pointer does.
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         Group {
             if let owner = systemOptions.owner(of: gesture) {
@@ -27,7 +30,7 @@ struct GestureRow: View {
                 mapping(boundActions[gesture])
             }
         }
-        .highlightedOnHover(gesture, in: $highlighted, inset: inset)
+        .highlightedWhenReached(gesture, in: $highlighted, focused: isFocused, inset: inset)
         .background {
             GeometryReader { slot in
                 Color.clear.preference(
@@ -96,6 +99,7 @@ struct GestureRow: View {
             }
         }
         .buttonStyle(Pressed(inset: inset))
+        .focused($isFocused)
         .accessibilityLabel(gesture.shortName)
         .accessibilityValue(spoken)
         .reportingSheet(isPresented: isOpen, content: sheet)
@@ -130,12 +134,14 @@ struct GestureRow: View {
 }
 
 private extension View {
-    /// A row the pointer enters takes the pad and keeps it until another row does. The fill is
+    /// Pointer entry or keyboard focus takes the pad, kept until another row does. The fill is
     /// grown out by `inset`, to the box's hairlines.
-    func highlightedOnHover(
-        _ gesture: Gesture, in highlighted: Binding<Gesture?>, inset: CGFloat
+    func highlightedWhenReached(
+        _ gesture: Gesture, in highlighted: Binding<Gesture?>, focused isFocused: Bool,
+        inset: CGFloat
     ) -> some View {
         onHover { if $0 { highlighted.wrappedValue = gesture } }
+            .onChange(of: isFocused) { if isFocused { highlighted.wrappedValue = gesture } }
             .background {
                 if highlighted.wrappedValue == gesture { Rectangle().fill(.quinary).padding(-inset) }
             }

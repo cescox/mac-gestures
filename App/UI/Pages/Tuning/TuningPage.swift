@@ -19,43 +19,35 @@ struct TuningPage: View {
                 Readout()
                     .frame(width: Pad.Glass.full.width, alignment: .center)
             }
-        } content: {
-            controls
+        } sections: {
+            // No readings: Tap speed's ends are a picture, as macOS draws Double-click speed.
+            ThresholdGroup.onThePage.sections(
+                writing: settings, readings: nil, hidesIgnoredSliders: true)
+            // A footer, because neither is a setting: one opens another place, one acts on the
+            // page.
+            Section {
+            } footer: {
+                HStack {
+                    RestoreDefaultsButton(group: ThresholdGroup.onThePage, settings: settings)
+                    Spacer()
+                    Button {
+                        showingAdvanced = true
+                    } label: {
+                        Text(
+                            "Advanced…",
+                            comment: """
+                                Tuning's button opening the sheet of the thresholds behind \
+                                Advanced: finger timing, tap length, finger drift and the ignored \
+                                border. The trailing ellipsis is macOS's convention for a button \
+                                that opens a dialog, and belongs in every translation.
+                                """
+                        )
+                    }
+                }
+            }
         }
         .sheet(isPresented: $showingAdvanced) {
             AdvancedSheet()
-        }
-    }
-
-    private var controls: some View {
-        VStack(spacing: 0) {
-            Form {
-                // No readings: Tap speed's ends are a picture, as macOS draws Double-click speed.
-                // Its switch is the row above it, so it goes while that is off.
-                ThresholdGroup.onThePage.sections(
-                    writing: settings, readings: nil, hidesIgnoredSliders: true)
-            }
-            .boxed()
-            // Below the boxes: neither is a setting, one opens another place and one acts on the
-            // page.
-            HStack {
-                RestoreDefaultsButton(group: ThresholdGroup.onThePage, settings: settings)
-                Spacer()
-                Button {
-                    showingAdvanced = true
-                } label: {
-                    Text(
-                        "Advanced…",
-                        comment: """
-                            Tuning's button opening the sheet of the thresholds behind Advanced: \
-                            finger timing, tap length, finger drift and the ignored border. The \
-                            trailing ellipsis is macOS's convention for a button that opens a \
-                            dialog, and belongs in every translation.
-                            """
-                    )
-                }
-            }
-            .scenePadding([.horizontal, .top])
         }
     }
 }

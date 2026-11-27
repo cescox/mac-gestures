@@ -7,15 +7,8 @@ import AppKit
     /// No tab stop: in a control sized to its content it collapses to the default interval, so the
     /// gap would step with the name's length. The keycap is centred on the line, as a pop-up
     /// centres its title by height, or the name would drop as the list opens.
-    func label(capped: Bool = false, under appearance: NSAppearance) -> NSAttributedString {
-        var attributes: [NSAttributedString.Key: Any] = [.font: Self.nameFont]
-        // Only where there is a ceiling: AppKit draws the ellipsis once the cell is narrower than
-        // its title.
-        if capped {
-            let truncating = NSMutableParagraphStyle()
-            truncating.lineBreakMode = .byTruncatingMiddle
-            attributes[.paragraphStyle] = truncating
-        }
+    func label(under appearance: NSAppearance) -> NSAttributedString {
+        let attributes: [NSAttributedString.Key: Any] = [.font: Self.nameFont]
         let text = NSMutableAttributedString()
         if let icon, let image = Self.iconImage(icon, ink: .labelColor, under: appearance) {
             Self.append(image, to: text, centredOn: (Self.nameFont.ascender + Self.nameFont.descender) / 2)
@@ -28,10 +21,6 @@ import AppKit
             Self.appendSpacer(to: text)
             Self.append(Keycap.image(keycap, ink: .labelColor, under: appearance), to: text,
                         centredOn: (Self.nameFont.ascender + Self.nameFont.descender) / 2)
-        }
-        // The rule of a paragraph is its first character's, and a leading image has none.
-        if let style = attributes[.paragraphStyle] {
-            text.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: text.length))
         }
         return text
     }

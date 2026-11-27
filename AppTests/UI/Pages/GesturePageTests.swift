@@ -19,6 +19,20 @@ final class GesturePageTests: UITestCase {
         expect(window.pad, toRead: "Three Fingers, 3 Taps")
     }
 
+    /// The row Tab moves the focus to claims the pad, so the keyboard shows each gesture too.
+    func testTheRowTabReachesPicksWhatThePadPerforms() {
+        let window = XCUIApplication.launched().openTheWindow()
+        expect(window.pad, toRead: "Three Fingers, Resting")
+
+        for _ in 0..<8 where window.pad.label != "Three Fingers, Click" {
+            window.typeKey(.tab, modifierFlags: [])
+        }
+        expect(window.pad, toRead: "Three Fingers, Click")
+
+        window.typeKey(.tab, modifierFlags: [])
+        expect(window.pad, toRead: "Three Fingers, 1 Tap")
+    }
+
     func testTheClickRowIsPerformedAndOpensTheActionSheet() {
         let window = XCUIApplication.launched().openTheWindow()
 
