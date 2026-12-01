@@ -2,8 +2,9 @@
 #
 # Builds the app and checks the things Xcode will not tell you: that the sandbox
 # entitlement and the Dock-preference exception actually reached the bundle, and that the
-# signature binds to a certificate rather than to a hash. A hash-bound signature costs a
-# fresh Accessibility grant on every rebuild.
+# signature binds to a certificate rather than to a hash. A hash-bound signature, which is what
+# a Mac without an Apple Development certificate gets, costs a fresh Accessibility grant on
+# every rebuild.
 #
 #   ./scripts/build.sh            build Debug and check
 #   ./scripts/build.sh --run      the same, then launch it and stream what it reports
@@ -16,6 +17,22 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+case "${1:-}" in
+    "" | --run | --dogfood) ;;
+    *) echo "usage: $0 [--run | --dogfood]" >&2; exit 2 ;;
+esac
+
+# The app builds against the macOS 26 SDK, which only Xcode 26 or later carries.
+XCODE="$(xcodebuild -version 2>/dev/null | sed -n 's/^Xcode //p' || true)"
+if [ -z "$XCODE" ]; then
+    echo "❌ needs Xcode 26 or later, and xcode-select points at the Command Line Tools:"
+    echo "   install Xcode, then  sudo xcode-select -s /Applications/Xcode.app"
+    exit 1
+elif [ "${XCODE%%.*}" -lt 26 ]; then
+    echo "❌ needs Xcode 26 or later; xcode-select points at Xcode ${XCODE}"
+    exit 1
+fi
 
 SCHEME="App"
 # The product is named once, in project.yml, and read from there.
@@ -48,14 +65,35 @@ quit_running_copies() {
 # repo. `project.yml` is the source, and this is what makes a fresh clone buildable.
 if [ ! -d "${SCHEME}.xcodeproj" ] || [ project.yml -nt "${SCHEME}.xcodeproj/project.pbxproj" ]; then
     if ! command -v xcodegen >/dev/null; then
-        echo "❌ ${SCHEME}.xcodeproj is generated from project.yml — brew install xcodegen"
+        echo "❌ the Xcode project is generated from project.yml by XcodeGen:  brew install xcodegen"
         exit 1
     fi
     xcodegen generate --quiet
 fi
 
+# The team of the first Apple Development certificate in the keychain, or $DEVELOPMENT_TEAM.
+# Without either the build is signed ad hoc: it runs, but every rebuild needs Accessibility again.
+signing_team() {
+    local name
+    name="$(security find-identity -v -p codesigning \
+        | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1)"
+    [ -n "$name" ] || return 0
+    security find-certificate -c "$name" -p | openssl x509 -noout -subject -nameopt multiline \
+        | sed -n 's/^ *organizationalUnitName *= *//p'
+}
+TEAM="${DEVELOPMENT_TEAM:-$(signing_team || true)}"
+if [ -n "$TEAM" ]; then
+    SIGNING=(DEVELOPMENT_TEAM="$TEAM")
+else
+    SIGNING=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
+    echo "⚠️  no Apple Development certificate in the keychain, so signing ad hoc. A free Apple ID"
+    echo "   gets one: Xcode › Settings › Accounts, then Manage Certificates"
+fi
+
+# For this Mac alone: without a destination xcodebuild warns that it picked one of several.
 xcodebuild -project "${SCHEME}.xcodeproj" -scheme "$SCHEME" \
-    -configuration "$CONFIGURATION" -derivedDataPath .build/xcode -quiet build
+    -configuration "$CONFIGURATION" -destination "platform=macOS,arch=$(uname -m)" \
+    -derivedDataPath .build/xcode -quiet build "${SIGNING[@]}"
 
 # Mandatory after a build, not tidiness: macOS keys its icon cache on the bundle, and a
 # rebuild that changes only the icon does not always move that key. The Dock and Finder
@@ -106,11 +144,14 @@ fi
 
 echo
 echo "Built ${APP}"
+if [ -z "${1:-}" ]; then
+    echo
+    echo "Launch it:  open ${APP}"
+    echo "Or build, launch and stream what it reports:  ./scripts/build.sh --run"
+fi
 echo
-echo "  open ${APP}"
-echo "  /usr/bin/log stream --predicate 'subsystem == \"${BUNDLE_ID}\"' --style compact"
-echo
-echo "If the grant looks stuck after a re-sign:  tccutil reset All ${BUNDLE_ID}"
+echo "It asks for Accessibility on its first launch. If macOS still asks after a rebuild:"
+echo "  tccutil reset Accessibility ${BUNDLE_ID}"
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 

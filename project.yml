@@ -10,7 +10,7 @@ name: App
 
 options:
   deploymentTarget:
-    macOS: "14.0"
+    macOS: "15.0"
   createIntermediateGroups: true
 
 packages:
@@ -39,18 +39,14 @@ configs:
 # setting Xcode word-splits on spaces, and it would give Debug and Release different
 # identities — more moving parts than one re-grant a year is worth.
 #
-# The team is committed because it is not a secret: it is in the designated requirement of
-# every signed binary, which `scripts/build.sh` echoes on each build. Anyone signing under
-# their own account overrides it without touching this file —
-#
-#   xcodebuild … DEVELOPMENT_TEAM=THEIRTEAM
+# No team here: `scripts/build.sh` passes the one on the machine's certificate, so any clone
+# builds under its own account, or ad hoc without one.
 settings:
   base:
     APP_NAME: Gestures
     INFOPLIST_KEY_CFBundleDisplayName: $(APP_NAME)
     SWIFT_VERSION: "6.0"
     CODE_SIGN_STYLE: Automatic
-    DEVELOPMENT_TEAM: NUZL9U3W4L
     GENERATE_INFOPLIST_FILE: YES
   configs:
     # What every `#if DEBUG` in App/ reads, so Dogfood keeps the debug tools Release drops.

@@ -15,7 +15,7 @@ final class StatusMenuHeader: NSView {
         /// Puts the name on the edge of the title of every item macOS draws without an icon. macOS
         /// 26 and 27 set those titles further in than earlier releases, so the row follows each.
         static var leading: CGFloat {
-            if #available(macOS 27, *) { 16 } else { 38 }
+            if #available(macOS 27, *) { 16 } else if #available(macOS 26, *) { 38 } else { 14 }
         }
         static let trailing: CGFloat = 17
         static let top: CGFloat = 7

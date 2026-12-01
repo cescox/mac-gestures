@@ -51,7 +51,8 @@ final class ToolbarSwitch: NSView {
     override func layout() {
         super.layout()
         guard let window else { return }
-        let placed = `switch`.convert(`switch`.bounds, to: nil)
+        // Its alignment rect, which is what is drawn: on macOS 15 the frame reaches past the switch.
+        let placed = convert(`switch`.alignmentRect(forFrame: `switch`.frame), to: nil)
         let gapAbove = window.frame.height - placed.maxY
         let gapBeside = window.frame.width - convert(bounds, to: nil).maxX
         let wanted = NSSize(width: placed.width + gapAbove - gapBeside, height: placed.height)

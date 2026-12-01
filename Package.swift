@@ -4,7 +4,7 @@ import PackageDescription
 /// The modules that can be tested without a trackpad or a display. `Recognition` imports nothing.
 let package = Package(
     name: "Engine",
-    platforms: [.macOS(.v14)],
+    platforms: [.macOS(.v15)],
     products: [
         .library(name: "Clocks", targets: ["Clocks"]),
         .library(name: "Recognition", targets: ["Recognition"]),

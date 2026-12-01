@@ -57,7 +57,10 @@ import Testing
         host.layoutSubtreeIfNeeded()
 
         #expect(popUp.shownID == "paste-text")
-        #expect(popUp.frame.width == popUp.intrinsicContentSize.width, "laid out at a width it no longer has")
+        // Compared as laid out, without the margin a frame can carry past the control, as on macOS 15.
+        #expect(
+            popUp.alignmentRect(forFrame: popUp.frame).width == popUp.intrinsicContentSize.width,
+            "laid out at a width it no longer has")
         withExtendedLifetime(window) {}
     }
 

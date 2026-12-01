@@ -40,7 +40,9 @@ import Testing
         let frame = try #require(window.contentView?.superview)
         let toolbarSwitch = try #require(frame.descendants.first { $0 is NSSwitch })
 
-        let placed = toolbarSwitch.convert(toolbarSwitch.bounds, to: nil)
+        // What is drawn: a frame can reach past it, as on macOS 15.
+        let holder = try #require(toolbarSwitch.superview)
+        let placed = holder.convert(toolbarSwitch.alignmentRect(forFrame: toolbarSwitch.frame), to: nil)
         #expect(!window.isVisible)
         #expect(window.frame.width - placed.maxX == window.frame.height - placed.maxY)
     }

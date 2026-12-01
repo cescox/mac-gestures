@@ -122,7 +122,7 @@
       }
     },
     "%@ uses Accessibility to see your gestures and to click or press keys for you. It doesn't read what you type, and nothing leaves your Mac.": {
-      "comment": "The paragraph under the heading of onboarding's permission step, on macOS 14 to 26. Accessibility is named exactly as System Settings names the pane on those versions, so it can be found there. Says what the permission is used for and what it is not, before macOS shows its own warning. %@ is the app's name.",
+      "comment": "The paragraph under the heading of onboarding's permission step, on macOS 15 to 26. Accessibility is named exactly as System Settings names the pane on those versions, so it can be found there. Says what the permission is used for and what it is not, before macOS shows its own warning. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2070,7 +2070,7 @@
       }
     },
     "System Settings opens. If macOS asks to let %@ “control this computer”, choose **Open System Settings**.": {
-      "comment": "First numbered step on onboarding's permission step, on macOS 14 to 26. \"control this computer\" and \"Open System Settings\" are quoted from macOS's own dialog: use the words your macOS shows. The button's name is joined by non-breaking spaces so it never breaks across lines; keep them. The asterisks set it in bold. %@ is the app's name.",
+      "comment": "First numbered step on onboarding's permission step, on macOS 15 to 26. \"control this computer\" and \"Open System Settings\" are quoted from macOS's own dialog: use the words your macOS shows. The button's name is joined by non-breaking spaces so it never breaks across lines; keep them. The asterisks set it in bold. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {

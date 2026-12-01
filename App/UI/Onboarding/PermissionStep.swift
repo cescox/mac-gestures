@@ -52,7 +52,7 @@ struct PermissionStep: View {
                     you. It doesn't read what you type, and nothing leaves your Mac.
                     """,
                 comment: """
-                    The paragraph under the heading of onboarding's permission step, on macOS 14 \
+                    The paragraph under the heading of onboarding's permission step, on macOS 15 \
                     to 26. Accessibility is named exactly as System Settings names the pane on \
                     those versions, so it can be found there. Says what the permission is used for \
                     and what it is not, before macOS shows its own warning. %@ is the app's name.
@@ -99,7 +99,7 @@ struct PermissionStep: View {
                     choose **Open\u{00A0}System\u{00A0}Settings**.
                     """,
                 comment: """
-                    First numbered step on onboarding's permission step, on macOS 14 to 26. \
+                    First numbered step on onboarding's permission step, on macOS 15 to 26. \
                     "control this computer" and "Open System Settings" are quoted from macOS's own \
                     dialog: use the words your macOS shows. The button's name is joined by \
                     non-breaking spaces so it never breaks across lines; keep them. The asterisks \

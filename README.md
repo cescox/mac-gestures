@@ -2,7 +2,7 @@
 
 Gestures turns a tap, a swipe or a click on your Mac's trackpad into an action you chose. Make it with three, four or five fingers and it runs whatever you assigned to that gesture: any keyboard shortcut, a single key or modifier on its own, a media key, a middle click, one of your Shortcuts, an app, or a web address.
 
-It sits in the menu bar with no Dock icon, and it is set up in one window shaped like System Settings. Nothing is bound on a fresh install; a resting palm or a parked thumb is never a tap. Built-in trackpad or Magic Trackpad, macOS 14 or later.
+It sits in the menu bar with no Dock icon, and it is set up in one window shaped like System Settings. Nothing is bound on a fresh install; a resting palm or a parked thumb is never a tap. Built-in trackpad or Magic Trackpad, macOS 15 or later.
 
 **Not yet released.** Everything above works; there is no download yet.
 
@@ -12,7 +12,7 @@ Gestures asks for Accessibility (called Device Control and Data Access from macO
 
 ## Building
 
-Requires macOS 14 or later and Xcode. The app also needs XcodeGen: `brew install xcodegen`.
+Requires Xcode 26 or later. The app also needs XcodeGen: `brew install xcodegen`.
 
 ```sh
 swift test               # the engine: no Xcode, no window, no trackpad needed
