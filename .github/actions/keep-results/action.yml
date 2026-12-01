@@ -1,0 +1,19 @@
+# Keeps what a test run left behind: the result bundles, with their screenshots and recordings, and
+# every crash report, since a crash in a process the app starts fails no test by itself.
+name: Keep results
+description: Uploads the test result bundles and crash reports
+inputs:
+  name:
+    description: What tells this run's results from the others'
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: results-${{ inputs.name }}
+        path: |
+          .build/test/Logs/Test/*.xcresult
+          ~/Library/Logs/DiagnosticReports/
+        if-no-files-found: ignore
+        retention-days: 7

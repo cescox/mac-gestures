@@ -1,0 +1,78 @@
+# Once a release is published: points the cask in cescox/homebrew-tap at its zip, then installs it
+# from the tap on every Mac, as the README says, opens it and uninstalls it.
+name: Publish
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  tap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gh release download "$GITHUB_REF_NAME" --pattern '*.zip.sha256' --dir "$RUNNER_TEMP"
+          SHA256="$(cut -d ' ' -f 1 "$RUNNER_TEMP"/*.zip.sha256)"
+          mkdir -p ~/.ssh && echo "$TAP_DEPLOY_KEY" > ~/.ssh/tap && chmod 600 ~/.ssh/tap
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/tap -o StrictHostKeyChecking=accept-new"
+          git clone git@github.com:cescox/homebrew-tap.git "$RUNNER_TEMP/tap"
+          TOKEN="$(./scripts/cask.sh "$VERSION" "$SHA256" "$RUNNER_TEMP/tap")"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks
+          # A re-run of the same release has nothing new to commit.
+          git diff --cached --quiet || git commit -m "${TOKEN} ${VERSION}"
+          git push origin HEAD
+
+  install:
+    needs: tap
+    strategy:
+      fail-fast: false
+      matrix:
+        # The Macs ci.yml tests on.
+        include:
+          - { mac: macOS 15, runner: macos-15, xcode: '26.3' }
+          - { mac: macOS 15 Intel, runner: macos-15-intel, xcode: '26.3' }
+          - { mac: macOS 26, runner: macos-26, xcode: '26.3' }
+          - { mac: macOS 27, runner: xcode-27, xcode: '27.2' }
+    name: install (${{ matrix.mac }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          xcode: ${{ matrix.xcode }}
+      # The README's three lines, with the cask named as scripts/cask.sh names it.
+      - run: |
+          PRODUCT="$(sed -n 's/^ *APP_NAME: *//p' project.yml)"
+          CASK="$(echo "$PRODUCT" | tr '[:upper:]' '[:lower:]')"
+          brew tap cescox/tap
+          brew trust --tap cescox/tap
+          brew install --cask "$CASK"
+          echo "CASK=$CASK" >> "$GITHUB_ENV"
+          echo "DOWNLOAD=/Applications/${PRODUCT}.app" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/grant-accessibility
+        with:
+          app: ${{ env.DOWNLOAD }}
+      # Compiled here: this run has none of the tag's compiled tests.
+      - run: ./scripts/test.sh --smoke "$DOWNLOAD"
+      - run: brew uninstall --cask --zap "$CASK" && test ! -e "$DOWNLOAD"
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/keep-results
+        with:
+          name: install-${{ matrix.runner }}

@@ -20,13 +20,14 @@ swift test               # the engine: no Xcode, no window, no trackpad needed
 ./scripts/build.sh --run # the same, then launches it and streams what it reports
 ```
 
-The app's own tests run through Xcode once the build script has generated the project:
+The tests run the way CI runs them, signed ad hoc so no developer certificate is needed:
 
 ```sh
-xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS' -only-testing:AppTests
+./scripts/test.sh         # the engine and the app's own tests: headless, nothing is launched
+./scripts/test.sh --ui    # the UI suite, which drives the real window
 ```
 
-Dropping `-only-testing:AppTests` adds the UI suite, which drives the real window and owns the cursor and keyboard for as long as it runs. Start it when you are stepping away from the machine.
+The UI suite owns the cursor and keyboard for as long as it runs, so CI runs it on every push that changes the app or the engine. Run it here when you are stepping away from the machine.
 
 ## Layout
 

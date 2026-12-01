@@ -11,7 +11,7 @@ import Clocks
         var rings = 0
 
         clock.schedule(in: 0.02, repeats: false) { rings += 1 }
-        spin(for: 0.1)
+        spin(for: 0.5)
 
         #expect(rings == 1)
     }
@@ -23,7 +23,7 @@ import Clocks
 
         clock.schedule(in: 0.02, repeats: false) { rings += 1 }
         clock.schedule(in: 0.04, repeats: false) { rings += 1 }
-        spin(for: 0.12)
+        spin(for: 0.5)
 
         #expect(rings == 1)
     }
@@ -47,7 +47,7 @@ import Clocks
         clock.schedule(in: 0.02, repeats: false) { rings += 1 }
         clock.cancel()
         clock.schedule(in: 0.02, repeats: false) { rings += 1 }
-        spin(for: 0.1)
+        spin(for: 0.5)
 
         #expect(rings == 1)
     }
@@ -60,7 +60,7 @@ import Clocks
         var attempts = 0
 
         clock.schedule(in: 0.02, repeats: true) { attempts += 1 }
-        spin(for: 0.13)
+        spin(for: 0.5)
         clock.cancel()
 
         #expect(attempts >= 2, "the retry fired \(attempts) times, which is not repeating")

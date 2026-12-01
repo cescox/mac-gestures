@@ -1,0 +1,205 @@
+# Builds the app once, tests that build on every Mac it supports, and on a version tag releases
+# the very zip that passed. Publishing that release runs publish.yml.
+#
+#   build        the download and a Dogfood build of the same commit, on one Xcode. Dogfood is
+#                the Release build with the debug tools left in, which a developer runs every day
+#                and the UI suite needs for the hooks only a debug build has
+#   build-tests  the test code, once for each Xcode the Macs below run it with
+#   test         per Mac: the engine and AppTests, the UI suite driving that Dogfood build, then
+#                the download itself, unzipped into Applications
+#   release      version tags only, once every test passes: the tested zip, into a draft release
+#
+# One job per Mac, because a free account runs five macOS jobs at a time and a sixth waits.
+name: CI
+
+on:
+  # A branch is tested by its pull request, not by each push to it.
+  push:
+    branches: [main]
+    tags: ['v*']
+    # Nothing the app is built from. A tag ignores this and always runs.
+    paths-ignore: &unbuilt
+      - '**.md'
+      - .github/readme/**
+      - .github/ISSUE_TEMPLATE/**
+      - site/**
+  pull_request:
+    paths-ignore: *unbuilt
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    env:
+      CERT_P12: ${{ secrets.RELEASE_CERT_P12 }}
+      CERT_PASSWORD: ${{ secrets.RELEASE_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # First, so a wrong tag costs nothing: one that disagrees with the bundle would publish one
+      # version under another's name.
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"*\([^"]*\)"*/\1/p' project.yml)"
+          if [ "$GITHUB_REF_NAME" != "v${VERSION}" ]; then
+              echo "❌ tag ${GITHUB_REF_NAME} does not match MARKETING_VERSION ${VERSION} in project.yml"
+              exit 1
+          fi
+      - uses: ./.github/actions/prepare
+        with:
+          xcode: '27.2'
+      # The release certificate, in a keychain of its own that lives only as long as the job. A
+      # fork's pull request is not given it, and builds ad hoc.
+      - if: env.CERT_P12 != ''
+        run: |
+          KEYCHAIN="$RUNNER_TEMP/release.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/release.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/release.p12" -k "$KEYCHAIN" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/release.p12"
+      - if: env.CERT_P12 == ''
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+              echo "❌ a release is signed with the release certificate, and this run was not given it"
+              exit 1
+          fi
+          echo "RELEASE_IDENTITY=-" >> "$GITHUB_ENV"
+      - run: ./scripts/package.sh
+      - run: ./scripts/package.sh --dogfood
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: download
+          path: |
+            .build/package/*.zip
+            .build/package/*.zip.sha256
+            !.build/package/*-dogfood.*
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dogfood
+          path: .build/package/*-dogfood.zip
+          if-no-files-found: error
+
+  # Beside the app, not after it. Compiled tests run on another Mac only under the Xcode that
+  # compiled them, and none runs on every Mac below: macOS 15 has 26.3 at most, and 27 needs 27.
+  build-tests:
+    strategy:
+      matrix:
+        include:
+          - { xcode: '26.3', runner: macos-26 }
+          - { xcode: '27.2', runner: xcode-27 }
+    name: build-tests (Xcode ${{ matrix.xcode }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          xcode: ${{ matrix.xcode }}
+      # Archived first: an artifact keeps neither the symbolic links nor the executable bits a
+      # bundle is made of.
+      - run: |
+          ./scripts/test.sh --build-for-testing
+          tar -czf "$RUNNER_TEMP/tests.tar.gz" -C .build/test Tests.xctestproducts UITests.xctestproducts
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-xcode-${{ matrix.xcode }}
+          path: ${{ runner.temp }}/tests.tar.gz
+          if-no-files-found: error
+
+  test:
+    needs: [build, build-tests]
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each with the Xcode its tests were compiled with. publish.yml installs on the same Macs.
+        include:
+          - { mac: macOS 15, runner: macos-15, xcode: '26.3' }
+          - { mac: macOS 15 Intel, runner: macos-15-intel, xcode: '26.3' }
+          - { mac: macOS 26, runner: macos-26, xcode: '26.3' }
+          - { mac: macOS 27, runner: xcode-27, xcode: '27.2' }
+    name: test (${{ matrix.mac }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/prepare
+        with:
+          xcode: ${{ matrix.xcode }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: ${{ runner.temp }}
+      - env:
+          XCODE: ${{ matrix.xcode }}
+        run: |
+          mkdir -p .build/test
+          tar -xzf "$RUNNER_TEMP/tests-xcode-${XCODE}/tests.tar.gz" -C .build/test
+          ditto -x -k "$RUNNER_TEMP"/dogfood/*.zip "$RUNNER_TEMP/dogfood"
+          echo "DOGFOOD=$(echo "$RUNNER_TEMP"/dogfood/*.app)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/grant-accessibility
+        with:
+          app: ${{ env.DOGFOOD }}
+      - run: ./scripts/test.sh --without-building "$DOGFOOD"
+      - if: ${{ !cancelled() }}
+        run: ./scripts/test.sh --without-building --ui "$DOGFOOD"
+      # The download last, and alone: both builds carry one bundle identifier, and with both on the
+      # Mac a UI test cannot tell which one it launched.
+      - if: ${{ !cancelled() }}
+        run: |
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$DOGFOOD"
+          rm -rf "$DOGFOOD"
+          ditto -x -k "$RUNNER_TEMP"/download/*.zip "$RUNNER_TEMP/download"
+          DOWNLOAD="/Applications/$(basename "$RUNNER_TEMP"/download/*.app)"
+          mv "$RUNNER_TEMP"/download/*.app "$DOWNLOAD"
+          echo "DOWNLOAD=$DOWNLOAD" >> "$GITHUB_ENV"
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/grant-accessibility
+        with:
+          app: ${{ env.DOWNLOAD }}
+      - if: ${{ !cancelled() }}
+        run: ./scripts/test.sh --without-building --smoke "$DOWNLOAD"
+      - if: ${{ !cancelled() }}
+        uses: ./.github/actions/keep-results
+        with:
+          name: test-${{ matrix.runner }}
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Attestations prove the zip was built by this workflow from the tagged commit.
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: download
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: '*.zip'
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --generate-notes --title "${GITHUB_REF_NAME#v}" *.zip *.zip.sha256
