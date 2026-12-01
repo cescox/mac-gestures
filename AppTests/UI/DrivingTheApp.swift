@@ -285,6 +285,12 @@ extension XCUIElement {
         exists || waitForExistence(timeout: timeout)
     }
 
+    /// Whether it has gone, waiting only if not yet. Not `!isThere`: a sheet leaves over an
+    /// animation, and a slow Mac is still drawing it when the click returns.
+    func isGone(within timeout: TimeInterval = timeout) -> Bool {
+        !exists || waitForNonExistence(timeout: timeout)
+    }
+
     /// Whether it can be clicked, waiting only if not yet. Hittable is not enough: an element off
     /// screen can be hittable with an empty frame, and a click there lands on something else.
     func isReady(within timeout: TimeInterval = timeout) -> Bool {

@@ -23,7 +23,7 @@ final class LaunchTests: UITestCase {
         XCTAssertTrue(sheet.buttons[OnboardingCopy.openSystemSettings].exists, "onboarding offers no remedy")
 
         sheet.buttons[OnboardingCopy.setUpLater].click()
-        XCTAssertFalse(sheet.isThere(within: 1), "Set Up Later left a lone permission step up")
+        XCTAssertTrue(sheet.isGone(), "Set Up Later left a lone permission step up")
 
         XCTAssertTrue(window.staticTexts[PermissionCopy.trouble].isThere())
         XCTAssertTrue(window.buttons[PermissionCopy.remedy].exists, "the banner offers no remedy")

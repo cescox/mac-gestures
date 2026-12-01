@@ -43,7 +43,7 @@ final class GesturePageTests: UITestCase {
         let sheet = window.sheets.firstMatch
         XCTAssertTrue(sheet.isThere(), "the Click row opened no sheet")
         sheet.buttons[MappingSheetCopy.cancel].click()
-        XCTAssertFalse(sheet.isThere(within: 1), "Cancel left the sheet up")
+        XCTAssertTrue(sheet.isGone(), "Cancel left the sheet up")
     }
 
     func testTheSwipesBoxIsUnderTheTapsAndASwipeRowIsPerformed() {
