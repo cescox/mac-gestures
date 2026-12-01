@@ -1,33 +1,29 @@
 import Foundation
 import Testing
 
-/// The process the app puts the permission question to, run for real. That an answer comes back
-/// is the claim, never which: under `xctest` it is attributed to the runner, not to the app.
+/// The process the app puts the permission question to, run for real. Which answer comes back for
+/// the app is the UI suite's to see: only a child of the sandboxed app is answered for it.
 @Suite struct PermissionCheckerTests {
-    /// The binary of the build `scripts/test.sh` names; a run given none fails rather than skips.
-    private static let executable = ProcessInfo.processInfo.environment["APP_UNDER_TEST"].map {
-        URL(fileURLWithPath: $0).appending(path: "Contents/MacOS/\(name)")
+    @Test func anExitStatusOfZeroIsAYes() async {
+        #expect(await PermissionChecker.check(executable: URL(fileURLWithPath: "/usr/bin/true")) == true)
     }
 
-    private static let name = Bundle.tests.name
-
-    /// It reads the permission and exits 0 or 1 without reaching AppKit; falling through to
-    /// `NSApplication` would put up a second menu bar item and never answer.
-    @Test func askingTheAppsOwnBinaryComesBackWithAnAnswer() async throws {
-        let executable = try #require(Self.executable, "no app given: run ./scripts/test.sh")
-
-        let answer = await PermissionChecker.check(executable: executable)
-
-        #expect(answer != nil, "nothing answered at \(executable.path())")
+    @Test func anyOtherStatusIsANo() async {
+        #expect(await PermissionChecker.check(executable: URL(fileURLWithPath: "/usr/bin/false")) == false)
     }
 
     /// Nothing has been learned, so the caller keeps its last answer.
-    @Test func askingABinaryThatIsNotThereAnswersNothing() async throws {
-        let missing = try #require(Self.executable, "no app given: run ./scripts/test.sh")
-            .deletingLastPathComponent().appending(path: "NotABinary")
+    @Test func aCheckThatCannotRunAnswersNothing() async {
+        #expect(await PermissionChecker.check(executable: URL(fileURLWithPath: "/no/such/check")) == nil)
+    }
 
-        let answer = await PermissionChecker.check(executable: missing)
+    /// The app's own check, run from outside the app's sandbox: it has no sandbox to inherit, and
+    /// macOS kills it as it starts. A check that died has learned nothing either.
+    @Test func aCheckThatDiesAnswersNothing() async throws {
+        let app = try #require(
+            ProcessInfo.processInfo.environment["APP_UNDER_TEST"], "no app given: run ./scripts/test.sh")
+        let check = URL(fileURLWithPath: app).appending(path: "Contents/MacOS/PermissionCheck")
 
-        #expect(answer == nil)
+        #expect(await PermissionChecker.check(executable: check) == nil)
     }
 }

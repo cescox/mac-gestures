@@ -91,6 +91,12 @@ targets:
           - com.apple.dock
     templates:
       - CompilesApp
+    # Beside the app's own executable, where `Bundle.url(forAuxiliaryExecutable:)` finds it.
+    dependencies:
+      - target: PermissionCheck
+        embed: true
+        copy:
+          destination: executables
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
@@ -122,6 +128,29 @@ targets:
         ENABLE_USER_SELECTED_FILES: readonly
     # The app alone: the tests have a scheme of their own, which never builds the app.
     scheme: {}
+
+  # The child the app asks whether macOS lets it use Accessibility. A tool of its own rather than
+  # the app run again: a sandboxed app's child inherits its sandbox, and one whose executable also
+  # asks for a sandbox of its own is killed as it starts, which macOS 15 does to every check.
+  # Signed with exactly the two entitlements inheriting needs; any other, get-task-allow included,
+  # aborts it the same way.
+  PermissionCheck:
+    type: tool
+    platform: macOS
+    sources:
+      - path: PermissionCheck
+    entitlements:
+      path: PermissionCheck/PermissionCheck.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.inherit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).permission-check
+        CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+        # So its signature names it by bundle identifier, as the app's does, not by file name.
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        SKIP_INSTALL: YES
 
   # The tests that check what App/ computes, without a running app.
   #
