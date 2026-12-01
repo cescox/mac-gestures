@@ -14,18 +14,17 @@ final class WindowTests: UITestCase {
         XCTAssertEqual(window.toolbars.firstMatch.frame.height, 52)
     }
 
+    /// Narrower first: a CI runner's screen has no room to grow the window.
     func testTheWidthDoesNotMoveInEitherDirection() {
         let window = XCUIApplication.launched().openTheWindow()
 
-        let widened = window.resized(by: CGVector(dx: 200, dy: 80))
-        XCTAssertEqual(widened.width, 723)
-        // The height is what witnesses the drag: a gesture that never took hold of the corner would
-        // leave the width alone too, and read as a refusal to widen.
-        XCTAssertGreaterThan(widened.height, 667)
-
         let narrowed = window.resized(by: CGVector(dx: -200, dy: -80))
         XCTAssertEqual(narrowed.width, 723)
-        XCTAssertLessThan(narrowed.height, widened.height)
+        XCTAssertLessThan(narrowed.height, 667)
+
+        let widened = window.resized(by: CGVector(dx: 200, dy: 80))
+        XCTAssertEqual(widened.width, 723)
+        XCTAssertGreaterThan(widened.height, narrowed.height)
     }
 
     func testTheHeightStopsAtItsMinimum() {
@@ -111,12 +110,12 @@ final class WindowTests: UITestCase {
 }
 
 private extension XCUIElement {
-    /// Grabbed just inside the corner: the point at `maxX`, `maxY` is outside the window, so
-    /// pressing there hits the desktop.
+    /// Grabbed just inside the corner, since `maxX`, `maxY` is outside the window. A `press` drag
+    /// reaches no window on macOS 27.
     func resized(by delta: CGVector) -> CGRect {
         let corner = coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 1))
             .withOffset(CGVector(dx: -2, dy: -2))
-        corner.press(forDuration: 0.2, thenDragTo: corner.withOffset(delta))
+        corner.click(forDuration: 0.2, thenDragTo: corner.withOffset(delta))
         return frame
     }
 }

@@ -10,6 +10,15 @@ import XCTest
 /// rather than hangs.
 private let timeout: TimeInterval = 10
 
+/// The build the suite drives, which `scripts/test.sh` names: the suite builds no app of its own,
+/// so a run tests exactly the bundle it was handed.
+private let appUnderTest: URL = {
+    guard let path = ProcessInfo.processInfo.environment["APP_UNDER_TEST"] else {
+        fatalError("no app to drive: run the suite with ./scripts/test.sh --ui")
+    }
+    return URL(fileURLWithPath: path)
+}()
+
 /// The base of every UI test: it stops at the first failure, rather than driving a window
 /// already wrong through every remaining click and its timeout.
 @MainActor
@@ -144,7 +153,7 @@ extension XCUIApplication {
         trackpad: [TrackpadKey: Int] = [:],
         dock: [DockKey: Bool] = [:]
     ) -> XCUIApplication {
-        let app = XCUIApplication()
+        let app = XCUIApplication(url: appUnderTest)
         app.launchEnvironment[cleanLaunch] = "1"
         if refusingAccessibility { app.launchEnvironment[refuseAccessibility] = "1" }
         app.launchArguments = [
@@ -190,9 +199,14 @@ extension XCUIApplication {
     @discardableResult
     func openTheWindowFromTheStatusMenu() -> XCUIElement {
         let item = statusItems.firstMatch
-        item.click()
         let settings = item.menus.firstMatch.menuItems[StatusMenuControl.settings]
-        XCTAssertTrue(settings.isReady(), "Settings… never became clickable")
+        // Clicked again if the menu closed at once: a click released late reads to the menu as a
+        // press held and let go, which closes it, and a CI runner can synthesize one that slowly.
+        let opened = (1...3).contains { _ in
+            item.click()
+            return settings.isReady(within: 3)
+        }
+        XCTAssertTrue(opened, "Settings… never became clickable")
         settings.click()
 
         let window = windows.firstMatch

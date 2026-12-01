@@ -53,6 +53,20 @@ settings:
     Dogfood:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
 
+# What every target compiling App/ links. A template, so the app and AppTests, which compiles the
+# same sources, cannot drift apart.
+targetTemplates:
+  CompilesApp:
+    dependencies:
+      - package: Engine
+        product: Clocks
+      - package: Engine
+        product: Recognition
+      - package: Engine
+        product: Trackpads
+      - package: Engine
+        product: Recordings
+
 targets:
   App:
     type: application
@@ -75,17 +89,8 @@ targets:
       properties:
         com.apple.security.temporary-exception.shared-preference.read-only:
           - com.apple.dock
-    # Anchored because AppTests compiles these same App/ sources and therefore needs the
-    # same products. Said once, so adding a module here cannot leave that target behind.
-    dependencies: &engineProducts
-      - package: Engine
-        product: Clocks
-      - package: Engine
-        product: Recognition
-      - package: Engine
-        product: Trackpads
-      - package: Engine
-        product: Recordings
+    templates:
+      - CompilesApp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
@@ -115,13 +120,8 @@ targets:
         #
         # Read-only, because that is all the row needs: the chosen bundle's name and icon.
         ENABLE_USER_SELECTED_FILES: readonly
-    # Declared rather than left to Xcode to invent, which is what puts the UI tests in a
-    # scheme's test action. The build action is still this target alone, so `scripts/build.sh`
-    # builds no test code.
-    scheme:
-      testTargets:
-        - AppTests
-        - AppUITests
+    # The app alone: the tests have a scheme of their own, which never builds the app.
+    scheme: {}
 
   # The tests that check what App/ computes, without a running app.
   #
@@ -138,8 +138,7 @@ targets:
   # would take the whole run down; there are none — `MainApp` is a `@main` struct, and
   # `Assembly` is built by the app's delegate.
   #
-  #   xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS' \
-  #     -only-testing:AppTests
+  #   ./scripts/test.sh
   AppTests:
     type: bundle.unit-test
     platform: macOS
@@ -148,16 +147,21 @@ targets:
         type: syncedFolder
       - path: AppTests/Unit
         type: syncedFolder
-    dependencies: *engineProducts
+    templates:
+      - CompilesApp
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).tests
+        # The icon left out: nothing here draws it, and Xcode 26 on macOS 15 crashes compiling it.
+        # A build setting, since XcodeGen cannot exclude a bundle such as this from a synced folder.
+        EXCLUDED_SOURCE_FILE_NAMES: AppIcon.icon
 
-  # The tests that need a running app. They drive the built bundle from outside rather than
+  # The tests that need a running app. They drive a built bundle from outside rather than
   # linking against it, so nothing here is `@testable` and no engine code is reachable —
-  # `swift test` scores that, without Xcode or a signing identity.
+  # `swift test` scores that, without Xcode or a signing identity. No dependency on the app:
+  # they drive whichever build they are pointed at, so CI tests the bundle it publishes.
   #
-  #   xcodebuild test -project App.xcodeproj -scheme App -destination 'platform=macOS'
+  #   ./scripts/test.sh --ui
   AppUITests:
     type: bundle.ui-testing
     platform: macOS
@@ -165,10 +169,32 @@ targets:
     sources:
       - path: AppTests/UI
         type: syncedFolder
-    dependencies:
-      - target: App
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).uitests
-        # Which app `XCUIApplication()` launches when it is handed no bundle identifier.
-        TEST_TARGET_NAME: App
+
+schemes:
+  # Everything that runs without a window: the engine's suites and AppTests, in one build. Neither
+  # scheme builds the app: AppTests compiles App/ itself, and AppUITests drives a build it is given.
+  Tests:
+    build:
+      targets:
+        AppTests: [test]
+    test:
+      targets:
+        - package: Engine/ClocksTests
+        # In parallel: the recordings are scored independently and take most of the run. The others
+        # stay serial, being quick, or timing a clock, or putting windows on one screen.
+        - package: Engine/RecognitionTests
+          parallelizable: true
+        - package: Engine/TrackpadsTests
+        - package: Engine/RecordingsTests
+        - AppTests
+  # Built apart, so a run that only drives the app compiles nothing of App/.
+  UITests:
+    build:
+      targets:
+        AppUITests: [test]
+    test:
+      targets:
+        - AppUITests

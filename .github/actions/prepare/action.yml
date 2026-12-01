@@ -1,0 +1,30 @@
+# Readies a macOS runner to build or test the app.
+name: Prepare
+description: Selects Xcode, installs XcodeGen, and sets the runner up as a Mac the tests expect
+inputs:
+  xcode:
+    description: The Xcode version to select, as named in /Applications
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        XCODE: ${{ inputs.xcode }}
+      run: |
+        sudo xcode-select -s "/Applications/Xcode_${XCODE}.app"
+        brew install xcodegen
+        # Full Keyboard Access, which a Mac has on and a fresh runner does not: without it a switch
+        # is never on Tab's path, and both suites tab through the window.
+        defaults write -g AppleKeyboardUIMode -int 3
+    # The Intel runners are virtual machines whose GPU has no slice in SwiftUI's precompiled shader
+    # archive, and Metal aborts a window's first frame rather than compile the shaders. Set for the
+    # tests through the prefix xcodebuild hands on, and through launchd for the app they launch.
+    # https://github.com/actions/runner-images/issues/15251
+    - if: runner.arch == 'X64'
+      shell: bash
+      run: |
+        for name in RB_USE_BINARY_ARCHIVE=0 RB_DISABLE_GPU=1; do
+            echo "TEST_RUNNER_$name" >> "$GITHUB_ENV"
+            launchctl setenv "${name%=*}" "${name#*=}"
+        done

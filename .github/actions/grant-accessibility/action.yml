@@ -1,0 +1,21 @@
+# Grants Accessibility to an app by writing it into the system's permission database, which only
+# works where SIP is off: on a runner, where no one is there to click Allow. The row carries the
+# app's own code requirement: macOS 15 ignores a row without one.
+name: Grant Accessibility
+description: Lets an app use Accessibility on a macOS runner
+inputs:
+  app:
+    description: Path to the .app bundle
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        APP: ${{ inputs.app }}
+      run: |
+        ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "${APP}/Contents/Info.plist")"
+        codesign -d -r- "$APP" 2>&1 | sed -n 's/^#* *designated => //p' | csreq -r- -b "$RUNNER_TEMP/requirement"
+        REQUIREMENT="$(xxd -p "$RUNNER_TEMP/requirement" | tr -d '\n')"
+        sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version, csreq, policy_id, indirect_object_identifier_type, indirect_object_identifier, indirect_object_code_identity, flags, last_modified) VALUES ('kTCCServiceAccessibility', '${ID}', 0, 2, 4, 1, X'${REQUIREMENT}', NULL, 0, 'UNUSED', NULL, 0, strftime('%s','now'))"
+        echo "Accessibility granted to ${ID}"
