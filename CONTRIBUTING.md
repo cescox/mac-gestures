@@ -1,0 +1,44 @@
+# Working on Gestures
+
+Issues and pull requests are welcome. For anything bigger than a fix, open an issue first, so we can agree on the approach before you write the code.
+
+## Build and run
+
+You need Xcode 26 or later on macOS 26 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The app runs on macOS 15, but Xcode crashes there compiling its icon.
+
+The build is signed with the Apple Development certificate in your keychain, so Accessibility stays granted from one build to the next. A free Apple ID is enough to get one: add it in Xcode › Settings › Accounts, then create the certificate under Manage Certificates. Without a certificate the build still works, but macOS asks for the permission again after every build. To sign for a team of your choice, run `DEVELOPMENT_TEAM=<team> ./scripts/build.sh`.
+
+```sh
+./scripts/build.sh           # build and check
+./scripts/build.sh --run     # the same, then launch it and stream what it reports
+./scripts/build.sh --dogfood # a release build that keeps the debug tools, installed in /Applications
+```
+
+## Tests
+
+```sh
+swift test                # the engine: no Xcode project, no window, no trackpad
+./scripts/test.sh         # the engine and the app's own tests, the way CI runs them: headless, no window
+./scripts/test.sh --ui    # the UI suite, which drives the real window
+```
+
+Recognition is tested against 44 recordings of real hands on a trackpad, in `Tests/RecognitionTests/Corpus/Recordings`: taps, swipes and clicks with a thumb or a palm resting beside them, fingers that wobble, drumming, typing, scrolling and pointing. Each gesture has to read as the one recorded, and in the typing, scrolling and pointing no tap may fire. A change to recognition is not done until they all pass.
+
+The scripts test a built app rather than building one for the tests, which is how CI tests the build it publishes: given no app, they build Dogfood with `scripts/package.sh` first. CI builds the app once, compiles the tests once for each Xcode it runs them with, and runs every suite against that build on macOS 15, 26 and 27 and on an Intel Mac; `.github/workflows/ci.yml` says how. The UI suite takes over the cursor and keyboard while it runs. To run it locally, step away from the Mac with the screen unlocked, and quit any installed copy of Gestures first: it shares the bundle identifier.
+
+## Layout
+
+- **`Sources/`** is the engine, a Swift package that builds and tests with `swift test` alone. `Recognition` turns touch samples into taps and gestures, and imports only Foundation. `Trackpads` is everything that touches macOS to read a touch. `Clocks` is the timer `Trackpads` and the app run on; the engine is only ever handed the time. `Recordings` writes the raw touch stream to disk in debug builds, in `~/Library/Containers/com.cescox.gestures/Data/Library/Application Support/Recordings/`, so a gesture that went wrong can be read back afterwards.
+- **`App/`** is the app. `project.yml` is the source of truth; `App.xcodeproj` is generated from it by the build script and never committed. `AppTests/Unit` checks what `App/` computes without launching anything; `AppTests/UI` drives the built app.
+
+## Releases
+
+1. Set `MARKETING_VERSION` in `project.yml` and commit it.
+2. Tag that commit `v` followed by exactly that version, such as `v0.1`, and push the tag. The *CI* workflow builds the zip once with `scripts/package.sh`, signed with the release certificate, tests it on every supported macOS and on an Intel Mac, and only then attaches that same zip to a draft release. A tag that does not match the version stops it.
+3. Publish the draft. The *CI* workflow then points the cask in [cescox/homebrew-tap](https://github.com/cescox/homebrew-tap) at it, installs it from the tap on each Mac, and checks that it opens and uninstalls.
+
+The release certificate is self-signed and lives in the repository's secrets. It must stay the same from release to release: Accessibility is granted to it, and a release signed with another would make everyone grant it again.
+
+## Commits
+
+[Conventional Commits](https://www.conventionalcommits.org): `type(scope): summary`, imperative and lowercase, at most 72 characters, with a short body that says what changed and why. The types are `feat`, `fix`, `tune` (a shipped value chosen again, such as a threshold), `refactor`, `perf`, `test`, `build` and `docs`. The scope names the part that changed, such as `recognition`, `actions`, `settings` or `general-page`.

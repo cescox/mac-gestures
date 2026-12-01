@@ -1,0 +1,49 @@
+name: Something went wrong
+description: A gesture that fired when it should not, did not fire, or did the wrong thing; or anything else that broke.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The gesture you made (how many fingers, a tap, swipe or click), what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to make it happen again
+      description: If it happens every time, the steps. If it happens only sometimes, roughly how often, and what you were doing.
+  - type: input
+    id: version
+    attributes:
+      label: Gestures version
+      description: Select Gestures in Applications, then File › Get Info.
+      placeholder: "0.1"
+    validations:
+      required: true
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "26.2"
+    validations:
+      required: true
+  - type: dropdown
+    id: trackpad
+    attributes:
+      label: Trackpad
+      options:
+        - Built into a MacBook
+        - Magic Trackpad
+        - Both
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed with
+      options:
+        - Homebrew
+        - The download from Releases
+        - Built from source

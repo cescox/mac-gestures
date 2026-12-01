@@ -1,0 +1,16 @@
+name: A gesture or an action I want
+description: Something Gestures should recognise, or something it should be able to do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What you want
+      description: The gesture you would make, or the action you want a gesture to run.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What it is for
+      description: What you do today instead, and when you would use this.

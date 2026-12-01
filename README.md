@@ -1,35 +1,90 @@
-# Gestures
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/icon-dark.png">
+    <img src=".github/readme/icon.png" width="128" height="128" alt="">
+  </picture>
+</p>
 
-Gestures turns a tap, a swipe or a click on your Mac's trackpad into an action you chose. Make it with three, four or five fingers and it runs whatever you assigned to that gesture: any keyboard shortcut, a single key or modifier on its own, a media key, a middle click, one of your Shortcuts, an app, or a web address.
+<h1 align="center">Gestures</h1>
 
-It sits in the menu bar with no Dock icon, and it is set up in one window shaped like System Settings. Nothing is bound on a fresh install; a resting palm or a parked thumb is never a tap. Built-in trackpad or Magic Trackpad, macOS 15 or later.
+<p align="center"><strong>Your trackpad is missing a few buttons. Add your own.</strong></p>
 
-**Not yet released.** Everything above works; there is no download yet.
+<p align="center">Choose what your trackpad's multi-finger gestures do.</p>
 
-## One permission, and nothing leaves your Mac
+<p align="center">
+  <a href="https://github.com/cescox/mac-gestures/releases/latest"><strong>Download</strong></a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#with-homebrew">Install with Homebrew</a>&nbsp;&nbsp;·&nbsp;&nbsp;macOS 15 or later
+</p>
 
-Gestures asks for Accessibility (called Device Control and Data Access from macOS 27), the permission any app needs to send a keystroke, and for nothing else. It reads the trackpad through the public touch API inside the App Sandbox, with no Input Monitoring, no private framework, no kernel extension and no background helper. It has no network code, no account and no server.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/window-dark.png">
+    <img src=".github/readme/window-light.png" width="600" alt="The settings window: each three-finger gesture on its own row, with the action it runs — a middle click, New Tab, Close Tab, Play/Pause, previous and next track, Calculator.">
+  </picture>
+</p>
 
-## Building
+- **Your gestures, your actions.** Every multi-finger gesture starts empty and does what you give it.
+- **Only when you mean it.** A hand resting on the trackpad is never mistaken for a gesture.
+- **Private.** One permission, no internet access, no account.
+- **At home on your Mac.** It lives in the menu bar, with one window shaped like System Settings, and your Mac's own gestures keep working.
 
-Requires Xcode 26 or later. The app also needs XcodeGen: `brew install xcodegen`.
+Works with a MacBook's trackpad and with a Magic Trackpad.
+
+## Install
+
+### With Homebrew
 
 ```sh
-swift test               # the engine: no Xcode, no window, no trackpad needed
-./scripts/build.sh       # the app: generates the project, builds it, checks the sandbox and the signature
-./scripts/build.sh --run # the same, then launches it and streams what it reports
+brew tap cescox/tap
+brew trust --tap cescox/tap
+brew install --cask cescox/tap/gestures
 ```
 
-The tests run the way CI runs them, signed ad hoc so no developer certificate is needed:
+Homebrew asks you to trust a tap it does not maintain, hence the second line. The cask also lets macOS open the app without asking first. New versions arrive with `brew upgrade`.
+
+### As a download
+
+Download the zip from [Releases](https://github.com/cescox/mac-gestures/releases), unzip it, and move Gestures to your Applications folder.
+
+Gestures is not notarised, because that needs a paid Apple developer account, so macOS asks you to confirm the first time:
+
+1. Open Gestures, and choose **Done** when macOS says it could not verify it.
+2. In System Settings › Privacy & Security, choose **Open Anyway** next to Gestures.
+3. Choose **Open Anyway** again, and confirm with Touch ID or your password.
+
+The download does not update itself. To hear about new versions, watch this repository's releases on GitHub, or install with Homebrew.
+
+### Uninstall
+
+Quit Gestures and drag it to the Trash, or run `brew uninstall --cask --zap gestures`. Then remove it from System Settings › Privacy & Security › Accessibility, called Device Control and Data Access from macOS 27.
+
+## Privacy
+
+- **One permission.** Accessibility, called Device Control and Data Access from macOS 27. Gestures uses it to see your gestures and to press keys or click for you. It does not read what you type.
+- **No internet.** Gestures cannot connect to anything. There is no account and no server.
+- **Sandboxed.** Gestures runs in the App Sandbox and reads the trackpad through Apple's public API: no private framework, no helper in the background, nothing installed outside the app.
+- **Open source.** Every release is built from this repository.
+
+## Questions
+
+**What if macOS already uses a gesture?** Some trackpad settings take gestures for themselves, such as Look up on a three-finger tap or Mission Control on a four-finger swipe. Gestures marks those gestures and tells you which setting holds each one. Turn the setting off and the gesture is yours.
+
+**Does it work with a Magic Mouse?** No, only with a trackpad.
+
+**Something not working, or missing?** [Open an issue](https://github.com/cescox/mac-gestures/issues/new/choose).
+
+## Build from source
+
+You need Xcode 26 or later on macOS 26 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-./scripts/test.sh         # the engine and the app's own tests: headless, nothing is launched
-./scripts/test.sh --ui    # the UI suite, which drives the real window
+brew install xcodegen
+git clone https://github.com/cescox/mac-gestures.git
+cd mac-gestures
+./scripts/build.sh --run
 ```
 
-The UI suite owns the cursor and keyboard for as long as it runs, so CI runs it on every push that changes the app or the engine. Run it here when you are stepping away from the machine.
+Signing, tests and how the code is laid out are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-## Layout
+## License
 
-- **`Sources/`** is the engine, a Swift package. `Recognition` turns touch samples into taps and gestures and imports only Foundation; `Trackpads` is everything that touches macOS to read a touch; `Clocks` is the timer `Trackpads` and the app run on, while the engine is only ever handed the time; `Recordings` writes the raw touch stream to disk in debug builds, so a gesture that went wrong can be read back afterwards. It builds and scores with `swift test` alone, against the recorded sessions in `Tests/RecognitionTests/Recordings/`.
-- **`App/`** is the Xcode target. `project.yml` is the source of truth; `App.xcodeproj` is generated from it by the build script and never committed. `AppTests/Unit` checks what `App/` computes without launching anything; `AppTests/UI` drives the built app.
+Made by Francesco Carrella. Released under the [GPLv3](LICENSE).
