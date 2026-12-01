@@ -91,6 +91,12 @@ targets:
           - com.apple.dock
     templates:
       - CompilesApp
+    # Beside the app's own executable, where `Bundle.url(forAuxiliaryExecutable:)` finds it.
+    dependencies:
+      - target: PermissionCheck
+        embed: true
+        copy:
+          destination: executables
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
@@ -120,8 +126,34 @@ targets:
         #
         # Read-only, because that is all the row needs: the chosen bundle's name and icon.
         ENABLE_USER_SELECTED_FILES: readonly
+
+        # The permission check is a program of its own, built by its own target below.
+        EXCLUDED_SOURCE_FILE_NAMES: "*/PermissionCheck/*"
     # The app alone: the tests have a scheme of their own, which never builds the app.
     scheme: {}
+
+  # The child the app asks whether macOS lets it use Accessibility. A tool of its own rather than
+  # the app run again: a sandboxed app's child inherits its sandbox, and one whose executable also
+  # asks for a sandbox of its own is killed as it starts, which macOS 15 does to every check.
+  # Signed with exactly the two entitlements inheriting needs; any other, get-task-allow included,
+  # aborts it the same way.
+  PermissionCheck:
+    type: tool
+    platform: macOS
+    sources:
+      - path: App/Listening/PermissionCheck
+    entitlements:
+      path: App/Listening/PermissionCheck/PermissionCheck.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.inherit: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).permission-check
+        CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+        # So its signature names it by bundle identifier, as the app's does, not by file name.
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        SKIP_INSTALL: YES
 
   # The tests that check what App/ computes, without a running app.
   #
@@ -133,10 +165,10 @@ targets:
   # the bundle rather than linking a module. Nothing is `@testable` because nothing is
   # imported: the files are in this target, so `internal` is simply visible.
   #
-  # Nothing is excluded, because nothing in App/ needs a launch to exist. `main` is never
-  # called in a loaded bundle, so a top-level global would be unset and a test that read one
-  # would take the whole run down; there are none — `MainApp` is a `@main` struct, and
-  # `Assembly` is built by the app's delegate.
+  # Nothing is excluded for needing a launch, because nothing in App/ needs one to exist.
+  # `main` is never called in a loaded bundle, so a top-level global would be unset and a test
+  # that read one would take the whole run down; there are none — `MainApp` is a `@main`
+  # struct, and `Assembly` is built by the app's delegate.
   #
   #   ./scripts/test.sh
   AppTests:
@@ -154,7 +186,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower).tests
         # The icon left out: nothing here draws it, and Xcode 26 on macOS 15 crashes compiling it.
         # A build setting, since XcodeGen cannot exclude a bundle such as this from a synced folder.
-        EXCLUDED_SOURCE_FILE_NAMES: AppIcon.icon
+        # The permission check is left out for the same reason the app leaves it out.
+        EXCLUDED_SOURCE_FILE_NAMES: AppIcon.icon */PermissionCheck/*
 
   # The tests that need a running app. They drive a built bundle from outside rather than
   # linking against it, so nothing here is `@testable` and no engine code is reachable —

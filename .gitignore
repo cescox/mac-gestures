@@ -5,9 +5,10 @@ Package.resolved
 
 # Xcode — the project is generated from project.yml by scripts/build.sh. It is not
 # committed because its contents depend on the name of the directory it is generated in.
-# The entitlements file is written by the same step, from the same source.
+# The entitlements files are written by the same step, from the same source.
 *.xcodeproj/
 App/App.entitlements
+App/Listening/PermissionCheck/PermissionCheck.entitlements
 xcuserdata/
 *.xcuserdatad
 

@@ -59,6 +59,9 @@ xcodebuild -project App.xcodeproj -scheme App -configuration "$CONFIGURATION" \
 # Plain `grep`, never `grep -q`: -q exits on the first match, the command before it takes
 # SIGPIPE, and `pipefail` then reports a failure for a check that actually passed.
 if [ "$IDENTITY" != "-" ]; then
+    # Inside out: the app's signature seals the helper's, so the helper is signed first.
+    codesign --force --sign "$IDENTITY" --timestamp=none --preserve-metadata=entitlements,flags \
+        "${APP}/Contents/MacOS/PermissionCheck"
     codesign --force --sign "$IDENTITY" --timestamp=none --preserve-metadata=entitlements,flags "$APP"
     if ! codesign -d -r- "$APP" 2>&1 | grep 'certificate leaf = H"' > /dev/null; then
         echo "❌ the signature does not bind to the release certificate"
@@ -88,6 +91,17 @@ if codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
     echo "❌ the app carries get-task-allow, which lets any debugger attach"
     exit 1
 fi
+# Any key beyond these two and macOS kills the helper as it starts, as it would the app's copy.
+HELPER_ENTITLEMENTS="$(mktemp)"
+codesign -d --entitlements - --xml "${APP}/Contents/MacOS/PermissionCheck" > "$HELPER_ENTITLEMENTS" 2>/dev/null
+if [ "$(plutil -p "$HELPER_ENTITLEMENTS" | grep -c '=> true')" != 2 ] \
+    || [ "$(plutil -p "$HELPER_ENTITLEMENTS" | grep -c '=>')" != 2 ] \
+    || ! plutil -p "$HELPER_ENTITLEMENTS" | grep '"com.apple.security.inherit"' > /dev/null \
+    || ! plutil -p "$HELPER_ENTITLEMENTS" | grep '"com.apple.security.app-sandbox"' > /dev/null; then
+    echo "❌ the permission check is not signed with exactly app-sandbox and inherit"
+    exit 1
+fi
+
 ditto -c -k --keepParent "$APP" "$ZIP"
 (cd "$OUT" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256")
 
