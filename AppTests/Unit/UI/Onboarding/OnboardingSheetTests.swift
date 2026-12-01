@@ -16,18 +16,20 @@ import Testing
         OnboardingSheet.raise(onboarding, over: window)
         let sheet = try #require(parent.attachedSheet)
         let before = sheet.frame.height
+        let resizes = Resizes(of: sheet)
 
         onboarding.skip()
-        var heights: Set<CGFloat> = [before]
-        for _ in 0..<60 {
-            try? await Task.sleep(for: .milliseconds(5))
-            heights.insert(sheet.frame.height)
-        }
+        let skipped = Date.now
+        #expect(await eventually { resizes.haveSettled }, "the sheet never settled")
 
+        // Timed, not sampled for heights in between: a slow Mac draws no frame inside the
+        // movement, but no Mac reaches the end of a movement before its duration has passed.
         let after = sheet.frame.height
         #expect(after != before, "the sheet kept the first step's height")
-        let between = heights.filter { $0 > min(before, after) && $0 < max(before, after) }
-        #expect(!between.isEmpty, "the sheet jumped from one height to the other")
+        let arrived = try #require(resizes.all.first { $0.height == after }).at
+        #expect(
+            arrived.timeIntervalSince(skipped) > OnboardingSheet.advancing / 2,
+            "the sheet jumped to the next step's height")
     }
 
     /// Once onboarding ends the hosting view sizes the window to what the sheet shows; were that
@@ -47,4 +49,23 @@ import Testing
         #expect(onboarding.step == nil)
         #expect(host.sizeThatFits(in: unbounded) == shown)
     }
+}
+
+/// Records each height a window is given and when, from the moment it is made until it is freed.
+@MainActor private final class Resizes {
+    private(set) var all: [(at: Date, height: CGFloat)] = []
+    private var watching: NSObjectProtocol?
+
+    init(of window: NSWindow) {
+        watching = NotificationCenter.default.addObserver(
+            forName: NSWindow.didResizeNotification, object: window, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.all.append((.now, window.frame.height)) }
+        }
+    }
+
+    isolated deinit { watching.map(NotificationCenter.default.removeObserver) }
+
+    /// Whether it has been resized and then left alone for longer than a frame takes.
+    var haveSettled: Bool { all.last.map { Date.now.timeIntervalSince($0.at) > 0.1 } ?? false }
 }

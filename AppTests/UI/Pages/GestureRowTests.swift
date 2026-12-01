@@ -18,7 +18,7 @@ final class GestureRowTests: UITestCase {
         XCTAssertTrue(sheet.staticTexts[SystemGestureSheetCopy.swipeTitle].isThere(), "the sheet is not headed for a swipe")
 
         sheet.buttons[SystemGestureSheetCopy.notNow].click()
-        XCTAssertFalse(sheet.isThere(within: 1), "Not Now left the sheet up")
+        XCTAssertTrue(sheet.isGone(), "Not Now left the sheet up")
     }
 
     /// A taken row still drives the pad, which needs the pointer to stay put.

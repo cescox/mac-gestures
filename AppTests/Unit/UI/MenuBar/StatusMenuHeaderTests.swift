@@ -28,8 +28,12 @@ import Testing
         var name: CGFloat?
         var title: CGFloat?
 
-        let reading = Timer(timeInterval: 0.3, repeats: false) { _ in
-            MainActor.assumeIsolated {
+        // Read again until the menu has drawn both, which a slow Mac takes longer than a glance to
+        // do, and given up on after a few seconds, so a macOS that renames the views fails the test
+        // rather than holding it open.
+        let deadline = Date.now.addingTimeInterval(5)
+        let reading = Timer(timeInterval: 0.1, repeats: true) { timer in
+            let done = MainActor.assumeIsolated { () -> Bool in
                 let quit = Self.open?.items.last?.title
                 for window in NSApp.windows where window.isVisible {
                     for field in window.contentView?.descendants.compactMap({ $0 as? NSTextField }) ?? [] {
@@ -42,8 +46,11 @@ import Testing
                         }
                     }
                 }
+                guard name != nil && title != nil || Date.now > deadline else { return false }
                 Self.open?.cancelTracking()
+                return true
             }
+            if done { timer.invalidate() }
         }
         RunLoop.main.add(reading, forMode: .eventTracking)
         Self.open = menu

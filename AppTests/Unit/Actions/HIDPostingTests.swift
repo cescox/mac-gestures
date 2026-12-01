@@ -111,14 +111,15 @@ import Testing
         #expect(reported != nil)
     }
 
-    /// The first thing `start` reports, or nil after a few seconds so a red test does not hang.
+    /// The first thing `start` reports, or nil once a red test has waited long enough. Generous,
+    /// since only a failure waits it out: a slow runner takes more than a few seconds to start one.
     private func firstReport<Value: Sendable>(
         _ start: (@escaping @Sendable (Value) -> Void) -> Void
     ) async -> Value? {
         let (reports, continuation) = AsyncStream.makeStream(of: Value.self)
         start { continuation.yield($0) }
         Task {
-            try? await Task.sleep(for: .seconds(3))
+            try? await Task.sleep(for: .seconds(30))
             continuation.finish()
         }
         for await report in reports { return report }
