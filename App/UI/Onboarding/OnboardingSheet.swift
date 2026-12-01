@@ -86,16 +86,15 @@ extension OnboardingSheet {
         guard let parent = window.window, parent.attachedSheet == nil else { return }
         // Filled in once the sheet exists; a height reported before then is the one it is made
         // with.
-        weak var sheet: NSWindow?
+        weak var content: SheetContent?
         let host = window.host(OnboardingSheet(onboarding: onboarding) { height in
-            if let sheet { fit(sheet, to: height) }
+            if let content, let sheet = content.view.window { fit(sheet, content, to: height) }
         })
         host.sizingOptions = []
-        let made = NSWindow(contentViewController: host)
         let natural = host.sizeThatFits(in: NSSize(width: CGFloat.infinity, height: .infinity))
-        made.setContentSize(natural)
-        sheet = made
-        parent.beginSheet(made)
+        let made = SheetContent(host, size: natural)
+        content = made
+        parent.beginSheet(NSWindow(contentViewController: made))
 
         onEveryChange(host) { host in
             // Read before anything that can return early, so the watch is armed whatever AppKit
@@ -114,10 +113,11 @@ extension OnboardingSheet {
     /// Gives `sheet` a content height of `height`, over `advancing` on the curve SwiftUI's
     /// `easeInOut` draws, so the sheet and its content move as one. From macOS 26 the sheet stays
     /// centred whatever it is asked, and grows from its middle.
-    private static func fit(_ sheet: NSWindow, to height: CGFloat) {
+    private static func fit(_ sheet: NSWindow, _ content: SheetContent, to height: CGFloat) {
+        content.setHeight(height)
         let width = sheet.contentRect(forFrameRect: sheet.frame).width
-        let content = NSRect(x: 0, y: 0, width: width, height: height)
-        var frame = sheet.frameRect(forContentRect: content)
+        let rect = NSRect(x: 0, y: 0, width: width, height: height)
+        var frame = sheet.frameRect(forContentRect: rect)
         frame.origin = NSPoint(x: sheet.frame.minX, y: sheet.frame.maxY - frame.height)
         guard frame != sheet.frame else { return }
         NSAnimationContext.runAnimationGroup { context in
@@ -125,6 +125,38 @@ extension OnboardingSheet {
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             sheet.animator().setFrame(frame, display: true)
         }
+    }
+}
+
+/// Holds the SwiftUI content at its own height, centred as SwiftUI would place it, while the sheet's
+/// window animates around it. Resized with the window instead, the content would be laid out again
+/// on every frame of the movement, which a slow Mac cannot keep up with.
+private final class SheetContent: NSViewController {
+    private let host: NSViewController
+    private let size: NSSize
+
+    init(_ host: NSViewController, size: NSSize) {
+        self.host = host
+        self.size = size
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func loadView() {
+        view = NSView(frame: NSRect(origin: .zero, size: size))
+        addChild(host)
+        host.view.frame = view.bounds
+        host.view.autoresizingMask = [.width, .minYMargin, .maxYMargin]
+        view.addSubview(host.view)
+    }
+
+    /// Set at once, before the window moves: what a growing window uncovers is already laid out,
+    /// and what a shrinking one still shows is drawn past the content's edge until it is covered.
+    func setHeight(_ height: CGFloat) {
+        let gap = view.bounds.height - height
+        host.view.frame = NSRect(x: 0, y: gap / 2, width: view.bounds.width, height: height)
     }
 }
 
