@@ -1,0 +1,10 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"ul"> {}
+---
+
+<ul {...attributes(Astro.props, "m-0 mt-2 flex list-none flex-col p-0")}>
+  <slot />
+</ul>

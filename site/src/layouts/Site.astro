@@ -1,0 +1,71 @@
+---
+import "../styles/app.css";
+import SiteHeader from "@/components/site/SiteHeader.astro";
+import SiteFooter from "@/components/site/SiteFooter.astro";
+import { THEME_KEY } from "@/lib/theme";
+import { APP_NAME } from "@/lib/product";
+
+/** The shell every page shares. */
+interface Props {
+  title: string;
+  description: string;
+}
+
+const { title, description } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site ?? "https://example.invalid");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content={new URL("/og.png", canonical)} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content={`${APP_NAME}. Your trackpad is missing a few buttons. Add your own.`}
+    />
+
+    <!-- Filenames are crossed on purpose (see `SiteHeader`); tab bars follow the system. -->
+    <link rel="icon" href="/icon-dark.png" type="image/png" sizes="256x256" />
+    <link
+      rel="icon"
+      href="/icon.png"
+      type="image/png"
+      sizes="256x256"
+      media="(prefers-color-scheme: dark)"
+    />
+
+    {/* Blocking on purpose: reading the choice after hydration flashes the wrong theme. */}
+    <script is:inline define:vars={{ key: THEME_KEY }}>
+      try {
+        const chosen = localStorage.getItem(key);
+        if (chosen === "light" || chosen === "dark") {
+          document.documentElement.dataset.theme = chosen;
+        }
+      } catch {}
+    </script>
+
+    <link rel="preload" href="/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin />
+  </head>
+  <body class="m-0 font-sans text-[17px] leading-relaxed">
+    <div class="mx-auto max-w-[1160px] px-7">
+      <SiteHeader />
+      <main>
+        <slot />
+      </main>
+      <SiteFooter />
+    </div>
+  </body>
+</html>

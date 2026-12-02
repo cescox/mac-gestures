@@ -1,0 +1,16 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"li"> {}
+---
+
+<li
+  {...attributes(
+    Astro.props,
+    "border-t border-hairline py-3 text-[15.5px] text-muted last:border-b",
+    "[&_strong]:font-medium [&_strong]:text-ink",
+  )}
+>
+  <slot />
+</li>

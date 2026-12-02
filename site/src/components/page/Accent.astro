@@ -1,0 +1,9 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+/** The one place on the page where the accent lands on words. */
+interface Props extends HTMLAttributes<"span"> {}
+---
+
+<span {...attributes(Astro.props, "block text-accent")}><slot /></span>

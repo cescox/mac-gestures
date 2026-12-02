@@ -1,0 +1,141 @@
+<!doctype html>
+<!--
+  Social card, 1200x630. Kept out of `public/` so it is not published: to remake `og.png`,
+  copy it there for the capture and remove it. `?s=1.5` rescales for looking; the headline
+  breaks by hand so the right-aligned box fits its longest line. The pad and dark colours
+  are copied from `Pad.tsx` and `app.css`: update them together.
+-->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<title>Social card</title>
+<style>
+  @font-face {
+    font-family: "Archivo";
+    src: url("/fonts/archivo-latin.woff2") format("woff2");
+    font-weight: 100 900;
+    font-display: block;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { width: 1200px; height: 630px; overflow: hidden; }
+
+  body {
+    --ground: #0e1013;
+    --ink: #e9ecef;
+    --muted: #9aa1ab;
+    --accent: #0a84ff;
+    --pad-lit: color-mix(in srgb, var(--accent) 86%, #fff);
+    --pad-top: #1f2329;
+    --pad-bottom: #2b3038;
+    --pad-lip: #6b7078;
+
+    --s: 1.4;
+
+    background: var(--ground);
+    color: var(--ink);
+    font-family: "Archivo", system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    justify-content: center;
+    gap: calc(56px * var(--s));
+  }
+
+  .words {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    width: max-content;
+    text-align: right;
+  }
+
+  .mark {
+    display: flex;
+    align-items: center;
+    gap: calc(12px * var(--s));
+    margin-bottom: calc(44px * var(--s));
+  }
+  .mark img { display: block; width: calc(44px * var(--s)); height: calc(44px * var(--s)); }
+  .mark span { font-size: calc(27px * var(--s)); font-weight: 700; letter-spacing: -0.01em; }
+
+  h1 {
+    font-size: calc(50px * var(--s));
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+  }
+  h1 em { display: block; font-style: normal; color: var(--accent); }
+
+  p {
+    margin-top: calc(28px * var(--s));
+    font-size: calc(21px * var(--s));
+    line-height: 1.45;
+    color: var(--muted);
+  }
+
+  /* The top margin offsets the mark above the message, which would otherwise lift the pad
+     off the middle of the words beside it; re-measure if the mark or line count changes. */
+  .glass {
+    width: calc(260px * var(--s));
+    margin-top: calc(23px * var(--s));
+  }
+  .glass svg { display: block; width: 100%; height: auto; overflow: visible; }
+</style>
+</head>
+<body>
+  <div class="words">
+    <div class="mark">
+      <img src="/icon.png" alt=""><span>Gestures</span>
+    </div>
+    <h1>Your trackpad is missing<br>a few buttons. <em>Add your own.</em></h1>
+    <p>Tap three fingers for a middle click. macOS 26 or later.</p>
+  </div>
+
+  <div class="glass">
+    <svg viewBox="0 0 380 268" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="var(--pad-top)"/>
+          <stop offset="1" stop-color="var(--pad-bottom)"/>
+        </linearGradient>
+        <mask id="lip" maskUnits="userSpaceOnUse" x="0" y="0" width="380" height="268">
+          <rect x="1" y="1" width="378" height="266" rx="11" fill="#fff"/>
+          <rect x="1" y="2" width="378" height="266" rx="11" fill="#000"/>
+        </mask>
+        <filter id="cast-far" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="28"/>
+        </filter>
+        <filter id="cast-near" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="8"/>
+        </filter>
+      </defs>
+
+      <rect x="26" y="60" width="328" height="216" fill="#000"
+            opacity="0.72" filter="url(#cast-far)"/>
+      <rect x="8" y="14" width="364" height="254" rx="4" fill="#000"
+            opacity="0.4" filter="url(#cast-near)"/>
+
+      <rect width="380" height="268" rx="12" fill="none"
+            stroke="#fff" stroke-opacity="0.2" stroke-width="1"/>
+      <rect x="1" y="1" width="378" height="266" rx="11" fill="url(#face)"/>
+      <rect x="1" y="1" width="378" height="266" rx="11"
+            fill="var(--pad-lip)" mask="url(#lip)"/>
+
+      <g fill="var(--pad-lit)" fill-opacity="0.3"
+         stroke="var(--pad-lit)" stroke-opacity="0.68" stroke-width="8">
+        <circle cx="130" cy="151.3" r="24"/>
+        <circle cx="190" cy="116.7" r="24"/>
+        <circle cx="250" cy="151.3" r="24"/>
+      </g>
+    </svg>
+  </div>
+
+  <script>
+    const asked = new URLSearchParams(location.search).get("s");
+    if (asked) document.body.style.setProperty("--s", asked);
+  </script>
+</body>
+</html>

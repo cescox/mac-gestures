@@ -1,0 +1,11 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+/** Several things stacked in one cell of a band. */
+interface Props extends HTMLAttributes<"div"> {}
+---
+
+<div {...attributes(Astro.props, "flex flex-col gap-5")}>
+  <slot />
+</div>

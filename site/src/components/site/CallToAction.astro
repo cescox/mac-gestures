@@ -1,0 +1,16 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+// A disabled button, not `<a href="#">`, which stays focusable and jumps to the top.
+interface Props extends HTMLAttributes<"div"> {}
+---
+
+<div {...attributes(Astro.props, "mt-1 flex flex-col items-start gap-3")}>
+  <button
+    class="rounded-lg bg-ink px-6 py-3 text-base font-medium text-ground transition-opacity enabled:hover:opacity-85"
+    type="button"
+    disabled>Download for macOS</button
+  >
+  <p class="m-0 text-sm text-muted">Not yet released. macOS 26 or later, built-in trackpad or Magic Trackpad.</p>
+</div>

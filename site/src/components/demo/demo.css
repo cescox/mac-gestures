@@ -1,0 +1,74 @@
+@layer base {
+  :root {
+    --mac-chrome-edge: light-dark(rgb(0 0 0 / 0.05), rgb(255 255 255 / 0.08));
+    --mac-control-edge: light-dark(#ebebeb, rgb(255 255 255 / 0.1));
+    --mac-display-ring: light-dark(rgb(0 0 0 / 0.1), rgb(255 255 255 / 0.12));
+    --mac-display-cast: light-dark(rgb(0 0 0 / 0.35), rgb(0 0 0 / 0.8));
+
+    --wallpaper-glow: light-dark(
+      color-mix(in srgb, var(--accent) 30%, transparent),
+      color-mix(in srgb, var(--accent) 40%, transparent)
+    );
+    --wallpaper-cast: light-dark(rgb(168 184 222 / 0.75), rgb(104 84 178 / 0.4));
+    --wallpaper-near: light-dark(#eef2f9, #121a2e);
+    --wallpaper-far: light-dark(#d8e1f0, #0a0e18);
+    --wallpaper-edge: light-dark(#e9edf6, #141b2d);
+
+    /* Per appearance, not mixed from the palette: alpha composites against what is behind. */
+    --pad-lit: light-dark(#007aff, color-mix(in srgb, var(--accent) 86%, #fff));
+    --pad-top: light-dark(#b8bcc2, #1f2329);
+    --pad-bottom: light-dark(#c8ccd3, #2b3038);
+    --pad-lip: light-dark(#ffffff, #6b7078);
+    --pad-edge: light-dark(#979ba2, #111111);
+  }
+}
+
+@theme inline {
+  /* `--px` (one display pixel) is set by `Desktop`, where the container is; it also feeds
+     Tailwind's `--spacing`, so `h-34` means 34 display pixels. */
+  --text-mac-12: calc(12 * var(--px));
+  --text-mac-13: calc(13 * var(--px));
+  --text-mac-24: calc(24 * var(--px));
+  --text-mac-104: calc(104 * var(--px));
+
+  --radius-mac-4: calc(4 * var(--px));
+  --radius-mac-8: calc(8 * var(--px));
+  --radius-mac-10: calc(10 * var(--px));
+  --radius-mac-16: calc(16 * var(--px));
+
+  --color-mac-window: light-dark(#ffffff, #1e1e1e);
+  --color-mac-chrome: light-dark(rgb(255 255 255 / 0.85), rgb(46 46 46 / 0.82));
+  --color-mac-label: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.85));
+  --color-mac-label-dim: light-dark(#727272, #8e8e8e);
+  --color-mac-control: light-dark(#fbfbfb, rgb(255 255 255 / 0.08));
+  --color-mac-control-on: light-dark(#e6e6e6, rgb(255 255 255 / 0.16));
+  --color-mac-light-off: light-dark(rgb(0 0 0 / 0.15), rgb(255 255 255 / 0.18));
+  --color-mac-light-edge: light-dark(rgb(0 0 0 / 0.06), rgb(255 255 255 / 0.06));
+  --color-mac-menu-ink: light-dark(rgb(0 0 0 / 0.82), rgb(255 255 255 / 0.92));
+  --color-mac-hud: light-dark(rgb(250 250 250 / 0.72), rgb(30 30 30 / 0.72));
+  --color-mac-hud-ink: light-dark(rgb(0 0 0 / 0.85), rgb(255 255 255 / 0.92));
+  --color-mac-hud-track: light-dark(rgb(0 0 0 / 0.18), rgb(255 255 255 / 0.24));
+
+  --shadow-mac-control: 0 0 0 0.5px var(--mac-control-edge);
+  --shadow-mac-chrome: inset 0 -0.5px 0 var(--mac-chrome-edge);
+  --shadow-mac-window: 0 0 0 0.5px rgb(0 0 0 / 0.4),
+    0 calc(18 * var(--px)) calc(48 * var(--px)) rgb(0 0 0 / 0.32);
+  --shadow-mac-window-back: 0 0 0 0.5px rgb(0 0 0 / 0.4),
+    0 calc(7 * var(--px)) calc(21 * var(--px)) rgb(0 0 0 / 0.2);
+  --shadow-mac-hud: 0 calc(20 * var(--px)) calc(50 * var(--px)) rgb(0 0 0 / 0.35);
+  --shadow-mac-display: 0 0 0 1px var(--mac-display-ring),
+    0 30px 60px -30px var(--mac-display-cast);
+
+  --background-image-wallpaper: radial-gradient(
+      125% 95% at 10% -6%,
+      var(--wallpaper-glow),
+      transparent 58%
+    ),
+    radial-gradient(105% 85% at 96% 104%, var(--wallpaper-cast), transparent 62%),
+    linear-gradient(
+      152deg,
+      var(--wallpaper-near) 0%,
+      var(--wallpaper-far) 44%,
+      var(--wallpaper-edge) 100%
+    );
+}

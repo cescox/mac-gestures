@@ -1,0 +1,15 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"p"> {}
+---
+
+<p
+  {...attributes(
+    Astro.props,
+    "m-0 text-muted [&_strong]:font-medium [&_strong]:text-ink",
+  )}
+>
+  <slot />
+</p>

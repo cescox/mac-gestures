@@ -1,0 +1,60 @@
+---
+import Site from "@/layouts/Site.astro";
+import Section from "@/components/page/Section.astro";
+import Column from "@/components/page/Column.astro";
+import Headline from "@/components/page/Headline.astro";
+import Heading from "@/components/page/Heading.astro";
+import Lead from "@/components/page/Lead.astro";
+import Prose from "@/components/page/Prose.astro";
+import Facts from "@/components/page/Facts.astro";
+import Fact from "@/components/page/Fact.astro";
+import CallToAction from "@/components/site/CallToAction.astro";
+import GesturesDemo from "@/components/demo/GesturesDemo";
+import { APP_NAME } from "@/lib/product";
+
+---
+
+<Site
+  title={`How to middle click on a Mac trackpad — ${APP_NAME}`}
+  description="A Mac trackpad has no middle button. ⌘-click covers links and nothing else. Add a real middle click with a three-finger tap."
+>
+  <Section>
+    <Column class="gap-6 lg:col-span-2">
+      <Headline>How to middle click on a Mac.</Headline>
+      <Lead>
+        A Mac trackpad has no middle button. ⌘-click opens a link in a new tab, and that is where
+        macOS stops. For a real middle click: install {APP_NAME} and{" "}
+        <strong>tap with three fingers</strong> — anywhere, in any app.
+      </Lead>
+    </Column>
+    <GesturesDemo
+      class="mx-auto w-full max-w-3xl lg:col-span-2"
+      actions={["Middle-click a link", "Middle-click a tab to close it"]}
+      client:visible
+    />
+  </Section>
+
+  <Section>
+    <Heading class="max-lg:text-center">Three fingers,<br />middle click.</Heading>
+    <Column>
+      <Prose>
+        {APP_NAME} sits in your menu bar. Open it, pick <strong>three fingers</strong>, pick{" "}
+        <strong>middle click</strong>, done. It works wherever a middle button would — closing a
+        tab, anything written for a three-button mouse. It is a click,
+        not a hold, so a middle-button drag is not one of them. A palm resting on the trackpad is
+        never a tap.
+      </Prose>
+      <CallToAction id="get" />
+      <Facts>
+        <Fact>
+          <strong>It’s one of nine.</strong> Three, four or five fingers, tapped once, twice or three
+          times, and each runs what you choose.{" "}
+          <a
+            class="text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink"
+            href="/">See what else your trackpad can do.</a
+          >
+        </Fact>
+      </Facts>
+    </Column>
+  </Section>
+</Site>

@@ -1,0 +1,72 @@
+@import "tailwindcss";
+/* An `@import` has to precede every other rule. */
+@import "../components/demo/demo.css";
+
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+  src: url("/fonts/archivo-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Tailwind's `dark:` ignores the header switch; the app icon in `SiteHeader` is a bitmap
+   and cannot use `light-dark()`. */
+@custom-variant light {
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) & {
+      @slot;
+    }
+  }
+  :root[data-theme="light"] & {
+    @slot;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: dark light;
+
+    --ground: light-dark(#edeef0, #0e1013);
+    --surface: light-dark(#e3e5e9, #171a1e);
+    --ink: light-dark(#16181c, #e9ecef);
+    --muted: light-dark(#6b7178, #8b9199);
+    --hairline: light-dark(rgb(22 24 28 / 0.16), rgb(233 236 239 / 0.12));
+    --accent: light-dark(#007aff, #0a84ff);
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    background: var(--ground);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@theme inline {
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-hairline: var(--hairline);
+  --color-accent: var(--accent);
+
+  /* The rail width is the one at which all three headings settle on two lines; it also
+     sets the body column's line length. */
+  --grid-template-columns-halves: 1fr 1fr;
+  --grid-template-columns-rail: minmax(0, 23.75rem) minmax(0, 1fr);
+
+  --font-sans: "Archivo", -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue",
+    Helvetica, Arial, sans-serif;
+}

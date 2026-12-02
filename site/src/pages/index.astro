@@ -1,0 +1,92 @@
+---
+import Site from "@/layouts/Site.astro";
+import SettingsFilm from "@/components/home/SettingsFilm.astro";
+import Section from "@/components/page/Section.astro";
+import Column from "@/components/page/Column.astro";
+import Headline from "@/components/page/Headline.astro";
+import Heading from "@/components/page/Heading.astro";
+import Accent from "@/components/page/Accent.astro";
+import Lead from "@/components/page/Lead.astro";
+import Prose from "@/components/page/Prose.astro";
+import Facts from "@/components/page/Facts.astro";
+import Fact from "@/components/page/Fact.astro";
+import CallToAction from "@/components/site/CallToAction.astro";
+import GesturesDemo from "@/components/demo/GesturesDemo";
+import { APP_NAME } from "@/lib/product";
+
+---
+
+<Site
+  title={`Middle click and custom trackpad gestures for Mac — ${APP_NAME}`}
+  description="Add a middle click to your Mac’s trackpad, then put any shortcut or app on a three-, four- or five-finger tap, swipe or click. One permission, nothing leaves your Mac."
+>
+  <Section class="lg:grid-cols-halves items-center">
+    <Column class="gap-6 max-lg:items-center max-lg:text-center">
+      <Headline>
+        Your trackpad is missing a few buttons.
+        <Accent>Add your own.</Accent>
+      </Headline>
+      <Lead>
+        Tap, swipe or click with three, four or five fingers, and it runs what you chose — a middle click, a keyboard
+        shortcut, an app, a website, one of your Shortcuts. <strong>Your hand never leaves the trackpad.</strong>
+      </Lead>
+      <CallToAction id="get" class="max-lg:items-center" />
+    </Column>
+    <GesturesDemo
+      class="mx-auto w-full max-w-lg lg:mx-0 lg:max-w-none"
+      client:visible
+    />
+  </Section>
+
+  <Section>
+    <Heading class="max-lg:text-center">Pick a gesture.<br />Pick what it does.</Heading>
+    <Column>
+      <Prose>
+        {APP_NAME} sits in your menu bar. Open it, pick a gesture, give it something to do, and it’s set.
+        <strong
+          >Start with three fingers for <a class="text-ink underline decoration-hairline underline-offset-4 hover:decoration-ink" href="/middle-click">a middle click</a>.</strong
+        > Change it whenever you like.
+      </Prose>
+      <Prose>
+        One window, nothing to learn. Your Mac’s own gestures keep working as before.
+      </Prose>
+      <Prose>
+        Resting your hand is not a tap. A palm, a parked thumb, a finger left down: only fingers
+        that land and lift together count.
+      </Prose>
+    </Column>
+    <SettingsFilm class="justify-self-center lg:col-span-2" />
+  </Section>
+
+  <Section>
+    <Heading class="max-lg:text-center">One permission, and what it’s for.</Heading>
+    <Column>
+      <Prose>
+        {APP_NAME} asks for Accessibility, the permission macOS requires of any app that presses keys
+        for you, and for nothing else. It’s a broad switch, better explained than hidden.
+      </Prose>
+      <Facts>
+        <Fact>
+          <strong>It doesn’t read what you type.</strong> {APP_NAME} listens for trackpad gestures and nothing
+          else.
+        </Fact>
+        <Fact>
+          <strong>Nothing leaves your Mac.</strong> No account, no server, no connection to the internet.
+        </Fact>
+        <Fact>
+          <strong>One app, no helpers.</strong> Nothing added to the system, no second process, and it
+          runs inside the limits Apple sets for App Store apps.
+        </Fact>
+        <Fact>
+          <strong>Made by one person.</strong> Francesco Carrella builds it, and the source is published
+          with it.
+        </Fact>
+      </Facts>
+    </Column>
+  </Section>
+
+  <Section>
+    <Heading class="max-lg:text-center">Start with middle click.</Heading>
+    <CallToAction class="max-lg:items-center" />
+  </Section>
+</Site>

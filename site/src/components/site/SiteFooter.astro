@@ -1,0 +1,20 @@
+---
+import { attributes } from "@/lib/attributes";
+import { APP_NAME } from "@/lib/product";
+import type { HTMLAttributes } from "astro/types";
+import ThemeSwitch from "./ThemeSwitch";
+
+interface Props extends HTMLAttributes<"footer"> {}
+
+const year = new Date().getFullYear();
+---
+
+<footer
+  {...attributes(
+    Astro.props,
+    "mt-28 flex items-center justify-between border-t border-hairline pt-7 pb-12 text-sm text-muted",
+  )}
+>
+  <span>© {year} {APP_NAME}</span>
+  <ThemeSwitch client:visible />
+</footer>

@@ -1,0 +1,11 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+import Prose from "./Prose.astro";
+
+interface Props extends HTMLAttributes<"p"> {}
+---
+
+<Prose {...attributes(Astro.props, "max-w-[32em] text-lg leading-[1.55]")}>
+  <slot />
+</Prose>

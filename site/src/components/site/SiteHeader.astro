@@ -1,0 +1,24 @@
+---
+import { attributes } from "@/lib/attributes";
+import { APP_NAME } from "@/lib/product";
+import type { HTMLAttributes } from "astro/types";
+
+// The icon renditions are crossed: the dark file is a near-black tile that vanishes on a
+// dark page, so it is used on the light one. `light:` rather than a media query, because
+// the switch chooses the appearance.
+interface Props extends HTMLAttributes<"header"> {}
+---
+
+<header {...attributes(Astro.props, "flex items-baseline justify-between pt-7")}>
+  <a
+    class="flex items-center gap-2.5 text-xl font-semibold tracking-[-0.01em] font-stretch-115% text-ink no-underline"
+    href="/"
+  >
+    <span
+      class="block size-7 bg-[url('/icon.png')] bg-contain bg-no-repeat light:bg-[url('/icon-dark.png')]"
+    ></span>{APP_NAME}
+  </a>
+  <a class="text-[15px] text-muted no-underline transition-colors hover:text-ink" href="#get">
+    Download
+  </a>
+</header>

@@ -1,0 +1,16 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+interface Props extends HTMLAttributes<"h2"> {}
+---
+
+<h2
+  {...attributes(
+    Astro.props,
+    "m-0 text-[clamp(26px,3vw,37px)] leading-[1.14]",
+    "font-semibold tracking-[-0.015em] font-stretch-105% text-balance",
+  )}
+>
+  <slot />
+</h2>

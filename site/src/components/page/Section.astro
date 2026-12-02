@@ -1,0 +1,12 @@
+---
+import { attributes } from "@/lib/attributes";
+import type { HTMLAttributes } from "astro/types";
+
+// One band of the page. Sides are set with `lg:order-*` on the cells, never source order,
+// which is the reading order on a phone.
+interface Props extends HTMLAttributes<"section"> {}
+---
+
+<section {...attributes(Astro.props, "grid gap-x-12 gap-y-6 my-20 lg:grid-cols-rail")}>
+  <slot />
+</section>
