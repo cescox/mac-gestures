@@ -20,9 +20,8 @@ struct OpenSettingsButton: View {
             String(
                 localized: "Open Trackpad Settings…",
                 comment: """
-                    Button that opens System Settings at the Trackpad pane — on the sheet behind a \
-                    gesture page's note, and under the steps on onboarding's four-finger \
-                    middle-click offer. The ellipsis says another window follows.
+                    Button that opens System Settings at the Trackpad pane, on the sheet behind a \
+                    gesture page's note. The ellipsis says another window follows.
                     """)
         case .pointerControl:
             String(

@@ -19,14 +19,13 @@ final class Assembly {
     private let machine: Machine
     private let actionRunner: ActionRunner
 
-    private var onboarding: Onboarding?
-
     /// Held only to keep it alive: AppKit removes a status item nobody holds.
     private var statusItem: StatusItem?
 
     var debugTools: DebugTools? { machine.debugTools }
 
     private var window: Window?
+    private var onboardingWindow: OnboardingWindow?
 
     private(set) lazy var statusMenu = StatusMenu(
         listening: listening, permission: permission, settingsStore: settingsStore,
@@ -132,9 +131,8 @@ final class Assembly {
     /// loop only once everything its events arrive at has been built.
     func start() {
         statusItem = StatusItem(listening: listening, menu: statusMenu)
-        onboarding = owedOnboarding()
-        if onboarding != nil {
-            showWindow()
+        if let onboarding = owedOnboarding() {
+            showOnboarding(onboarding)
         }
         listening.attempt()
         Task { await permission.readAgain() }
@@ -144,14 +142,34 @@ final class Assembly {
         debugTools?.recording?.finish()
     }
 
+    /// What Settings… and opening the app again do. While onboarding is up it comes forward
+    /// instead: it is what the app needs finished first.
     func showWindow() {
+        if let onboardingWindow { return onboardingWindow.show() }
+        openWindow()
+    }
+
+    private func openWindow(on page: Page? = nil) {
         let window = self.window ?? newWindow()
         self.window = window
-        window.show()
-        // After `show`, so the sheet arrives with the window, not under one still being built.
-        if let onboarding, onboarding.step != nil {
-            OnboardingSheet.raise(onboarding, over: window)
-        }
+        if let page { window.show(page) } else { window.show() }
+    }
+
+    private func showOnboarding(_ onboarding: Onboarding) {
+        let shown = OnboardingWindow(
+            onboarding, over: self,
+            chooseGestures: { [weak self] fingers in self?.openWindow(on: .gesture(fingers: fingers)) },
+            whenClosed: { [weak self] in
+                self?.onboardingWindow = nil
+                // Finished with Done rather than closed early or by Choose Gestures, whose window is
+                // already open: point at where the app lives from now on. With the button hidden,
+                // by the notch or a menu bar manager, the window instead.
+                guard onboarding.isOwed, onboarding.step == nil, let self, self.window == nil
+                else { return }
+                if self.statusItem?.pointOut() != true { self.openWindow() }
+            })
+        onboardingWindow = shown
+        shown.show()
     }
 
     func newWindow() -> Window {

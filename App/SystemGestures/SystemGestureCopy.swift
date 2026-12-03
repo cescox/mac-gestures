@@ -1,8 +1,8 @@
 import Foundation
 
-/// What the app says about a gesture a `SystemOption` has, shared by the gesture page's sheet and
-/// onboarding. The second step offers only a choice that frees the page's gesture, and with the
-/// vertical pair both on it names both. A value, so a test reads every sentence without a window.
+/// What the app says about a gesture a `SystemOption` has, on the gesture page's sheet. The second
+/// step offers only a choice that frees the page's gesture, and with the vertical pair both on it
+/// names both. A value, so a test reads every sentence without a window.
 struct SystemGestureCopy: Equatable {
     let title: String
     let message: String

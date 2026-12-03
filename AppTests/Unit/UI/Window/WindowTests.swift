@@ -84,37 +84,6 @@ import Testing
         withExtendedLifetime(held) {}
     }
 
-    /// On screen, because a sheet cannot be raised over a window that is not; it closes it before
-    /// it ends. Awaited rather than pumped: the sheet ends on the next turn of the main actor,
-    /// which cannot run inside this one.
-    @Test func aWindowThatShowedOnboardingIsFreedWithItsSheetOnceOnboardingEnds() async throws {
-        let app = AppParts()
-        defer { app.remove() }
-        let onboarding = try #require(app.owedOnboarding())
-        weak var window: Window?
-        weak var parent: NSWindow?
-        weak var sheet: NSWindow?
-
-        autoreleasepool {
-            let shown = app.newWindow()
-            OnboardingSheet.raise(onboarding, over: shown)
-            window = shown
-            parent = shown.window
-            sheet = shown.window?.attachedSheet
-        }
-        try #require(sheet != nil)
-        onboarding.skip()
-        _ = onboarding.finish()
-
-        #expect(await eventually { window == nil })
-        #expect(await eventually { sheet == nil })
-
-        // Raising a sheet puts its window on screen, where AppKit holds it until its closing has
-        // run, a few turns later.
-        parent?.close()
-        #expect(await eventually { parent == nil })
-    }
-
     // MARK: - Helpers
 
     private static func settle() {

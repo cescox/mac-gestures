@@ -66,8 +66,8 @@ extension Gesture {
             localized: "\(count) Fingers",
             comment: """
                 How many fingers a gesture is made of — as "3 Fingers" in "3 Fingers · 2 Taps" on \
-                Tuning's readout and along the bottom of onboarding's pad. Every count the \
-                trackpad reports reaches this, one included.
+                Tuning's readout and under the pad on onboarding's middle-click step. Every count \
+                the trackpad reports reaches this, one included.
                 """
         )
     }
@@ -81,7 +81,7 @@ extension Gesture {
                 VoiceOver calls the sheet for choosing its action; after the page's title, in what \
                 VoiceOver reads for the pad demonstrating it; as the value in "Remove the action \
                 from %@?"; and as the second half of "3 Fingers · 2 Taps" on Tuning's readout and \
-                along the bottom of onboarding's pad.
+                under the pad on onboarding's middle-click step.
                 """
         )
     }
@@ -96,7 +96,7 @@ extension Gesture {
             sheet, and what VoiceOver calls the sheet for choosing its action; after the page's \
             title, in what VoiceOver reads for the pad demonstrating it; as the value in "Remove \
             the action from %@?"; and as the second half of "3 Fingers · Click" on Tuning's \
-            readout and along the bottom of onboarding's pad.
+            readout.
             """
     )
 
@@ -111,8 +111,7 @@ extension Gesture {
                     as the title of the gesture's sheet, and what VoiceOver calls the sheet for \
                     choosing its action; after the page's title, in what VoiceOver reads for the \
                     pad demonstrating it; as the value in "Remove the action from %@?"; and as the \
-                    second half of "3 Fingers · Swipe Up" on Tuning's readout and along the bottom \
-                    of onboarding's pad.
+                    second half of "3 Fingers · Swipe Up" on Tuning's readout.
                     """
             )
         case .down:
@@ -124,8 +123,7 @@ extension Gesture {
                     as the title of the gesture's sheet, and what VoiceOver calls the sheet for \
                     choosing its action; after the page's title, in what VoiceOver reads for the \
                     pad demonstrating it; as the value in "Remove the action from %@?"; and as the \
-                    second half of "3 Fingers · Swipe Down" on Tuning's readout and along the \
-                    bottom of onboarding's pad.
+                    second half of "3 Fingers · Swipe Down" on Tuning's readout.
                     """
             )
         case .left:
@@ -137,8 +135,7 @@ extension Gesture {
                     of the gesture's sheet, and what VoiceOver calls the sheet for choosing its \
                     action; after the page's title, in what VoiceOver reads for the pad \
                     demonstrating it; as the value in "Remove the action from %@?"; and as the \
-                    second half of "3 Fingers · Swipe Left" on Tuning's readout and along the \
-                    bottom of onboarding's pad.
+                    second half of "3 Fingers · Swipe Left" on Tuning's readout.
                     """
             )
         case .right:
@@ -150,8 +147,7 @@ extension Gesture {
                     of the gesture's sheet, and what VoiceOver calls the sheet for choosing its \
                     action; after the page's title, in what VoiceOver reads for the pad \
                     demonstrating it; as the value in "Remove the action from %@?"; and as the \
-                    second half of "3 Fingers · Swipe Right" on Tuning's readout and along the \
-                    bottom of onboarding's pad.
+                    second half of "3 Fingers · Swipe Right" on Tuning's readout.
                     """
             )
         }

@@ -101,29 +101,22 @@ final class Window: NSWindowController {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    /// Hosts `view` with every object a hosted view reads in its environment, which a hosting
-    /// controller does not inherit. Not `private`, so a sheet over the window is hosted here too.
-    func host(_ view: some View) -> NSHostingController<some View> {
-        NSHostingController(
-            rootView: view
-                .environment(selection)
-                .environment(assembly.listening)
-                .environment(assembly.permission)
-                .environment(assembly.trackpadMonitor)
-                .environment(assembly.gestureHistory)
-                .environment(assembly.settingsStore)
-                .environment(assembly.boundActions)
-                .environment(assembly.systemOptions)
-                .environment(\.debugTools, assembly.debugTools))
+    /// Hosts `view` with the window's selection and the app's objects in its environment.
+    private func host(_ view: some View) -> NSHostingController<some View> {
+        NSHostingController(rootView: view.environment(selection).environment(assembly))
     }
 
     /// Opens the window and brings it forward, taking activation for the reason
     /// `takeTheForeground()` gives. Nothing else may open the system's permission dialog at launch:
     /// this window would come up in front of it.
     func show() {
-        NSApp.setActivationPolicy(.regular)
-        showWindow(nil)
-        NSApp.takeTheForeground()
+        NSApp.show(self)
+    }
+
+    /// Opens the window on `page`.
+    func show(_ page: Page) {
+        selection.page = page
+        show()
     }
 }
 
@@ -132,7 +125,7 @@ extension Window: NSWindowDelegate {
     /// freed while AppKit is still inside the close; the window is emptied then too, as AppKit
     /// keeps the last key window, which would go on laying out the pad unseen.
     func windowWillClose(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
+        NSApp.returnToTheMenuBar(closing: window)
         DispatchQueue.main.async { [whenClosed, window] in
             window?.contentViewController = nil
             window?.toolbar = nil

@@ -5,10 +5,23 @@ import struct Recognition.Point
 import SwiftUI
 
 /// The scripted `Pad`: performs a gesture on a loop, or rests the page's fingers if given none.
+/// Given several, it performs them in turn, each to its end before the next lands.
 struct DemoPad: View {
-    let fingers: Int
-    let performing: Gesture?
-    var isPaused = false
+    private let fingers: Int
+    private let performing: [Gesture]
+    private let isPaused: Bool
+
+    init(fingers: Int, performing: Gesture?, isPaused: Bool = false) {
+        self.fingers = fingers
+        self.performing = performing.map { [$0] } ?? []
+        self.isPaused = isPaused
+    }
+
+    init(performingInTurn gestures: [Gesture]) {
+        fingers = gestures.first?.fingers ?? OfferedGestures.fingerCounts[0]
+        performing = gestures
+        isPaused = false
+    }
 
     /// Whose Tap speed a tap is performed at: the user's own, read live so a change reaches a
     /// demonstration on screen. Never a `RecognitionSettings()` of its own, or the rhythm shown
@@ -35,17 +48,23 @@ struct DemoPad: View {
     /// How far the thumb hangs below the middle pair of fingertips. A starting point.
     private static let thumbDrop: CGFloat = 95
 
-    private var demo: Demo {
-        Demo(
-            performing: performing,
-            multiTapInterval: settingsStore.settings.recognition.multiTapInterval,
-            stage: Demo.Stage(
-                on: .demonstration, fingers: fingers, spacing: Self.fingertipDistance,
-                thumbDrop: Self.thumbDrop, reach: Self.reach))
+    /// One script per gesture, each on a hand of its own finger count; one resting hand for none.
+    private var demos: [Demo] {
+        let gestures: [Gesture?] = performing.isEmpty ? [nil] : performing
+        return gestures.map { gesture in
+            Demo(
+                performing: gesture,
+                multiTapInterval: settingsStore.settings.recognition.multiTapInterval,
+                stage: Demo.Stage(
+                    on: .demonstration, fingers: gesture?.fingers ?? fingers,
+                    spacing: Self.fingertipDistance, thumbDrop: Self.thumbDrop, reach: Self.reach))
+        }
     }
 
     var body: some View {
-        let demo = demo
+        let demos = demos
+        // Every script ends with the hand lifted, so one plays on from another without a jump.
+        let performance = demos.flatMap(\.performance)
         Pad(dots: dots, acknowledgements: acknowledgements, palmGuard: nil, glass: .demonstration)
             // Said, never drawn: the same fact for somebody who cannot see the hand.
             .accessibilityElement()
@@ -56,7 +75,7 @@ struct DemoPad: View {
             // is one element: an identifier on a SwiftUI view renames every descendant leaf.
             .accessibilityIdentifier("demoPad")
             .onWindowVisibilityChange { isOutOfSight = !$0 }
-            .task(id: Playing(performance: demo.performance, isPaused: isPaused || isOutOfSight)) {
+            .task(id: Playing(performance: performance, isPaused: isPaused || isOutOfSight)) {
                 guard !isPaused, !isOutOfSight else {
                     dots = []
                     acknowledgements = []
@@ -66,9 +85,9 @@ struct DemoPad: View {
                     try? await Task.sleep(for: .seconds(Self.pointerSettles))
                     if Task.isCancelled { return }
                 }
-                await play(demo.firstPass(from: dots))
-                while !Task.isCancelled, demo.loops {
-                    await play(demo.performance)
+                await play(demos[0].firstPass(from: dots) + demos.dropFirst().flatMap(\.performance))
+                while !Task.isCancelled, demos[0].loops {
+                    await play(performance)
                 }
             }
     }
@@ -94,9 +113,17 @@ struct DemoPad: View {
     }
 
     private var spoken: String {
-        Separator.spoken(
-            Gesture.title(fingers: fingers), performing?.shortName ?? Self.spokenWhileResting)
+        guard performing.count < 2 else { return Self.spokenPerformingInTurn }
+        return Separator.spoken(
+            Gesture.title(fingers: fingers), performing.first?.shortName ?? Self.spokenWhileResting)
     }
+
+    private static let spokenPerformingInTurn = String(
+        localized: "A hand performing gestures, one after another",
+        comment: """
+            What VoiceOver reads for the pad on onboarding's welcome, where a hand performs \
+            several gestures in turn. Never drawn on screen.
+            """)
 
     private static let spokenWhileResting = String(
         localized: "Resting",

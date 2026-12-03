@@ -15,12 +15,12 @@ struct Readout: View {
     /// `listening`.
     @State private var told: Statement?
 
-    /// Short enough that the two statements are never both legible. Shared with onboarding.
-    static let crossfades: TimeInterval = 0.12
-    static let idleTimeout: Duration = .seconds(3)
+    /// Short enough that the two statements are never both legible.
+    private static let crossfades: TimeInterval = 0.12
+    private static let idleTimeout: Duration = .seconds(3)
 
-    /// Shared with onboarding. Circled, since bare `checkmark` and `xmark` differ in size and the
-    /// icon would shift between statements.
+    /// Circled, since bare `checkmark` and `xmark` differ in size and the icon would shift between
+    /// statements.
     static let check = "checkmark.circle.fill"
     static let cross = "xmark.circle.fill"
 

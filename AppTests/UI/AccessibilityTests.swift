@@ -60,53 +60,53 @@ final class AccessibilityTests: UITestCase {
     /// The permission step and the banner a refused permission puts up, in a launch of its own.
     func testWhatTheAppShowsWhenItCannotWorkPassesApplesAudit() throws {
         let app = XCUIApplication.launched(refusingAccessibility: true)
-        let window = app.windows.firstMatch
-        XCTAssertTrue(window.isThere(), "a launch that cannot work put no window on screen")
-        let accepting = Self.accepting(theSystemsOwn: window)
-
-        let sheet = window.sheets.firstMatch
-        XCTAssertTrue(sheet.isThere(), "nothing came up to say the permission is missing")
-        // No contrast under a sheet: macOS dims the inactive window behind it.
+        let onboarding = app.windows[OnboardingCopy.window]
+        XCTAssertTrue(onboarding.isThere(), "nothing came up to say the permission is missing")
         try XCTContext.runActivity(named: "onboarding's permission step") { _ in
-            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+            try app.performAccessibilityAudit(Self.accepting(theSystemsOwn: onboarding))
         }
 
-        sheet.buttons[OnboardingCopy.setUpLater].click()
+        onboarding.buttons[OnboardingCopy.setUpLater].click()
+        let window = app.openTheWindow()
         try XCTContext.runActivity(named: "banner") { _ in
-            try app.performAccessibilityAudit(accepting)
+            try app.performAccessibilityAudit(Self.accepting(theSystemsOwn: window))
         }
     }
 
-    /// Every step of a first launch's onboarding. Add Middle Click and Choose Gestures are never
-    /// pressed: they would change the installed app's preferences.
+    /// Every step of a first launch's onboarding, with the four-finger offer Look up forces. Add
+    /// Middle Click and Choose Gestures are never pressed: they would change the installed app's
+    /// preferences.
     func testEveryStepOfOnboardingPassesApplesAudit() throws {
         let app = XCUIApplication.launched(
             hasFinishedOnboarding: false, refusingAccessibility: true,
             trackpad: [.threeFingerTap: TrackpadKey.on])
-        let window = app.windows.firstMatch
-        XCTAssertTrue(window.isThere(), "a first launch put no window on screen")
-        let accepting = Self.accepting(theSystemsOwn: window)
-        let sheet = window.sheets.firstMatch
-        XCTAssertTrue(sheet.isThere(), "a first launch showed no onboarding")
+        let onboarding = app.windows[OnboardingCopy.window]
+        XCTAssertTrue(onboarding.isThere(), "a first launch showed no onboarding")
+        let accepting = Self.accepting(theSystemsOwn: onboarding)
 
+        try XCTContext.runActivity(named: "welcome step") { _ in
+            try app.performAccessibilityAudit(accepting)
+        }
+
+        onboarding.buttons[OnboardingCopy.getStarted].click()
+        XCTAssertTrue(onboarding.buttons[OnboardingCopy.openSystemSettings].isThere())
         try XCTContext.runActivity(named: "permission step") { _ in
-            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+            try app.performAccessibilityAudit(accepting)
         }
 
-        sheet.buttons[OnboardingCopy.setUpLater].click()
-        XCTAssertTrue(sheet.staticTexts[OnboardingCopy.middleClickTitle].isThere())
-        sheet.links[OnboardingCopy.useThreeFingers].click()
-        XCTAssertTrue(sheet.buttons[OnboardingCopy.openTrackpadSettings].isThere(), "the fold did not open")
+        onboarding.buttons[OnboardingCopy.setUpLater].click()
+        XCTAssertTrue(onboarding.staticTexts[OnboardingCopy.middleClickTitle].isThere())
         try XCTContext.runActivity(named: "middle-click step") { _ in
-            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+            try app.performAccessibilityAudit(accepting)
         }
 
-        sheet.buttons[OnboardingCopy.skip].click()
-        XCTAssertTrue(sheet.staticTexts[OnboardingCopy.finishTitle].isThere())
+        onboarding.buttons[OnboardingCopy.notNow].click()
+        XCTAssertTrue(onboarding.staticTexts[OnboardingCopy.finishTitle].isThere())
         XCTAssertTrue(
-            sheet.buttons[OnboardingCopy.chooseGestures].exists, "onboarding offers no way into the window")
+            onboarding.buttons[OnboardingCopy.chooseGestures].exists,
+            "onboarding offers no way into the window")
         try XCTContext.runActivity(named: "finish step") { _ in
-            try app.performAccessibilityAudit(for: .all.subtracting(.contrast), accepting)
+            try app.performAccessibilityAudit(accepting)
         }
     }
 
@@ -160,7 +160,12 @@ final class AccessibilityTests: UITestCase {
                 return contrast.ratio >= (contrast.isOnTheWarningTint ? 3 : 4.5)
             }
             if issue.auditType.contains(.sufficientElementDescription) {
-                if element.elementType == .group, element.frame == window.sheets.firstMatch.frame { return true }
+                // SwiftUI's root group, filling the window or its sheet. A frame read off an
+                // element that is not there fails the test, so existence is asked first.
+                if element.elementType == .group,
+                   [window, window.sheets.firstMatch].contains(where: { $0.exists && $0.frame == element.frame }) {
+                    return true
+                }
                 if element.elementType == .group, element.label.isEmpty,
                    window.toolbars.firstMatch.frame.contains(element.frame) {
                     return true

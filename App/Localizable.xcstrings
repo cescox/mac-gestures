@@ -2,7 +2,7 @@
   "sourceLanguage": "en",
   "strings": {
     "%1$@ · %2$@": {
-      "comment": "Two things joined on one line — \"3 Fingers · 2 Taps\" or \"3 Fingers · Swipe Left\" for a gesture on Tuning's readout and along the bottom of onboarding's pad, \"Bluetooth · 158 × 98 mm\" for how a trackpad is attached and how big it is on General. Both values arrive already worded, so only the separator is yours.",
+      "comment": "Two things joined on one line — \"3 Fingers · 2 Taps\" or \"3 Fingers · Swipe Left\" for a gesture on Tuning's readout and under the pad on onboarding's middle-click step, \"Bluetooth · 158 × 98 mm\" for how a trackpad is attached and how big it is on General. Both values arrive already worded, so only the separator is yours.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -14,7 +14,7 @@
       }
     },
     "%1$@ → %2$@": {
-      "comment": "The line along the bottom of onboarding's pad after a gesture fires, as \"3 Fingers · 1 Tap → Middle Click\". The first value is the gesture; the second is the action the app ran, or the macOS setting that took the gesture instead. Both arrive already worded, so only the arrow is yours.",
+      "comment": "The line under the pad on onboarding's middle-click step, as \"3 Fingers · 1 Tap → Middle Click\". The first value is the gesture; the second is the action it runs. Both arrive already worded, so only the arrow is yours.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -26,7 +26,7 @@
       }
     },
     "%1$@, %2$@": {
-      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture or one that fired along the bottom of onboarding's pad, \"Three Fingers, Actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong, \"Copy, ⌘C\" for an action and its key combination. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
+      "comment": "Two things joined by a comma, as VoiceOver reads them — \"Three Fingers, 2 Taps\" for the pad demonstrating a gesture, \"Three Fingers, Actions set\" for a sidebar row, \"%@, Not seeing your trackpad\" for the menu bar icon while something is wrong, \"Copy, ⌘C\" for an action and its key combination. Both values arrive already built, so only the comma is yours. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -38,7 +38,7 @@
       }
     },
     "%1$@, then %2$@": {
-      "comment": "What VoiceOver reads for the line along the bottom of onboarding's pad after a gesture fires, as \"Three Fingers, 1 Tap, then Middle Click\" — the line drawn as \"3 Fingers · 1 Tap → Middle Click\". The first value is the gesture; the second is the action the app ran, or the macOS setting that took the gesture instead. Both arrive already built, so only the joining words are yours. Never drawn on screen.",
+      "comment": "What VoiceOver reads for the line under the pad on onboarding's middle-click step, as \"Three Fingers, 1 Tap, then Middle Click\" — the line drawn as \"3 Fingers · 1 Tap → Middle Click\". The first value is the gesture; the second is the action it runs. Both arrive already built, so only the joining words are yours. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -73,14 +73,14 @@
         }
       }
     },
-    "%@ is ready": {
-      "comment": "Heading of onboarding's last step while the app can see the trackpad. %@ is the app's name.",
+    "%@ is here when you need it": {
+      "comment": "A one-line bubble pointing at the app's icon in the menu bar, once onboarding ends: the app has no Dock icon, so this is where it is found again. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is ready"
+            "value": "%@ is here when you need it"
           }
         }
       }
@@ -97,6 +97,18 @@
         }
       }
     },
+    "%@ lives in the menu bar, not the Dock. Click its icon to change your gestures or switch %@ off.": {
+      "comment": "The paragraph under \"You're all set\" at the end of onboarding: the app has no Dock icon and keeps running when its window closes. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ lives in the menu bar, not the Dock. Click its icon to change your gestures or switch %@ off."
+          }
+        }
+      }
+    },
     "%@ mm": {
       "comment": "A distance threshold's live value on Tuning, in millimetres — for example \"2.5 mm\" for Finger drift or \"7 mm\" for Ignored border. The number arrives already formatted, so its decimal separator is the reader's own.",
       "extractionState": "manual",
@@ -109,38 +121,14 @@
         }
       }
     },
-    "%@ stays in the menu bar": {
-      "comment": "At the end of onboarding, beside a picture of the app's menu bar icon: the app has no Dock icon and keeps running when its window closes. %@ is the app's name.",
+    "%@ needs to see your fingers on the trackpad and click for you. It doesn't read what you type, and nothing leaves your Mac.": {
+      "comment": "The paragraph under the heading of onboarding's permission step: what the permission is used for and what it is not, before macOS shows its own warning. Names no System Settings pane, whose name differs between macOS versions. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ stays in the menu bar"
-          }
-        }
-      }
-    },
-    "%@ uses Accessibility to see your gestures and to click or press keys for you. It doesn't read what you type, and nothing leaves your Mac.": {
-      "comment": "The paragraph under the heading of onboarding's permission step, on macOS 15 to 26. Accessibility is named exactly as System Settings names the pane on those versions, so it can be found there. Says what the permission is used for and what it is not, before macOS shows its own warning. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ uses Accessibility to see your gestures and to click or press keys for you. It doesn't read what you type, and nothing leaves your Mac."
-          }
-        }
-      }
-    },
-    "%@ uses Device Control and Data Access to see your gestures and to click or press keys for you. System Settings lists everything this access could allow; %@ uses none of the rest, and nothing leaves your Mac.": {
-      "comment": "The paragraph under the heading of onboarding's permission step, on macOS 27 and later. \"Device Control and Data Access\" must match the pane's name in System Settings › Privacy & Security in this language: the SecurityPrivacyExtension's string ACCESSIBILITY. The pane opens under a list of everything the access allows — email, contacts, photos, the keyboard, websites, the screen — which this answers. \"System Settings\" is joined by a non-breaking space so it never breaks; keep it. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ uses Device Control and Data Access to see your gestures and to click or press keys for you. System Settings lists everything this access could allow; %@ uses none of the rest, and nothing leaves your Mac."
+            "value": "%@ needs to see your fingers on the trackpad and click for you. It doesn't read what you type, and nothing leaves your Mac."
           }
         }
       }
@@ -158,7 +146,7 @@
       }
     },
     "%lld Fingers": {
-      "comment": "How many fingers a gesture is made of — as \"3 Fingers\" in \"3 Fingers · 2 Taps\" on Tuning's readout and along the bottom of onboarding's pad. Every count the trackpad reports reaches this, one included.",
+      "comment": "How many fingers a gesture is made of — as \"3 Fingers\" in \"3 Fingers · 2 Taps\" on Tuning's readout and under the pad on onboarding's middle-click step. Every count the trackpad reports reaches this, one included.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -182,7 +170,7 @@
       }
     },
     "%lld Taps": {
-      "comment": "How many taps a gesture is made of. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · 2 Taps\" on Tuning's readout and along the bottom of onboarding's pad.",
+      "comment": "How many taps a gesture is made of. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · 2 Taps\" on Tuning's readout and under the pad on onboarding's middle-click step.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -229,14 +217,14 @@
         }
       }
     },
-    "A four-finger tap now middle-clicks. You set up the rest in %@'s window.": {
-      "comment": "The paragraph under \"%@ is ready\" once onboarding has set a four-finger tap to middle-click. \"%@'s window\" is its settings window, the one the sheet sits on. %@ is the app's name.",
+    "A hand performing gestures, one after another": {
+      "comment": "What VoiceOver reads for the pad on onboarding's welcome, where a hand performs several gestures in turn. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A four-finger tap now middle-clicks. You set up the rest in %@'s window."
+            "value": "A hand performing gestures, one after another"
           }
         }
       }
@@ -249,18 +237,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "A palm grazing the edge is not counted as a finger."
-          }
-        }
-      }
-    },
-    "A three-finger tap now middle-clicks. You set up the rest in %@'s window.": {
-      "comment": "The paragraph under \"%@ is ready\" once onboarding has set a three-finger tap to middle-click. \"%@'s window\" is its settings window, the one the sheet sits on. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "A three-finger tap now middle-clicks. You set up the rest in %@'s window."
           }
         }
       }
@@ -314,7 +290,7 @@
       }
     },
     "Add Middle Click": {
-      "comment": "Default button on onboarding's middle-click step: sets the offered tap — three fingers, or four — to middle-click, and moves on.",
+      "comment": "Default button on onboarding's middle-click step: sets the suggested tap — three fingers, or four — to middle-click, and stays for the person to try it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -409,6 +385,18 @@
         }
       }
     },
+    "Back": {
+      "comment": "Button at the bottom left of onboarding that returns to the step before.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        }
+      }
+    },
     "Brief": {
       "comment": "The short end of Tuning's Tap length slider.",
       "extractionState": "manual",
@@ -458,7 +446,7 @@
       }
     },
     "Choose Gestures": {
-      "comment": "Default button at the end of onboarding: closes the sheet onto the gesture page where the person chooses what their gestures do.",
+      "comment": "Button at the end of onboarding, beside Done: closes it and opens the settings window on the gesture page where the person chooses what their gestures do.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -530,25 +518,13 @@
       }
     },
     "Click": {
-      "comment": "A gesture of pressing the trackpad down until it clicks, with the page's number of fingers, as against touching it lightly, which is a tap. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Click\" on Tuning's readout and along the bottom of onboarding's pad.",
+      "comment": "A gesture of pressing the trackpad down until it clicks, with the page's number of fingers, as against touching it lightly, which is a tap. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Click\" on Tuning's readout.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Click"
-          }
-        }
-      }
-    },
-    "Click it there, or open %@ again, to come back here.": {
-      "comment": "Under \"%@ stays in the menu bar\" at the end of onboarding; \"it\" is the menu bar icon. Opening the app again is the second way because macOS can hide menu bar icons. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Click it there, or open %@ again, to come back here."
           }
         }
       }
@@ -573,6 +549,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Close Tab"
+          }
+        }
+      }
+    },
+    "Continue": {
+      "comment": "Button on onboarding's middle-click step once middle click is added: moves on, and middle click stays added. The default button once the person's tap has worked, or when it cannot yet be tried.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
           }
         }
       }
@@ -602,7 +590,7 @@
       }
     },
     "Done": {
-      "comment": "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it.",
+      "comment": "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it. Also the default button at the end of onboarding, which closes its window.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -741,14 +729,26 @@
         }
       }
     },
-    "Hide these steps": {
-      "comment": "The same link once the steps for freeing the three-finger tap are showing: folds them away again.",
+    "Get Started": {
+      "comment": "Default button on onboarding's welcome: moves on to the next step.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hide these steps"
+            "value": "Get Started"
+          }
+        }
+      }
+    },
+    "Give your trackpad the buttons it's missing. The gestures your Mac already uses stay with your Mac.": {
+      "comment": "The paragraph under onboarding's welcome. The second sentence answers the first question people ask of a gesture app: gestures macOS already has, such as Mission Control's, keep doing what macOS does.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Give your trackpad the buttons it's missing. The gestures your Mac already uses stay with your Mac."
           }
         }
       }
@@ -801,6 +801,18 @@
         }
       }
     },
+    "If macOS asks, choose **Open System Settings**, not Deny.": {
+      "comment": "Under the paragraph of onboarding's permission step, before System Settings is opened. \"Open System Settings\" and \"Deny\" are the buttons of macOS's own dialog, whose default is Deny: use the words your macOS shows. The asterisks set the button's name in bold; its words are joined by non-breaking spaces so it never breaks; keep them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If macOS asks, choose **Open System Settings**, not Deny."
+          }
+        }
+      }
+    },
     "Ignore palm brushes": {
       "comment": "Tuning's switch label. \"Brushes\", not touches: a palm that rests on the trackpad is ignored already; this ignores one that only grazes the bottom or side edge in the instant the fingers land.",
       "extractionState": "manual"
@@ -829,6 +841,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "It is set to swipe with three fingers."
+          }
+        }
+      }
+    },
+    "It starts working as soon as %@ can see your trackpad.": {
+      "comment": "The paragraph under \"Middle click is set\" on onboarding, while macOS has not yet allowed the app to see the trackpad. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It starts working as soon as %@ can see your trackpad."
           }
         }
       }
@@ -966,7 +990,7 @@
       }
     },
     "Let %@ see your trackpad": {
-      "comment": "Heading of the first step of onboarding, on the app's first launch, while macOS has not allowed the app to watch the trackpad. The paragraph under it says what the permission is for. %@ is the app's name.",
+      "comment": "Heading of onboarding's permission step, on the app's first launch, while macOS has not allowed the app to watch the trackpad. The paragraph under it says what the permission is for. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1037,26 +1061,14 @@
         }
       }
     },
-    "Middle click on four fingers": {
-      "comment": "Heading of onboarding's step offering middle click, on a Mac where macOS's Look up has the three-finger tap, so the offer is a four-finger tap instead.",
+    "Middle click is set": {
+      "comment": "Heading of onboarding's middle-click step once middle click is added while macOS has not yet allowed the app to see the trackpad, so it cannot be tried.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Middle click on four fingers"
-          }
-        }
-      }
-    },
-    "Middle click works once Look up is off three fingers.": {
-      "comment": "A second paragraph at the end of onboarding, when middle click is on a three-finger tap and macOS's Look up has since taken that tap. \"Look up\" is named as System Settings › Trackpad names the option.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Middle click works once Look up is off three fingers."
+            "value": "Middle click is set"
           }
         }
       }
@@ -1194,7 +1206,7 @@
       }
     },
     "Not Now": {
-      "comment": "Button that puts away the sheet saying which macOS setting has a gesture, without changing anything. Named as macOS names it in its own prompts.",
+      "comment": "Button that declines an offer without changing anything: on the sheet saying which macOS setting has a gesture, and on onboarding's middle-click step, which then moves on without adding middle click. Named as macOS names it in its own prompts.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1249,18 +1261,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "On four fingers, macOS would take four- and five-finger swipes instead."
-          }
-        }
-      }
-    },
-    "On this Mac, a three-finger tap opens Look up. Tap with four fingers to middle-click instead, and keep Look up.": {
-      "comment": "The paragraph under \"Middle click on four fingers\" on onboarding, on a Mac where macOS's Look up has the three-finger tap. \"Look up\" is named as System Settings › Trackpad names the option.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "On this Mac, a three-finger tap opens Look up. Tap with four fingers to middle-click instead, and keep Look up."
           }
         }
       }
@@ -1338,7 +1338,7 @@
       }
     },
     "Open Trackpad Settings…": {
-      "comment": "Button that opens System Settings at the Trackpad pane — on the sheet behind a gesture page's note, and under the steps on onboarding's four-finger middle-click offer. The ellipsis says another window follows.",
+      "comment": "Button that opens System Settings at the Trackpad pane, on the sheet behind a gesture page's note. The ellipsis says another window follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1589,6 +1589,18 @@
         }
       }
     },
+    "Privacy & Security": {
+      "comment": "In onboarding's picture of where to find the app, after \"System Settings\": the name of its Privacy & Security section, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy & Security"
+          }
+        }
+      }
+    },
     "Quit": {
       "comment": "Status-bar menu item that quits the app.",
       "extractionState": "manual",
@@ -1830,7 +1842,7 @@
       }
     },
     "Set Up Later": {
-      "comment": "Button on onboarding's permission step that moves on without the permission. The banner in the window and the status-bar menu go on offering it.",
+      "comment": "Button on onboarding's permission step that moves on without the permission. The menu bar icon goes on offering it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1865,18 +1877,6 @@
         }
       }
     },
-    "Skip": {
-      "comment": "Button on onboarding's middle-click step that moves on without binding anything.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Skip"
-          }
-        }
-      }
-    },
     "So your gestures keep working after a restart.": {
       "comment": "Under the Open at Login switch at the end of onboarding: why somebody would want it.",
       "extractionState": "manual",
@@ -1889,20 +1889,8 @@
         }
       }
     },
-    "Start with a middle click": {
-      "comment": "Heading of onboarding's step offering to set a three-finger tap to middle-click, on the app's first launch.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Start with a middle click"
-          }
-        }
-      }
-    },
     "Step %1$lld of %2$lld": {
-      "comment": "What VoiceOver reads for the row of short bars at the top of onboarding, which shows how far through its steps it is. The first value is the step showing, the second how many there are. Never drawn on screen.",
+      "comment": "What VoiceOver reads for the row of short bars at the bottom of onboarding, which shows how far through its steps it is. The first value is the step showing, the second how many there are. Never drawn on screen.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1938,7 +1926,7 @@
       }
     },
     "Swipe Down": {
-      "comment": "A swipe's direction: fingers went down the trackpad, towards the person. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Down\" on Tuning's readout and along the bottom of onboarding's pad.",
+      "comment": "A swipe's direction: fingers went down the trackpad, towards the person. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Down\" on Tuning's readout.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1962,7 +1950,7 @@
       }
     },
     "Swipe Left": {
-      "comment": "A swipe's direction: fingers went left across the trackpad. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Left\" on Tuning's readout and along the bottom of onboarding's pad.",
+      "comment": "A swipe's direction: fingers went left across the trackpad. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Left\" on Tuning's readout.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1986,7 +1974,7 @@
       }
     },
     "Swipe Right": {
-      "comment": "A swipe's direction: fingers went right across the trackpad. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Right\" on Tuning's readout and along the bottom of onboarding's pad.",
+      "comment": "A swipe's direction: fingers went right across the trackpad. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Right\" on Tuning's readout.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1998,7 +1986,7 @@
       }
     },
     "Swipe Up": {
-      "comment": "A swipe's direction: fingers went up the trackpad, away from the person. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Up\" on Tuning's readout and along the bottom of onboarding's pad.",
+      "comment": "A swipe's direction: fingers went up the trackpad, away from the person. It shows as the name of its row on a gesture page, which VoiceOver reads as well; as the title of the gesture's sheet, and what VoiceOver calls the sheet for choosing its action; after the page's title, in what VoiceOver reads for the pad demonstrating it; as the value in \"Remove the action from %@?\"; and as the second half of \"3 Fingers · Swipe Up\" on Tuning's readout.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2045,38 +2033,14 @@
         }
       }
     },
-    "Switch on **%@** in the list. macOS asks for Touch ID or your password.": {
-      "comment": "Second numbered step on onboarding's permission step: what to do in the list of apps under System Settings › Privacy & Security. The asterisks set the app's name in bold, as the list shows it. %@ is the app's name.",
+    "System Settings": {
+      "comment": "In onboarding's picture of where to find the app: the name of macOS's System Settings app, as your macOS names it.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Switch on **%@** in the list. macOS asks for Touch ID or your password."
-          }
-        }
-      }
-    },
-    "System Settings opens. If macOS asks to let %@ “control this Mac and access your data”, choose **Open System Settings**.": {
-      "comment": "First numbered step on onboarding's permission step, on macOS 27 and later. \"control this Mac and access your data\" and \"Open System Settings\" are quoted from macOS's own dialog: use the words your macOS shows — the universalAccessAuthWarn string message.title.formatter.events. The button's name is joined by non-breaking spaces so it never breaks across lines; keep them. The asterisks set it in bold. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "System Settings opens. If macOS asks to let %@ “control this Mac and access your data”, choose **Open System Settings**."
-          }
-        }
-      }
-    },
-    "System Settings opens. If macOS asks to let %@ “control this computer”, choose **Open System Settings**.": {
-      "comment": "First numbered step on onboarding's permission step, on macOS 15 to 26. \"control this computer\" and \"Open System Settings\" are quoted from macOS's own dialog: use the words your macOS shows. The button's name is joined by non-breaking spaces so it never breaks across lines; keep them. The asterisks set it in bold. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "System Settings opens. If macOS asks to let %@ “control this computer”, choose **Open System Settings**."
+            "value": "System Settings"
           }
         }
       }
@@ -2101,6 +2065,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap"
+          }
+        }
+      }
+    },
+    "Tap anywhere on your trackpad with four fingers.": {
+      "comment": "The paragraph under \"Try it now\" on onboarding, once middle click is on a four-finger tap.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap anywhere on your trackpad with four fingers."
+          }
+        }
+      }
+    },
+    "Tap anywhere on your trackpad with three fingers.": {
+      "comment": "The paragraph under \"Try it now\" on onboarding, once middle click is on a three-finger tap.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap anywhere on your trackpad with three fingers."
           }
         }
       }
@@ -2141,18 +2129,6 @@
         }
       }
     },
-    "Tap with three fingers to middle-click: open a link in a new tab, or close a tab.": {
-      "comment": "The paragraph under \"Start with a middle click\" on onboarding: what a middle click does, so the person knows what they are agreeing to.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Tap with three fingers to middle-click: open a link in a new tab, or close a tab."
-          }
-        }
-      }
-    },
     "Tap, swipe or click to try it out": {
       "comment": "Tuning's readout before anything has been tried on the trackpad, inviting the first try. Names all three kinds of gesture, since any of them is read here.",
       "extractionState": "manual",
@@ -2161,6 +2137,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tap, swipe or click to try it out"
+          }
+        }
+      }
+    },
+    "That's a middle click.": {
+      "comment": "Under \"Try it now\" on onboarding, once the person's own tap has middle-clicked.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "That's a middle click."
           }
         }
       }
@@ -2309,6 +2297,18 @@
         }
       }
     },
+    "Try it now": {
+      "comment": "Heading of onboarding's middle-click step once middle click is added: the person taps to try it, and the pad shows their fingers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try it now"
+          }
+        }
+      }
+    },
     "Tuning": {
       "comment": "Sidebar title for the Tuning utility page.",
       "extractionState": "manual",
@@ -2405,18 +2405,6 @@
         }
       }
     },
-    "Use three fingers instead…": {
-      "comment": "Link on onboarding's four-finger middle-click offer that unfolds the steps for freeing the three-finger tap from macOS's Look up.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use three fingers instead…"
-          }
-        }
-      }
-    },
     "Used by macOS": {
       "comment": "In place of a gesture row's action while a macOS setting has that gesture; the row's own label names the gesture. Kept short on purpose, so the row stays one line — which setting, and what to do, is behind the ⓘ beside it.",
       "extractionState": "manual",
@@ -2430,7 +2418,7 @@
       }
     },
     "Waiting for you to switch on %@…": {
-      "comment": "Shown under the steps once System Settings has been opened from onboarding, beside a spinner, until the app is allowed. The app then comes back to the front by itself. %@ is the app's name.",
+      "comment": "Replaces the line about macOS's dialog once System Settings has been opened from onboarding, until the app is allowed. The app then comes back to the front by itself. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2453,6 +2441,30 @@
         }
       }
     },
+    "We suggest a middle click: tap with four fingers to open a link in a new tab, since three fingers open Look up on this Mac. You can make any gesture do anything later.": {
+      "comment": "The paragraph under \"Your first gesture\" on onboarding, on a Mac where macOS's Look up has the three-finger tap, so the suggestion is a four-finger tap. \"Look up\" is named as System Settings › Trackpad names the option.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We suggest a middle click: tap with four fingers to open a link in a new tab, since three fingers open Look up on this Mac. You can make any gesture do anything later."
+          }
+        }
+      }
+    },
+    "We suggest a middle click: tap with three fingers to open a link in a new tab. You can make any gesture do anything later.": {
+      "comment": "The paragraph under \"Your first gesture\" on onboarding: suggests middle click, says what it does so the person knows what they are agreeing to, and that it is one choice among many.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "We suggest a middle click: tap with three fingers to open a link in a new tab. You can make any gesture do anything later."
+          }
+        }
+      }
+    },
     "Web address": {
       "comment": "VoiceOver, for the field a URL action's address is typed into.",
       "extractionState": "manual",
@@ -2461,6 +2473,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Web address"
+          }
+        }
+      }
+    },
+    "Welcome to %@": {
+      "comment": "Heading of onboarding's first step, on the app's first launch. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Welcome to %@"
           }
         }
       }
@@ -2493,42 +2517,42 @@
       "comment": "The end of Tuning's Ignored border slider where the border along the trackpad's edges is widest.",
       "extractionState": "manual"
     },
+    "You're all set": {
+      "comment": "Heading of onboarding's last step while the app can see the trackpad.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're all set"
+          }
+        }
+      }
+    },
     "Your fingers moved %lld mm — too far for a tap": {
       "comment": "Tuning's readout when a tap was refused for moving too far, with how far the fingers actually went in millimetres — for example \"Your fingers moved 18 mm — too far for a tap\". The limit they went past is Finger drift, the slider behind Advanced.",
       "extractionState": "manual"
     },
-    "Your gestures do what you chose for them.": {
-      "comment": "The paragraph under \"%@ is ready\" on a Mac whose gestures were chosen before onboarding was ever finished.",
+    "Your first gesture": {
+      "comment": "Heading of onboarding's step suggesting a first gesture, on the app's first launch. The paragraph under it suggests middle click.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your gestures do what you chose for them."
+            "value": "Your first gesture"
           }
         }
       }
     },
-    "Your gestures work once %@ can see your trackpad. The banner in %@'s window takes you there.": {
-      "comment": "The paragraph under \"One thing left\", at the end of onboarding while macOS has not allowed the app to see the trackpad. The banner is the one at the top of the app's settings window, which offers the permission. %@ is the app's name.",
+    "Your gestures start working once %@ can see your trackpad. Its icon in the menu bar takes you there.": {
+      "comment": "The paragraph under \"One thing left\", at the end of onboarding while macOS has not allowed the app to see the trackpad. The icon's menu offers the permission. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your gestures work once %@ can see your trackpad. The banner in %@'s window takes you there."
-          }
-        }
-      }
-    },
-    "Your taps and swipes don't do anything yet. You set them up in %@'s window.": {
-      "comment": "The paragraph under \"%@ is ready\" when no gesture does anything yet: nothing is bound, or macOS or the Multiple taps switch has every gesture that is. \"%@'s window\" is its settings window, the one the sheet sits on, where gestures are set up. %@ is the app's name.",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Your taps and swipes don't do anything yet. You set them up in %@'s window."
+            "value": "Your gestures start working once %@ can see your trackpad. Its icon in the menu bar takes you there."
           }
         }
       }

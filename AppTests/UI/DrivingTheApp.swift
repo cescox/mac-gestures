@@ -49,12 +49,13 @@ enum RowID {
 // the copy too.
 
 enum OnboardingCopy {
+    /// What its window is found by, rather than by a title that changes with the step.
+    static let window = "onboarding"
+    static let getStarted = "Get Started"
     static let setUpLater = "Set Up Later"
     static let openSystemSettings = "Open System Settings"
-    static let middleClickTitle = "Middle click on four fingers"
-    static let useThreeFingers = "Use three fingers instead…"
-    static let openTrackpadSettings = "Open Trackpad Settings…"
-    static let skip = "Skip"
+    static let middleClickTitle = "Your first gesture"
+    static let notNow = "Not Now"
     /// The last step's heading while macOS has not allowed the app to see the trackpad.
     static let finishTitle = "One thing left"
     static let chooseGestures = "Choose Gestures"
@@ -145,7 +146,7 @@ enum DockKey: String, CaseIterable {
 
 extension XCUIApplication {
     /// The app, launched clean, and by default neither owing onboarding nor refused access: both
-    /// open the window uninvited.
+    /// open onboarding uninvited.
     static func launched(
         hasFinishedOnboarding: Bool = true,
         switchedOn: Bool = true,

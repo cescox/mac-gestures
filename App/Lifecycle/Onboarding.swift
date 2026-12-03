@@ -2,24 +2,16 @@ import Foundation
 import Observation
 import struct Recognition.Gesture
 
-/// The sheet that sets the app up. Decided at launch and only then, and owed until the finish step
+/// The window that sets the app up. Decided at launch and only then, and owed until the finish step
 /// records it, so quitting halfway shows it again. The views lay this out and decide nothing.
 @MainActor
 @Observable
 final class Onboarding {
     enum Step {
+        case welcome
         case permission
         case middleClick
         case finish
-    }
-
-    enum Ending: Equatable {
-        case readyWithMiddleClick(fingers: Int)
-        /// Nothing runs: nothing is bound, or macOS or the Multiple taps switch has it all.
-        case readyWithNothingRunning
-        case readyWithGesturesChosen
-        case middleClickWithheld
-        case permissionMissing
     }
 
     let steps: [Step]
@@ -52,7 +44,8 @@ final class Onboarding {
         // Somebody who switched the app off is not pulled into a window about a permission nothing
         // uses.
         let asksPermission = !permission.isAllowed && (isOwed || isOn)
-        steps = (asksPermission ? [.permission] : [])
+        steps = (isOwed ? [.welcome] : [])
+            + (asksPermission ? [.permission] : [])
             + (isOwed && offersMiddleClick ? [.middleClick] : [])
             + (isOwed ? [.finish] : [])
         guard let first = steps.first else { return nil }
@@ -68,7 +61,7 @@ final class Onboarding {
         onEveryChange(self) { onboarding in
             guard onboarding.step == .permission, onboarding.permission.isAllowed else { return }
             onboarding.bringToFront()
-            onboarding.advance()
+            onboarding.next()
         }
     }
 
@@ -81,7 +74,7 @@ final class Onboarding {
     // MARK: - What the steps say
 
     /// Whether Look up has the three-finger tap, which moves the offer to four fingers. Read live.
-    var isLookUpOnThreeFingers: Bool {
+    private var isLookUpOnThreeFingers: Bool {
         switch systemOptions.owner(of: Self.threeFingerTap) {
         case .lookUp?: true
         case .threeFingerDrag?, .pagesWithThreeFingers?, .spacesWithThreeFingers?,
@@ -91,9 +84,10 @@ final class Onboarding {
         }
     }
 
-    /// Three, or four while Look up owns the three-finger tap.
+    /// The tap middle click is on once added; until then the one offered: three, or four while
+    /// Look up owns the three-finger tap.
     var middleClickFingers: Int {
-        offeredTap.fingers
+        (middleClick ?? offeredTap).fingers
     }
 
     private var offeredTap: Gesture {
@@ -104,53 +98,63 @@ final class Onboarding {
     private static let fourFingerTap = Gesture.tap(fingers: 4, count: 1)
     private static let offeredTaps = [threeFingerTap, fourFingerTap]
 
-    /// What the finish step says, read live: the permission first, then what runs.
-    var ending: Ending {
-        guard permission.isAllowed else { return .permissionMissing }
-        let running = boundActions.running
-        if let middleClick {
-            if running == [middleClick] { return .readyWithMiddleClick(fingers: middleClick.fingers) }
-            if running.isEmpty, boundActions.status(of: middleClick)?.isWithheld == true {
-                return .middleClickWithheld
-            }
-        }
-        return running.isEmpty ? .readyWithNothingRunning : .readyWithGesturesChosen
+    /// Whether macOS lets the app see the trackpad, read live.
+    var isAllowed: Bool {
+        permission.isAllowed
     }
 
     private var middleClick: Gesture? {
         Self.offeredTaps.first { boundActions[$0] == .middleClick }
     }
 
+    /// Whether a tap now middle-clicks, so the middle-click step has it to try.
+    var isMiddleClickAdded: Bool {
+        middleClick != nil
+    }
+
+    /// Whether Back has a step to return to.
+    var hasStepBefore: Bool {
+        (step.flatMap(steps.firstIndex) ?? 0) > 0
+    }
+
     // MARK: - The buttons
+
+    /// The step after this one, or the end. A permission granted meanwhile is passed over.
+    func next() {
+        move(by: 1)
+    }
+
+    /// The step before this one; the first step stays.
+    func back() {
+        move(by: -1)
+    }
 
     func askForPermission() {
         permission.ask()
         isWaiting = true
     }
 
-    func setUpLater() {
-        advance()
-    }
-
+    /// Binds the offered tap and stays, so it can be tried here.
     func addMiddleClick() {
         boundActions[offeredTap] = .middleClick
-        advance()
-    }
-
-    func skip() {
-        advance()
     }
 
     /// Ends onboarding and records it as finished. Answers the finger count whose page opens next.
     func finish() -> Int {
         defaults.set(true, forKey: Self.finishedKey)
-        advance()
+        step = nil
+        isWaiting = false
         return middleClick?.fingers ?? OfferedGestures.fingerCounts[0]
     }
 
-    private func advance() {
-        let next = step.flatMap(steps.firstIndex).map { $0 + 1 }
-        step = next.flatMap { $0 < steps.count ? steps[$0] : nil }
+    private func move(by offset: Int) {
+        guard let current = step.flatMap(steps.firstIndex) else { return }
+        var index = current + offset
+        while steps.indices.contains(index), steps[index] == .permission, permission.isAllowed {
+            index += offset
+        }
         isWaiting = false
+        if index < 0 { return }
+        step = steps.indices.contains(index) ? steps[index] : nil
     }
 }

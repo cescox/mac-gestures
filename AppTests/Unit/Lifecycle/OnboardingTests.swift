@@ -2,7 +2,7 @@ import Foundation
 import struct Recognition.Gesture
 import Testing
 
-/// Onboarding's decisions, read the way the sheet reads them; asking macOS and fronting are
+/// Onboarding's decisions, read the way its window reads them; asking macOS and fronting are
 /// counted.
 @MainActor
 @Suite struct OnboardingTests {
@@ -10,15 +10,15 @@ import Testing
 
     // MARK: - Which steps
 
-    /// No steps is no onboarding, rather than an empty sheet.
+    /// No steps is no onboarding, rather than an empty window.
     @Test(arguments: [
-        (false, true, true, [Onboarding.Step.permission, .middleClick, .finish]),
-        (false, true, false, [.permission, .middleClick, .finish]),
+        (false, true, true, [Onboarding.Step.welcome, .permission, .middleClick, .finish]),
+        (false, true, false, [.welcome, .permission, .middleClick, .finish]),
         (false, false, true, [.permission]),
         // Somebody who switched the app off is not interrupted about a permission nothing needs.
         (false, false, false, nil),
-        (true, true, true, [.middleClick, .finish]),
-        (true, true, false, [.middleClick, .finish]),
+        (true, true, true, [.welcome, .middleClick, .finish]),
+        (true, true, false, [.welcome, .middleClick, .finish]),
         (true, false, true, nil),
         (true, false, false, nil),
     ] as [(Bool, Bool, Bool, [Onboarding.Step]?)])
@@ -37,8 +37,8 @@ import Testing
     }
 
     @Test(arguments: [
-        (false, [Onboarding.Step.permission, .finish]),
-        (true, [.finish]),
+        (false, [Onboarding.Step.welcome, .permission, .finish]),
+        (true, [.welcome, .finish]),
     ])
     func middleClickBoundDropsOnlyTheOffer(allowed: Bool, steps: [Onboarding.Step]) throws {
         let app = AppParts(allowed: allowed)
@@ -53,7 +53,7 @@ import Testing
         defer { app.remove() }
         app.finishOnboarding()
         let onboarding = try #require(app.owedOnboarding())
-        onboarding.setUpLater()
+        onboarding.next()
 
         try await app.answer(true)
 
@@ -65,7 +65,7 @@ import Testing
         defer { app.remove() }
         app.boundActions[.tap(fingers: 4, count: 2)] = .middleClick
 
-        #expect(try #require(app.owedOnboarding()).steps == [.finish])
+        #expect(try #require(app.owedOnboarding()).steps == [.welcome, .finish])
     }
 
     @Test(arguments: [3, 4])
@@ -74,7 +74,7 @@ import Testing
         defer { app.remove() }
         app.boundActions[.tap(fingers: fingers, count: 1)] = Self.somethingChosen
 
-        #expect(try #require(app.owedOnboarding()).steps == [.finish])
+        #expect(try #require(app.owedOnboarding()).steps == [.welcome, .finish])
     }
 
     @Test func onboardingIsOwedUntilItIsFinished() throws {
@@ -105,6 +105,7 @@ import Testing
         let app = AppParts(allowed: false)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
 
         try await app.answer(true)
 
@@ -116,6 +117,7 @@ import Testing
         let app = AppParts(allowed: false)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
 
         try await app.answer(true)
         try await app.answer(false)
@@ -130,7 +132,8 @@ import Testing
         let app = AppParts(allowed: false)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
-        onboarding.setUpLater()
+        onboarding.next()
+        onboarding.next()
 
         try await app.answer(true)
 
@@ -138,7 +141,33 @@ import Testing
         #expect(app.broughtToFront == 0)
     }
 
-    // MARK: - The permission step's buttons
+    /// The welcome is left alone: the grant moves only the step that asked for it.
+    @Test func aGrantDuringTheWelcomeLeavesItShowing() async throws {
+        let app = AppParts(allowed: false)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+
+        try await app.answer(true)
+
+        #expect(onboarding.step == .welcome)
+        #expect(app.broughtToFront == 0)
+    }
+
+    /// A permission granted before its step comes up has nothing left to ask, either way through.
+    @Test func aPermissionAlreadyGrantedIsPassedOver() async throws {
+        let app = AppParts(allowed: false)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+        try await app.answer(true)
+
+        onboarding.next()
+        #expect(onboarding.step == .middleClick)
+
+        onboarding.back()
+        #expect(onboarding.step == .welcome)
+    }
+
+    // MARK: - Moving through the steps
 
     @Test func setUpLaterEndsALonePermissionStep() throws {
         let app = AppParts(allowed: false)
@@ -146,7 +175,7 @@ import Testing
         app.finishOnboarding()
         let onboarding = try #require(app.owedOnboarding())
 
-        onboarding.setUpLater()
+        onboarding.next()
 
         #expect(onboarding.step == nil)
     }
@@ -155,10 +184,28 @@ import Testing
         let app = AppParts(allowed: false)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
 
-        onboarding.setUpLater()
+        onboarding.next()
 
         #expect(onboarding.step == .middleClick)
+    }
+
+    @Test func backReturnsToTheStepBeforeAndStopsAtTheFirst() throws {
+        let app = AppParts(allowed: false)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+        #expect(!onboarding.hasStepBefore)
+        onboarding.next()
+        onboarding.askForPermission()
+        #expect(onboarding.hasStepBefore)
+
+        onboarding.back()
+        #expect(onboarding.step == .welcome)
+        #expect(!onboarding.isWaiting)
+
+        onboarding.back()
+        #expect(onboarding.step == .welcome)
     }
 
     @Test func askingForThePermissionAsksMacOSAndWaits() async throws {
@@ -176,6 +223,7 @@ import Testing
         let app = AppParts(allowed: false)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
         onboarding.askForPermission()
 
         try await app.answer(true)
@@ -189,13 +237,26 @@ import Testing
         let app = AppParts(allowed: true)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
-        #expect(!onboarding.isLookUpOnThreeFingers)
         #expect(onboarding.middleClickFingers == 3)
 
         onboarding.addMiddleClick()
 
         #expect(app.boundActions[.tap(fingers: 3, count: 1)] == .middleClick)
-        #expect(onboarding.step == .finish)
+        #expect(onboarding.isMiddleClickAdded)
+    }
+
+    /// Adding it is half the step: the other half is trying it, on the same step.
+    @Test func addMiddleClickStaysToBeTried() throws {
+        let app = AppParts(allowed: true)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
+        #expect(!onboarding.isMiddleClickAdded)
+
+        onboarding.addMiddleClick()
+
+        #expect(onboarding.step == .middleClick)
+        #expect(onboarding.isMiddleClickAdded)
     }
 
     @Test func addMiddleClickBindsATapOfFourFingersWhileLookUpOwnsThree() async throws {
@@ -203,7 +264,6 @@ import Testing
         defer { app.remove() }
         try await app.lookUpTakesThreeFingers()
         let onboarding = try #require(app.owedOnboarding())
-        #expect(onboarding.isLookUpOnThreeFingers)
         #expect(onboarding.middleClickFingers == 4)
 
         onboarding.addMiddleClick()
@@ -224,93 +284,28 @@ import Testing
         #expect(await eventually { onboarding.middleClickFingers == 3 })
     }
 
-    @Test func skipMovesOnAndBindsNothing() throws {
+    /// Once added, the count is the one bound, which Look up arriving later does not move.
+    @Test func anAddedMiddleClickKeepsItsFingerCount() async throws {
         let app = AppParts(allowed: true)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
+        onboarding.addMiddleClick()
 
-        onboarding.skip()
+        try await app.lookUpTakesThreeFingers()
+
+        #expect(onboarding.middleClickFingers == 3)
+    }
+
+    @Test func notNowMovesOnAndBindsNothing() throws {
+        let app = AppParts(allowed: true)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
+
+        onboarding.next()
 
         #expect(onboarding.step == .finish)
         #expect(OfferedGestures.all.allSatisfy { app.boundActions[$0] == nil })
-    }
-
-    // MARK: - The ending
-
-    @Test(arguments: [3, 4])
-    func middleClickAddedEndsReadyOnItsFingerCount(fingers: Int) async throws {
-        let app = AppParts(allowed: true)
-        defer { app.remove() }
-        if fingers == 4 { try await app.lookUpTakesThreeFingers() }
-        let onboarding = try #require(app.owedOnboarding())
-
-        onboarding.addMiddleClick()
-
-        #expect(onboarding.ending == .readyWithMiddleClick(fingers: fingers))
-    }
-
-    @Test func skippingEndsReadyWithNothingRunning() throws {
-        let app = AppParts(allowed: true)
-        defer { app.remove() }
-        let onboarding = try #require(app.owedOnboarding())
-
-        onboarding.skip()
-
-        #expect(onboarding.ending == .readyWithNothingRunning)
-    }
-
-    @Test func middleClickOnThreeFingersThatLookUpTookEndsWithheld() async throws {
-        let app = AppParts(allowed: true)
-        defer { app.remove() }
-        app.bindMiddleClick(fingers: 3)
-        let onboarding = try #require(app.owedOnboarding())
-
-        try await app.lookUpTakesThreeFingers()
-
-        #expect(onboarding.ending == .middleClickWithheld)
-    }
-
-    @Test func gesturesAlreadyChosenEndReadyWithThem() throws {
-        let app = AppParts(allowed: true)
-        defer { app.remove() }
-        app.boundActions[.swipe(fingers: 3, .down)] = .middleClick
-        app.boundActions[.swipe(fingers: 3, .left)] = Self.somethingChosen
-
-        #expect(try #require(app.owedOnboarding()).ending == .readyWithGesturesChosen)
-    }
-
-    @Test func gesturesChosenThatNoneRunEndReadyWithNothingRunning() async throws {
-        let app = AppParts(allowed: true)
-        defer { app.remove() }
-        app.boundActions[.tap(fingers: 3, count: 1)] = Self.somethingChosen
-        app.boundActions[.tap(fingers: 4, count: 2)] = Self.somethingChosen
-        app.settingsStore.settings.recognition.isMultiTapOn = false
-        try await app.lookUpTakesThreeFingers()
-
-        #expect(try #require(app.owedOnboarding()).ending == .readyWithNothingRunning)
-    }
-
-    @Test func middleClickAddedBesideAChosenGestureEndsReadyWithThem() throws {
-        let app = AppParts(allowed: true)
-        defer { app.remove() }
-        app.boundActions[.swipe(fingers: 4, .up)] = Self.somethingChosen
-        let onboarding = try #require(app.owedOnboarding())
-
-        onboarding.addMiddleClick()
-
-        #expect(onboarding.ending == .readyWithGesturesChosen)
-    }
-
-    @Test(arguments: [false, true])
-    func aMissingPermissionEndsWithTheOneThingLeft(addsMiddleClick: Bool) throws {
-        let app = AppParts(allowed: false)
-        defer { app.remove() }
-        let onboarding = try #require(app.owedOnboarding())
-        onboarding.setUpLater()
-
-        if addsMiddleClick { onboarding.addMiddleClick() } else { onboarding.skip() }
-
-        #expect(onboarding.ending == .permissionMissing)
     }
 
     // MARK: - Finishing
@@ -333,7 +328,6 @@ import Testing
         let app = AppParts(allowed: true)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
-        onboarding.skip()
 
         #expect(onboarding.finish() == 3)
     }
@@ -346,7 +340,7 @@ import Testing
         let next = try #require(app.owedOnboarding())
 
         #expect(next.isOwed)
-        #expect(next.steps == [.finish])
+        #expect(next.steps == [.welcome, .finish])
     }
 }
 

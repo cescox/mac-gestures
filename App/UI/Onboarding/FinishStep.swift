@@ -1,162 +1,110 @@
 import SwiftUI
 
-/// Onboarding's last step: what works now and what does not, where the app lives once the window
-/// closes, whether it opens at login, and the way into the window. It says what does not work
-/// as plainly as what does. A menu bar app has no Dock icon, so closing the window could read
-/// as the app having quit.
+/// Onboarding's last step: where the app lives once the window closes, whether it opens at login,
+/// and the way into the window. While the permission is missing it says plainly that nothing works
+/// yet. A menu bar app has no Dock icon, so closing the window could read as the app having quit.
 struct FinishStep: View {
     let onboarding: Onboarding
+    /// Opens the settings window at the gesture page of this many fingers.
+    let chooseGestures: (Int) -> Void
 
-    @Environment(Selection.self) private var selection
-
-    static func title(_ ending: Onboarding.Ending) -> String {
-        guard ending == .permissionMissing else {
+    private static func title(_ onboarding: Onboarding) -> String {
+        guard onboarding.isAllowed else {
             return String(
-                localized: "\(Bundle.main.name) is ready",
-                comment: "Heading of onboarding's last step while %@ can see the trackpad. %@ is the app's name.")
+                localized: "One thing left",
+                comment: """
+                    Heading of onboarding's last step while macOS has not yet allowed the app to \
+                    see the trackpad, so no gesture works yet.
+                    """)
         }
         return String(
-            localized: "One thing left",
-            comment: """
-                Heading of onboarding's last step while macOS has not yet allowed the app to see the \
-                trackpad, so no gesture works yet.
-                """)
+            localized: "You're all set",
+            comment: "Heading of onboarding's last step while the app can see the trackpad.")
     }
 
     var body: some View {
-        let ending = onboarding.ending
-        StepLayout(title: Self.title(ending), message: Self.message(ending)) {
-            if ending == .middleClickWithheld {
-                Text(Self.withheldMessage)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, 8)
-            }
-            menuBar(ending)
-                .padding(.top, 20)
-            openAtLogin
-                .padding(.top, 12)
+        StepLayout(onboarding: onboarding, title: Self.title(onboarding), message: message) {
+            MenuBarPicture(state: onboarding.isAllowed ? .watching : .permissionMissing)
+        } content: {
+            // In a box, as System Settings draws a switch.
+            OpenAtLoginSwitch(why: Self.openAtLoginWhy)
+                .toggleStyle(.switch)
+                .padding(12)
+                .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } buttons: {
-            Button(Self.chooseGestures) { selection.page = .gesture(fingers: onboarding.finish()) }
+            Button(Self.chooseGesturesTitle) { chooseGestures(onboarding.finish()) }
+            Button(Self.done) { _ = onboarding.finish() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }
     }
 
-    private func menuBar(_ ending: Onboarding.Ending) -> some View {
-        HStack(spacing: 12) {
-            // The icon as the menu bar draws it, badge included, so the person looks for what is
-            // there.
-            Image(nsImage: StatusIcon.image(for: ending == .permissionMissing ? .permissionMissing : .watching))
-                .frame(width: 32, height: 24)
-                .background(.quinary, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(Self.menuBarTitle)
-                Text(Self.menuBarCaption)
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    /// The step's one setting, in a box as System Settings draws a switch. Off on a first launch.
-    private var openAtLogin: some View {
-        OpenAtLoginSwitch(why: Self.openAtLoginWhy)
-            .toggleStyle(.switch)
-            .onboardingBox()
-    }
-
-    // MARK: - Copy
-
-    private static func message(_ ending: Onboarding.Ending) -> String {
-        switch ending {
-        case .readyWithMiddleClick(fingers: 3):
-            String(
+    private var message: String {
+        guard onboarding.isAllowed else {
+            return String(
                 localized: """
-                    A three-finger tap now middle-clicks. You set up the rest in \(Bundle.main.name)'s window.
-                    """,
-                comment: """
-                    The paragraph under "%@ is ready" once onboarding has set a three-finger \
-                    tap to middle-click. "%@'s window" is its settings window, the one the \
-                    sheet sits on. %@ is the app's name.
-                    """)
-        case .readyWithMiddleClick:
-            String(
-                localized: """
-                    A four-finger tap now middle-clicks. You set up the rest in \(Bundle.main.name)'s window.
-                    """,
-                comment: """
-                    The paragraph under "%@ is ready" once onboarding has set a four-finger tap \
-                    to middle-click. "%@'s window" is its settings window, the one the sheet \
-                    sits on. %@ is the app's name.
-                    """)
-        case .readyWithGesturesChosen:
-            String(
-                localized: "Your gestures do what you chose for them.",
-                comment: """
-                    The paragraph under "%@ is ready" on a Mac whose gestures were chosen before \
-                    onboarding was ever finished.
-                    """)
-        case .readyWithNothingRunning, .middleClickWithheld:
-            String(
-                localized: """
-                    Your taps and swipes don't do anything yet. You set them up in \(Bundle.main.name)'s window.
-                    """,
-                comment: """
-                    The paragraph under "%@ is ready" when no gesture does anything yet: nothing \
-                    is bound, or macOS or the Multiple taps switch has every gesture that is. \
-                    "%@'s window" is its settings window, the one the sheet sits on, where \
-                    gestures are set up. %@ is the app's name.
-                    """)
-        case .permissionMissing:
-            String(
-                localized: """
-                    Your gestures work once \(Bundle.main.name) can see your trackpad. The banner in \(Bundle.main.name)'s \
-                    window takes you there.
+                    Your gestures start working once \(Bundle.main.name) can see your trackpad. \
+                    Its icon in the menu bar takes you there.
                     """,
                 comment: """
                     The paragraph under "One thing left", at the end of onboarding while macOS has \
-                    not allowed the app to see the trackpad. The banner is the one at the top of \
-                    the app's settings window, which offers the permission. %@ is the app's name.
+                    not allowed the app to see the trackpad. The icon's menu offers the \
+                    permission. %@ is the app's name.
                     """)
         }
+        return String(
+            localized: """
+                \(Bundle.main.name) lives in the menu bar, not the Dock. Click its icon to change \
+                your gestures or switch \(Bundle.main.name) off.
+                """,
+            comment: """
+                The paragraph under "You're all set" at the end of onboarding: the app has no Dock \
+                icon and keeps running when its window closes. %@ is the app's name.
+                """)
     }
-
-    private static let withheldMessage = String(
-        localized: "Middle click works once Look up is off three fingers.",
-        comment: """
-            A second paragraph at the end of onboarding, when middle click is on a three-finger \
-            tap and macOS's Look up has since taken that tap. "Look up" is named as System \
-            Settings › Trackpad names the option.
-            """)
-
-    private static let menuBarTitle = String(
-        localized: "\(Bundle.main.name) stays in the menu bar",
-        comment: """
-            At the end of onboarding, beside a picture of the app's menu bar icon: the app has no Dock \
-            icon and keeps running when its window closes. %@ is the app's name.
-            """)
-
-    private static let menuBarCaption = String(
-        localized: "Click it there, or open \(Bundle.main.name) again, to come back here.",
-        comment: """
-            Under "%@ stays in the menu bar" at the end of onboarding; "it" is the menu bar \
-            icon. Opening the app again is the second way because macOS can hide menu bar icons. %@ is the app's name.
-            """)
 
     private static let openAtLoginWhy = String(
         localized: "So your gestures keep working after a restart.",
+        comment: "Under the Open at Login switch at the end of onboarding: why somebody would want it.")
+
+    private static let done = String(
+        localized: "Done",
         comment: """
-            Under the Open at Login switch at the end of onboarding: why somebody would want it.
+            Default button at the end of onboarding: closes its window. A line then points at the \
+            app's icon in the menu bar.
             """)
 
-    private static let chooseGestures = String(
+    private static let chooseGesturesTitle = String(
         localized: "Choose Gestures",
         comment: """
-            Default button at the end of onboarding: closes the sheet onto the gesture page where \
-            the person chooses what their gestures do.
+            Button at the end of onboarding, beside Done: closes it and opens the settings window \
+            on the gesture page where the person chooses what their gestures do.
             """)
+}
+
+/// A strip of menu bar with the app's real icon picked out, badge included while nothing can run,
+/// so the person looks for what is there. No clock or anything else that would read as somebody
+/// else's Mac.
+private struct MenuBarPicture: View {
+    let state: Listening.State
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Image(systemName: "wifi")
+            Image(systemName: "battery.75percent")
+            Image(nsImage: StatusIcon.image(for: state))
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(.tint.opacity(0.25), in: RoundedRectangle(cornerRadius: 5))
+            Image(systemName: "switch.2")
+            Image(systemName: "magnifyingglass")
+        }
+        .font(.system(size: 13))
+        .padding(.horizontal, 18)
+        .padding(.vertical, 7)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+        // A picture of what the paragraph says.
+        .accessibilityHidden(true)
+    }
 }
