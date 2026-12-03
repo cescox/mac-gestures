@@ -16,6 +16,12 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/cescox/mac-gestures/releases/latest"><img src="https://img.shields.io/github/v/release/cescox/mac-gestures?label=release&color=blue" alt="Latest release"></a>
+  <a href="https://github.com/cescox/mac-gestures/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/cescox/mac-gestures/ci.yml?branch=main&label=tests" alt="Tests on main"></a>
+  <a href="https://github.com/cescox/mac-gestures/attestations"><img src="https://img.shields.io/badge/build%20provenance-attested-2088FF?logo=github" alt="Build provenance attested"></a>
+</p>
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/readme/window-dark.png">
     <img src=".github/readme/window-light.png" width="600" alt="The settings window, with three fingers tapping on its drawing of a trackpad while the row that tap runs, a middle click, is lit. Every other three-finger gesture has its own row and its own action.">
