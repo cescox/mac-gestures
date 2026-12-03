@@ -94,12 +94,12 @@ xcodebuild test-without-building -testProductsPath ".build/test/${SCHEME}.xctest
     | readable || STATUS=$?
 
 # A crash in a process the app starts fails no test, so it is looked for. Not after AppTests,
-# which kill the permission check on purpose.
+# which kill the permission tool on purpose.
 if [ "$SCHEME" = "UITests" ]; then
     CRASHES="$(find ~/Library/Logs/DiagnosticReports -newer "$STARTED" \
-        \( -name "${PRODUCT}*" -o -name 'PermissionCheck*' \) 2>/dev/null || true)"
+        \( -name "${PRODUCT}*" -o -name 'PermissionTool*' \) 2>/dev/null || true)"
     if [ -n "$CRASHES" ]; then
-        echo "❌ the app or its permission check crashed:"
+        echo "❌ the app or its permission tool crashed:"
         echo "$CRASHES"
         STATUS=1
     fi

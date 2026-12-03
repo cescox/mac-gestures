@@ -9,7 +9,7 @@ struct PermissionStep: View {
 
     /// An introduction while onboarding is owed; on a later launch, the banner's own line.
     static func title(isOwed: Bool) -> String {
-        guard isOwed else { return AccessibilityPermission.trouble }
+        guard isOwed else { return Permission.trouble }
         return String(
             localized: "Let \(Bundle.main.name) see your trackpad",
             comment: """

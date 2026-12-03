@@ -34,7 +34,7 @@ private final class FakeSensor {
         return (listening, sensor, retry, permission)
     }
 
-    private func granted() -> AccessibilityPermission {
+    private func granted() -> Permission {
         PermissionSwitch(allowed: true).permission
     }
 

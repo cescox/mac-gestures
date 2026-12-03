@@ -34,7 +34,7 @@ final class Listening {
     private let start: @MainActor () -> Bool
     private let stop: @MainActor () -> Void
     private let clock: Scheduling
-    private let permission: AccessibilityPermission
+    private let permission: Permission
     /// The permission's answer as last acted on, so a grant is told apart from a read that has not
     /// moved.
     @ObservationIgnored private var heardAllowed: Bool
@@ -47,7 +47,7 @@ final class Listening {
         stop: @escaping @MainActor () -> Void,
         clock: Scheduling,
         isOn: Bool,
-        permission: AccessibilityPermission
+        permission: Permission
     ) {
         self.start = start
         self.stop = stop

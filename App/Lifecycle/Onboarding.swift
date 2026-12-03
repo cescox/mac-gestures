@@ -28,7 +28,7 @@ final class Onboarding {
     /// Whether onboarding has never been finished on this Mac.
     let isOwed: Bool
 
-    private let permission: AccessibilityPermission
+    private let permission: Permission
     private let boundActions: BoundActions
     private let systemOptions: SystemOptions
     private let defaults: UserDefaults
@@ -37,7 +37,7 @@ final class Onboarding {
     /// The onboarding this launch owes, or nil. `bringToFront` is handed in so a test can drive
     /// every step without taking the foreground.
     init?(
-        permission: AccessibilityPermission,
+        permission: Permission,
         isOn: Bool,
         boundActions: BoundActions,
         systemOptions: SystemOptions,
@@ -124,7 +124,7 @@ final class Onboarding {
     // MARK: - The buttons
 
     func askForPermission() {
-        permission.request()
+        permission.ask()
         isWaiting = true
     }
 

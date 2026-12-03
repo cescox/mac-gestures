@@ -8,7 +8,7 @@ import SwiftUI
 /// case: a new `Page` must stop this compiling until its view exists.
 struct DetailPane: View {
     @Environment(Selection.self) private var selection
-    @Environment(AccessibilityPermission.self) private var permission
+    @Environment(Permission.self) private var permission
     @Environment(Listening.self) private var listening
 
     var body: some View {
@@ -25,7 +25,7 @@ struct DetailPane: View {
                 .id(selection.page)
         }
         .onAppearOrActivate {
-            Task { await permission.askAgain() }
+            Task { await permission.readAgain() }
         }
     }
 

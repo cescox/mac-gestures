@@ -7,7 +7,7 @@ import AppKit
 @MainActor
 final class StatusMenu: NSMenu, NSMenuDelegate {
     private let listening: Listening
-    private let permission: AccessibilityPermission
+    private let permission: Permission
     /// Debug builds only; nil in a release build.
     private let debugTools: DebugTools?
     /// What Settings… does, as a closure so what this type decides is testable without a window.
@@ -19,7 +19,7 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
 
     init(
         listening: Listening,
-        permission: AccessibilityPermission,
+        permission: Permission,
         settingsStore: SettingsStore,
         debugTools: DebugTools?,
         showWindow: @escaping @MainActor () -> Void
@@ -44,7 +44,7 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         write(menu)
         Task {
             let known = permission.isAllowed
-            await permission.askAgain()
+            await permission.readAgain()
             if permission.isAllowed != known { write(menu) }
         }
     }
@@ -74,7 +74,7 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         if listening.state == .permissionMissing {
             items.append(.separator())
             let remedy = NSMenuItem(
-                title: AccessibilityPermission.remedy, action: #selector(allow), keyEquivalent: "")
+                title: Permission.remedy, action: #selector(allow), keyEquivalent: "")
             remedy.target = self
             items.append(remedy)
         }
@@ -138,6 +138,6 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
 
     /// The selector's name is the menu item's accessibility identifier, as `openSettings` says.
     @objc private func allow() {
-        permission.request()
+        permission.ask()
     }
 }

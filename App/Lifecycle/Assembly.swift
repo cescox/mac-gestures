@@ -9,7 +9,7 @@ import Trackpads
 @MainActor
 final class Assembly {
     let listening: Listening
-    let permission: AccessibilityPermission
+    let permission: Permission
     let trackpadMonitor: TrackpadMonitor
     let settingsStore: SettingsStore
     let gestureHistory: GestureHistory
@@ -137,7 +137,7 @@ final class Assembly {
             showWindow()
         }
         listening.attempt()
-        Task { await permission.askAgain() }
+        Task { await permission.readAgain() }
     }
 
     func finish() {
@@ -164,7 +164,7 @@ extension Assembly {
     struct Machine {
         let defaults: UserDefaults
         let systemOptions: SystemOptions
-        let permission: AccessibilityPermission
+        let permission: Permission
         let startTaps: @MainActor (TrackpadMonitor) -> Bool
         let stopTaps: @MainActor (TrackpadMonitor) -> Void
         let retryClock: Scheduling

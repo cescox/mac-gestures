@@ -12,7 +12,7 @@ struct PermissionBanner: View {
     /// How much of the symbol's yellow the strip takes behind the words.
     private static let tint = 0.15
 
-    @Environment(AccessibilityPermission.self) private var permission
+    @Environment(Permission.self) private var permission
 
     var body: some View {
         HStack {
@@ -22,9 +22,9 @@ struct PermissionBanner: View {
                 .foregroundStyle(.yellow)
                 .accessibilityHidden(true)
                 .font(.title3)
-            Text(AccessibilityPermission.trouble)
+            Text(Permission.trouble)
             Spacer()
-            Button(AccessibilityPermission.remedy) { permission.request() }
+            Button(Permission.remedy) { permission.ask() }
         }
         // Horizontal is the system's own, so words begin where padded content elsewhere does.
         .padding(.horizontal)

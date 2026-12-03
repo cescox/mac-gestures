@@ -169,7 +169,7 @@ import Testing
         onboarding.askForPermission()
 
         #expect(onboarding.isWaiting)
-        #expect(await eventually { app.permissionSwitch.requests == 1 })
+        #expect(await eventually { app.permissionSwitch.asks == 1 })
     }
 
     @Test func theGrantEndsTheWait() async throws {

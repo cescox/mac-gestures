@@ -21,18 +21,18 @@ import Testing
     @Test func aMissingPermissionIsRemediedDirectlyUnderTheHeader() throws {
         let titles = titles(of: filledMenu(isOn: true, isAllowed: false))
 
-        let remedy = try #require(titles.firstIndex(of: AccessibilityPermission.remedy))
+        let remedy = try #require(titles.firstIndex(of: Permission.remedy))
         let settings = try #require(titles.firstIndex(of: "Settings…"))
 
         #expect(remedy == 2)
         #expect(remedy < settings)
-        #expect(!titles.contains(AccessibilityPermission.trouble))
+        #expect(!titles.contains(Permission.trouble))
     }
 
     @Test func aMissingPermissionIsStillRemediedWhileTheAppIsSwitchedOff() {
         let titles = titles(of: filledMenu(isOn: false, isAllowed: false))
 
-        #expect(titles.contains(AccessibilityPermission.remedy))
+        #expect(titles.contains(Permission.remedy))
     }
 
     @Test func nothingSitsBetweenTheHeaderAndSettingsWhenAllIsWell() {
