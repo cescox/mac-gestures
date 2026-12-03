@@ -33,9 +33,7 @@ The scripts test a built app rather than building one for the tests, which is ho
 
 ## Releases
 
-1. Set `MARKETING_VERSION` in `project.yml` and commit it.
-2. Tag that commit `v` followed by exactly that version, such as `v0.1`, and push the tag. The *CI* workflow builds the zip once with `scripts/package.sh`, signed with the release certificate, tests it on every supported macOS and on an Intel Mac, and only then attaches that same zip to a draft release. A tag that does not match the version stops it.
-3. Publish the draft. The *Publish* workflow then points the cask in [cescox/homebrew-tap](https://github.com/cescox/homebrew-tap) at it, installs it from the tap on each Mac, and checks that it opens and uninstalls.
+Set `MARKETING_VERSION` in `project.yml`, commit it and push it to `main`. That is the whole release: the *CI* workflow builds the zip once with `scripts/package.sh`, signed with the release certificate, tests it on every supported macOS and on an Intel Mac, and only then releases that same zip as `v` followed by the version, tagging the commit. It then points the cask in [cescox/homebrew-tap](https://github.com/cescox/homebrew-tap) at it, installs it from the tap on a Mac, and uninstalls it. A push that leaves the version alone is only tested. Write the release notes on GitHub once it is out. Should the tap or the install fail, re-run that run: the release stays as it is.
 
 The release certificate is self-signed and lives in the repository's secrets. It must stay the same from release to release: Accessibility is granted to it, and a release signed with another would make everyone grant it again.
 
