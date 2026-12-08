@@ -1,10 +1,7 @@
 #!/bin/bash
 #
-# Builds the app and checks the things Xcode will not tell you: that the sandbox
-# entitlement and the Dock-preference exception actually reached the bundle, and that the
-# signature binds to a certificate rather than to a hash. A hash-bound signature, which is what
-# a Mac without an Apple Development certificate gets, costs a fresh Accessibility grant on
-# every rebuild.
+# Builds the app, signs it with `scripts/sign.sh`, and checks the things Xcode will not tell you:
+# that the sandbox entitlement and the Dock-preference exception actually reached the bundle.
 #
 #   ./scripts/build.sh            build Debug and check
 #   ./scripts/build.sh --run      the same, then launch it and stream what it reports
@@ -71,29 +68,11 @@ if [ ! -d "${SCHEME}.xcodeproj" ] || [ project.yml -nt "${SCHEME}.xcodeproj/proj
     xcodegen generate --quiet
 fi
 
-# The team of the first Apple Development certificate in the keychain, or $DEVELOPMENT_TEAM.
-# Without either the build is signed ad hoc: it runs, but every rebuild needs Accessibility again.
-signing_team() {
-    local name
-    name="$(security find-identity -v -p codesigning \
-        | sed -n 's/.*"\(Apple Development: [^"]*\)".*/\1/p' | head -n 1)"
-    [ -n "$name" ] || return 0
-    security find-certificate -c "$name" -p | openssl x509 -noout -subject -nameopt multiline \
-        | sed -n 's/^ *organizationalUnitName *= *//p'
-}
-TEAM="${DEVELOPMENT_TEAM:-$(signing_team || true)}"
-if [ -n "$TEAM" ]; then
-    SIGNING=(DEVELOPMENT_TEAM="$TEAM")
-else
-    SIGNING=(CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=)
-    echo "⚠️  no Apple Development certificate in the keychain, so signing ad hoc. A free Apple ID"
-    echo "   gets one: Xcode › Settings › Accounts, then Manage Certificates"
-fi
-
 # For this Mac alone: without a destination xcodebuild warns that it picked one of several.
 xcodebuild -project "${SCHEME}.xcodeproj" -scheme "$SCHEME" \
     -configuration "$CONFIGURATION" -destination "platform=macOS,arch=$(uname -m)" \
-    -derivedDataPath .build/xcode -quiet build "${SIGNING[@]}"
+    -derivedDataPath .build/xcode -quiet build
+./scripts/sign.sh "$APP"
 
 # Mandatory after a build, not tidiness: macOS keys its icon cache on the bundle, and a
 # rebuild that changes only the icon does not always move that key. The Dock and Finder
@@ -125,21 +104,6 @@ if codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
 else
     echo "❌ dock preferences NOT readable — App/App.entitlements did not reach the bundle"
     exit 1
-fi
-
-REQUIREMENT="$(codesign -d -r- "$APP" 2>&1 | sed -n 's/^#* *designated => //p')"
-# Tested for positively, never inferred from the absence of `cdhash`: a requirement this
-# script cannot parse would otherwise print the tick. The line is echoed either way, so a
-# reader can see what the signature actually bound to.
-if [[ -z "$REQUIREMENT" ]]; then
-    echo "❌ could not read the designated requirement — cannot tell what the signature binds to"
-    exit 1
-elif [[ "$REQUIREMENT" == *"leaf[subject."* ]]; then
-    echo "✅ signature binds to a certificate — one Accessibility grant covers rebuilds"
-    echo "    ${REQUIREMENT}"
-else
-    echo "⚠️  signature does not bind to a certificate — every rebuild will need Accessibility again:"
-    echo "    ${REQUIREMENT}"
 fi
 
 echo

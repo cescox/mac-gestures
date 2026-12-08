@@ -8,10 +8,11 @@
 #
 # CI builds both once, on one Xcode, and every later step tests or publishes these zips.
 #
-# Release is signed with the release certificate, and the script stops without it. RELEASE_IDENTITY
+# Release is signed with the release certificate, and the script stops without it. SIGNING_IDENTITY
 # names another certificate, or `-` for ad hoc, which only a fork's pull request should need: it is
-# never given the certificate. Dogfood is always ad hoc: under the release certificate it would
-# inherit every person's Accessibility grant, debug tools and all.
+# never given the certificate. Dogfood's zip is always ad hoc: under the release certificate it would
+# inherit the Accessibility grant of every Mac it reached, debug tools and all. `build.sh --dogfood`
+# is another matter: it never leaves this Mac, so it shares this Mac's grant.
 #
 # The certificate is self-signed, so the app is not notarised and macOS asks once before opening
 # it. It stays the same from release to release: Accessibility is granted to the certificate, and
@@ -27,8 +28,8 @@ case "${1:-}" in
     *)         echo "usage: $0 [--dogfood]" >&2; exit 2 ;;
 esac
 
-IDENTITY_NAME="${RELEASE_IDENTITY:-cescox Release Signing}"
-if [ "$CONFIGURATION" = "Dogfood" ]; then IDENTITY_NAME="-"; fi
+SIGNING="--release"
+if [ "$CONFIGURATION" = "Dogfood" ]; then SIGNING="--ad-hoc"; fi
 PRODUCT="$(sed -n 's/^ *APP_NAME: *//p' project.yml)"
 VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"*\([^"]*\)"*/\1/p' project.yml)"
 OUT=".build/package"
@@ -36,45 +37,22 @@ APP="${OUT}/Build/Products/${CONFIGURATION}/${PRODUCT}.app"
 ZIP="${OUT}/${PRODUCT}-${VERSION}.zip"
 if [ "$CONFIGURATION" = "Dogfood" ]; then ZIP="${OUT}/${PRODUCT}-${VERSION}-dogfood.zip"; fi
 
-# Found without -v: the certificate is not trusted by the system, which -v would hide it for.
-IDENTITY="-"
-if [ "$IDENTITY_NAME" != "-" ]; then
-    IDENTITY="$(security find-identity -p codesigning \
-        | awk -v name="\"${IDENTITY_NAME}\"" 'index($0, name) { print $2; exit }')"
-    if [ -z "$IDENTITY" ]; then
-        echo "❌ no signing identity named \"${IDENTITY_NAME}\" in the keychain"
-        exit 1
-    fi
-fi
-
 xcodegen generate --quiet
 rm -rf "${OUT}/Build/Products/${CONFIGURATION}" "$ZIP" "${ZIP}.sha256"
-# Built ad hoc so Xcode merges the entitlements, then signed again with the release certificate
-# keeping them: Xcode will not sign with a certificate the system does not trust. Ad hoc signing
-# would also inject get-task-allow, which lets any debugger attach, so base injection is off.
+# Ad hoc signing injects get-task-allow, which lets any debugger attach, so base injection is off.
 # The generic destination builds for Apple silicon and Intel both; a Mac's own builds only its own.
 xcodebuild -project App.xcodeproj -scheme App -configuration "$CONFIGURATION" \
     -derivedDataPath "$OUT" -destination 'generic/platform=macOS' -quiet build \
-    CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
-# Plain `grep`, never `grep -q`: -q exits on the first match, the command before it takes
-# SIGPIPE, and `pipefail` then reports a failure for a check that actually passed.
-if [ "$IDENTITY" != "-" ]; then
-    # Inside out: the app's signature seals the helper's, so the helper is signed first.
-    codesign --force --sign "$IDENTITY" --timestamp=none --preserve-metadata=entitlements,flags \
-        "${APP}/Contents/MacOS/PermissionTool"
-    codesign --force --sign "$IDENTITY" --timestamp=none --preserve-metadata=entitlements,flags "$APP"
-    if ! codesign -d -r- "$APP" 2>&1 | grep 'certificate leaf = H"' > /dev/null; then
-        echo "❌ the signature does not bind to the release certificate"
-        exit 1
-    fi
-fi
-
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+./scripts/sign.sh "$SIGNING" "$APP"
 codesign --verify --strict "$APP"
 ARCHS="$(lipo -archs "${APP}/Contents/MacOS/${PRODUCT}")"
 if [[ "$ARCHS" != *arm64* || "$ARCHS" != *x86_64* ]]; then
     echo "❌ the app is built for ${ARCHS} only, not for Apple silicon and Intel both"
     exit 1
 fi
+# Plain `grep`, never `grep -q`: -q exits on the first match, the command before it takes
+# SIGPIPE, and `pipefail` then reports a failure for a check that actually passed.
 if ! codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
     | grep '"com.apple.security.app-sandbox" => true' > /dev/null; then
     echo "❌ the sandbox entitlement was lost in signing"
@@ -107,4 +85,3 @@ ditto -c -k --keepParent "$APP" "$ZIP"
 
 echo "✅ ${ZIP}"
 echo "   $(cat "${ZIP}.sha256")"
-echo "   $(codesign -d -r- "$APP" 2>&1 | sed -n 's/^#* *designated => //p')"

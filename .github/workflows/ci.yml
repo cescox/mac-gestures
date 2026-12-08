@@ -59,7 +59,7 @@ jobs:
                   echo "❌ a push to main can be released, so it is signed with the release certificate, and this run was not given it"
                   exit 1
               fi
-              echo "RELEASE_IDENTITY=-" >> "$GITHUB_ENV"
+              echo "SIGNING_IDENTITY=-" >> "$GITHUB_ENV"
               exit 0
           fi
           KEYCHAIN="$RUNNER_TEMP/release.keychain-db"

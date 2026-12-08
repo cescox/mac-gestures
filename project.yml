@@ -29,24 +29,18 @@ configs:
   Dogfood: release
   Release: release
 
-# What the app and both test bundles share: one toolchain, one signing identity, and no
-# Info.plist kept as a file anywhere.
+# What the app and both test bundles share: one toolchain, ad hoc signing, and no Info.plist kept
+# as a file anywhere.
 #
-# Automatic signing binds the designated requirement to the signing certificate rather than
-# to a hash, which is what makes one Accessibility grant cover every rebuild. It names
-# the certificate rather than the team, so the yearly reissue of a free Apple Development
-# certificate costs one re-grant. Overriding that needs a requirement file and a build
-# setting Xcode word-splits on spaces, and it would give Debug and Release different
-# identities — more moving parts than one re-grant a year is worth.
-#
-# No team here: `scripts/build.sh` passes the one on the machine's certificate, so any clone
-# builds under its own account, or ad hoc without one.
+# Ad hoc, so a build needs no account and no team: `scripts/sign.sh` signs the app again with a
+# certificate, the one Accessibility is granted to, and says which.
 settings:
   base:
     APP_NAME: Gestures
     INFOPLIST_KEY_CFBundleDisplayName: $(APP_NAME)
     SWIFT_VERSION: "6.0"
-    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
     GENERATE_INFOPLIST_FILE: YES
   configs:
     # What every `#if DEBUG` in App/ reads, so Dogfood keeps the debug tools Release drops.

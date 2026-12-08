@@ -6,7 +6,7 @@ Issues and pull requests are welcome. For anything bigger than a fix, open an is
 
 You need Xcode 26 or later on macOS 26 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The app runs on macOS 15, but Xcode crashes there compiling its icon.
 
-The build is signed with the Apple Development certificate in your keychain, so Accessibility stays granted from one build to the next. A free Apple ID is enough to get one: add it in Xcode › Settings › Accounts, then create the certificate under Manage Certificates. Without a certificate the build still works, but macOS asks for the permission again after every build. To sign for a team of your choice, run `DEVELOPMENT_TEAM=<team> ./scripts/build.sh`.
+The build is signed with the Apple Development certificate in your keychain, so Accessibility stays granted from one build to the next. A free Apple ID is enough to get one: add it in Xcode › Settings › Accounts, then create the certificate under Manage Certificates. Without a certificate the build still works, but macOS asks for the permission again after every build. To sign with another certificate, run `SIGNING_IDENTITY="<its name>" ./scripts/build.sh`.
 
 ```sh
 ./scripts/build.sh           # build and check

@@ -52,8 +52,7 @@ HERE="platform=macOS,arch=$(uname -m)"
 compile() {
     rm -rf ".build/test/$1.xctestproducts"
     xcodebuild build-for-testing -project App.xcodeproj -scheme "$1" -destination "$2" \
-        -derivedDataPath .build/test -testProductsPath ".build/test/$1.xctestproducts" -quiet \
-        CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=
+        -derivedDataPath .build/test -testProductsPath ".build/test/$1.xctestproducts" -quiet
 }
 
 if [ "$COMPILE" != "no" ]; then xcodegen generate --quiet; fi
