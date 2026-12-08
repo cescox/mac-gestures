@@ -21,6 +21,8 @@ final class Assembly {
 
     /// Held only to keep it alive: AppKit removes a status item nobody holds.
     private var statusItem: StatusItem?
+    /// Held only to keep it alive: it shows itself on every ask.
+    private var permissionPanel: PermissionPanel?
 
     var debugTools: DebugTools? { machine.debugTools }
 
@@ -140,6 +142,9 @@ final class Assembly {
     /// loop only once everything its events arrive at has been built.
     func start() {
         statusItem = StatusItem(listening: listening, menu: statusMenu)
+        if permission.route == .addAndOverride {
+            permissionPanel = PermissionPanel(permission: permission)
+        }
         if let onboarding = owedOnboarding() {
             showOnboarding(onboarding)
         }

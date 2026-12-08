@@ -317,6 +317,27 @@ private final class FakeSensor {
         #expect(Listening.State.permissionMissing.name == "Not seeing your trackpad")
     }
 
+    /// macOS drops everything the app sends under a grant limited to chosen apps, so the line says
+    /// what is missing rather than that the trackpad is unseen.
+    @Test func aGrantLimitedToChosenAppsSaysEveryAppIsNeeded() {
+        let permission = Permission(
+            answer: .chosenAppsOnly, read: { .chosenAppsOnly }, openThePane: {}, askMacOS: {},
+            clock: HandWoundClock())
+        let listening = Listening(
+            start: { true }, stop: {}, clock: HandWoundClock(), isOn: true, permission: permission)
+
+        #expect(listening.state == .permissionMissing)
+        #expect(listening.status == "Needs every app, not only the ones you chose")
+    }
+
+    @Test func otherwiseTheStatusIsTheStatesName() {
+        let listening = Listening(
+            start: { true }, stop: {}, clock: HandWoundClock(), isOn: true,
+            permission: PermissionSwitch(allowed: false).permission)
+
+        #expect(listening.status == Listening.State.permissionMissing.name)
+    }
+
     @Test func notStartedSaysTheTapDidNotStart() {
         #expect(Listening.State.notStarted.name == "Starting…")
     }

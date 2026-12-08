@@ -1,5 +1,24 @@
 import Foundation
 
+extension Listening {
+    /// What the app is doing, as the menu and the menu bar icon say it: the state's name, except
+    /// that a grant limited to chosen apps says what is missing, since macOS then drops every
+    /// click and key the app sends.
+    var status: String {
+        guard state == .permissionMissing, permission.answer == .chosenAppsOnly else {
+            return state.name
+        }
+        return String(
+            localized: "Needs every app, not only the ones you chose",
+            comment: """
+                Under the app's name at the top of the status-bar menu, beside the switch, and \
+                spoken after the app's name as the menu bar icon's description, when the person \
+                chose Choose Apps in System Settings: macOS then drops what the app sends, so it \
+                works in none. The menu item below offers the remedy.
+                """)
+    }
+}
+
 extension Listening.State {
     /// One line per state, the one mapping the menu and the menu bar icon share.
     var name: String {

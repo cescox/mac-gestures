@@ -30,10 +30,11 @@ import Testing
     }
 
     /// Laid out at the window's width with its picture at full height, no step needs more height
-    /// than the window has: one that did would squeeze its picture.
-    @Test(arguments: [false, true])
-    func everyStepFitsTheWindow(allowed: Bool) throws {
-        let app = AppParts(allowed: allowed)
+    /// than the window has, however macOS has the permission given: one that did would squeeze
+    /// its picture.
+    @Test(arguments: [false, true], [Permission.Route.switchOn, .addAndOverride])
+    func everyStepFitsTheWindow(allowed: Bool, route: Permission.Route) throws {
+        let app = AppParts(allowed: allowed, route: route)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
         func neededHeight() -> CGFloat {

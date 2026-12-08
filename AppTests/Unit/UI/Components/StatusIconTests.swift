@@ -6,31 +6,52 @@ import Testing
 /// state applies is `ListeningTests`'.
 @MainActor
 @Suite struct StatusIconTests {
-    // MARK: - What it says aloud
-
     /// `xctest`'s name rather than the app's, since this bundle is hosted by nothing.
     private static let name = Bundle.main.name
 
     @Test func aWorkingAppSaysOnlyItsName() {
-        #expect(StatusIcon.spoken(for: .watching) == Self.name)
+        #expect(StatusIcon.spoken(for: listening(isOn: true, answer: .allowed)) == Self.name)
     }
 
     /// The words are the status menu's own state line after the name, so there is one wording to
     /// keep in step.
     @Test func aMissingPermissionIsNamedRatherThanMerelyMarked() {
-        #expect(StatusIcon.spoken(for: .permissionMissing) == "\(Self.name), Not seeing your trackpad")
+        #expect(
+            StatusIcon.spoken(for: listening(isOn: true, answer: .missing))
+                == "\(Self.name), Not seeing your trackpad")
+    }
+
+    /// Under a grant limited to chosen apps the menu's line changes, and the icon says the same.
+    @Test func theIconSaysTheMenusLine() {
+        let listening = listening(isOn: true, answer: .chosenAppsOnly)
+
+        #expect(StatusIcon.spoken(for: listening) == "\(Self.name), \(listening.status)")
     }
 
     @Test func aSwitchedOffAppSaysSo() {
-        #expect(StatusIcon.spoken(for: .switchedOff) == "\(Self.name), Off")
+        #expect(StatusIcon.spoken(for: listening(isOn: false, answer: .allowed)) == "\(Self.name), Off")
     }
 
     @Test func noTwoStatesAreHeardTheSame() {
-        let heard = Self.states.map(StatusIcon.spoken(for:))
+        let heard = [
+            listening(isOn: true, answer: .allowed),
+            listening(isOn: true, answer: .missing),
+            listening(isOn: true, answer: .chosenAppsOnly),
+            listening(isOn: false, answer: .allowed),
+        ].map(StatusIcon.spoken(for:))
+
         #expect(Set(heard).count == heard.count)
     }
 
-    // MARK: - What the drawing promises
+    /// Started, so a switched-on app that is allowed is watching.
+    private func listening(isOn: Bool, answer: PermissionAnswer) -> Listening {
+        let permission = Permission(
+            answer: answer, read: { answer }, openThePane: {}, askMacOS: {}, clock: HandWoundClock())
+        let listening = Listening(
+            start: { true }, stop: {}, clock: HandWoundClock(), isOn: isOn, permission: permission)
+        listening.attempt()
+        return listening
+    }
 
     /// Without this the icon keeps the colours it was composed in: the fade is alpha so that it
     /// survives templating, and would turn into a grey matching nothing around it.

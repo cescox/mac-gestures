@@ -4,8 +4,18 @@ import Foundation
 extension Permission {
     /// What is wrong, in a person's words: the banner and onboarding's heading, not the status
     /// menu.
-    static var trouble: String {
-        String(
+    var trouble: String {
+        guard answer != .chosenAppsOnly else {
+            return String(
+                localized: "\(Bundle.main.name) needs every app, not only the ones you chose",
+                comment: """
+                    Shown instead of "%@ can't see your trackpad" when the person pressed Choose \
+                    Apps in System Settings: macOS then drops what the app sends, even in the apps \
+                    chosen, so it works in none. Fixed by removing the app and choosing to \
+                    override system protections. %@ is the app's name.
+                    """)
+        }
+        return String(
             localized: "\(Bundle.main.name) can't see your trackpad",
             comment: """
                 Shown while macOS is not allowing the app to watch the trackpad — as the banner \
@@ -17,13 +27,15 @@ extension Permission {
         )
     }
 
-    /// The ask, as a heading: onboarding's permission step.
+    /// The ask, as a heading: onboarding's permission step and the panel beside System Settings.
     static var title: String {
         String(
             localized: "Allow \(Bundle.main.name)",
             comment: """
-                Heading of onboarding's permission step on the app's first launch. The paragraph \
-                under it says what the permission is for. %@ is the app's name.
+                Heading of onboarding's permission step on the app's first launch, and the title \
+                of the small panel kept beside System Settings from macOS 27.3 until the \
+                permission is given. The paragraph under the heading says why macOS asks for \
+                more. %@ is the app's name.
                 """)
     }
 
@@ -41,7 +53,7 @@ extension Permission {
     }
 
     /// What the app never does with the permission, and where anyone can check: under onboarding's
-    /// ask, beside a lock.
+    /// ask and under the warnings in the panel, beside a lock.
     static var promise: AttributedString {
         AttributedString(
             localized: """
@@ -49,10 +61,11 @@ extension Permission {
                 [See the code](https://github.com/cescox/mac-gestures).
                 """,
             comment: """
-                Beside a lock, under the paragraph of onboarding's permission step: what the app \
-                never does with the permission; "It" is the app, named just before. The brackets \
-                make a link to the app's public source code, so anyone can check; translate the \
-                words inside them and keep the address in parentheses unchanged.
+                Beside a lock, under the paragraph of onboarding's permission step and under the \
+                warnings step in the panel kept beside System Settings: what the app never does \
+                with the permission; "It" is the app, named just before in both places. The \
+                brackets make a link to the app's public source code, so anyone can check; \
+                translate the words inside them and keep the address in parentheses unchanged.
                 """)
     }
 }

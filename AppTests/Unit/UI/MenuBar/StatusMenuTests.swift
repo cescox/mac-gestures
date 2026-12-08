@@ -26,7 +26,7 @@ import Testing
 
         #expect(remedy == 2)
         #expect(remedy < settings)
-        #expect(!titles.contains(Permission.trouble))
+        #expect(!titles.contains(PermissionSwitch(allowed: false).permission.trouble))
     }
 
     @Test func aMissingPermissionIsStillRemediedWhileTheAppIsSwitchedOff() {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Onboarding's ask for the permission: what it is for and what the app never does, the one row to
-/// find in System Settings, and the button that opens it. Nothing confirms the grant: onboarding
+/// Onboarding's ask for the permission: why macOS asks for so much, what the app never does, where
+/// to go in System Settings, and the button that opens it. Nothing confirms the grant: onboarding
 /// moves on by itself.
 struct PermissionStep: View {
     let onboarding: Onboarding
@@ -12,17 +12,31 @@ struct PermissionStep: View {
         StepLayout(
             onboarding: onboarding,
             // The ask while onboarding is owed; on a later launch, the banner's own line.
-            title: onboarding.isOwed ? Permission.title : Permission.trouble,
-            message: Self.message
+            title: onboarding.isOwed ? Permission.title : permission.trouble,
+            // After Choose Apps, why the app asks to be removed before anything else.
+            message: permission.answer == .chosenAppsOnly ? Self.chosenAppsMessage : Self.message
         ) {
-            SettingsRow(isOn: permission.isAllowed)
+            switch permission.route {
+            case .switchOn: SettingsRow(isOn: permission.isAllowed)
+            // Where the way goes wrong: macOS's default limits the app to chosen apps, after which
+            // removing it is what comes first.
+            case .addAndOverride:
+                SettingsCloseUp(of: permission.answer == .chosenAppsOnly ? .remove : .override)
+                    .frame(width: 460)
+            }
         } content: {
             VStack(alignment: .leading, spacing: 12) {
-                assurance
-                if permission.isWaiting {
-                    Text(Self.waitingLine).foregroundStyle(.secondary)
-                } else {
-                    Text(Self.dialogLine).foregroundStyle(.secondary)
+                Assurance()
+                switch permission.route {
+                case .switchOn:
+                    if permission.isWaiting {
+                        Text(Self.waitingLine).foregroundStyle(.secondary)
+                    } else {
+                        Text(Self.dialogLine).foregroundStyle(.secondary)
+                    }
+                case .addAndOverride:
+                    // The same before and after System Settings opens, so it stays.
+                    PermissionInstructions(listed: Self.listed(after: permission.answer))
                 }
             }
         } buttons: {
@@ -40,18 +54,28 @@ struct PermissionStep: View {
             """,
         comment: """
             The paragraph under the heading of onboarding's permission step: what the permission \
-            is for, in the person's terms, before macOS shows its own request. Names no System \
-            Settings pane, whose name differs between macOS versions. %@ is the app's name.
+            is for, in the person's terms, before macOS shows its request and warnings. No \
+            comparison with other apps: that is said beside the warnings, in the panel. Names no \
+            System Settings pane, whose name differs between macOS versions. %@ is the app's name.
             """)
 
-    /// The permission's promise beside a lock.
-    private var assurance: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Image(systemName: "lock.fill").imageScale(.small)
-            Text(Permission.promise).fixedSize(horizontal: false, vertical: true)
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
+    private static let chosenAppsMessage = String(
+        localized: """
+            Choose Apps stops every action from working, even in the apps you chose. Remove \
+            \(Bundle.main.name), then add it again.
+            """,
+        comment: """
+            The paragraph under the heading of onboarding's permission step once the person chose \
+            Choose Apps in System Settings: macOS then drops everything the app sends, so nothing \
+            works, and the only way to every app is to remove the app and add it again. The step \
+            to remove it follows. "Choose Apps" is macOS's button: use the words your macOS shows. \
+            %@ is the app's name.
+            """)
+
+    /// The way to the permission, or after Choose Apps the one thing that comes first: macOS's
+    /// list then holds the app already, so + offers it no more. The warnings are the panel's.
+    static func listed(after answer: PermissionAnswer) -> [PermissionInstruction] {
+        answer == .chosenAppsOnly ? [.remove] : [.add, .override]
     }
 
     /// macOS's dialog makes Deny its default button, so Return refuses.

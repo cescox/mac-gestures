@@ -68,7 +68,7 @@ struct StatusBanner: View {
 
     private var line: String {
         switch kind {
-        case .permissionMissing: Permission.trouble
+        case .permissionMissing: permission.trouble
         case .switchedOff: Self.switchedOffLine
         }
     }

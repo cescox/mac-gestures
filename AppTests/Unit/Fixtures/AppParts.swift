@@ -21,12 +21,12 @@ import Foundation
     private final class Count { var value = 0 }
 
     init(
-        domains: Domains = Domains(), allowed: Bool = true, isOn: Bool = true,
-        debugTools: DebugTools? = nil
+        domains: Domains = Domains(), allowed: Bool = true, route: Permission.Route = .switchOn,
+        isOn: Bool = true, debugTools: DebugTools? = nil
     ) {
         self.domains = domains
         domains.app.defaults.set(isOn, forKey: "isOn")
-        permissionSwitch = PermissionSwitch(allowed: allowed)
+        permissionSwitch = PermissionSwitch(allowed: allowed, route: route)
         let fronts = fronts
         assembly = Assembly(on: Assembly.Machine(
             defaults: domains.app.defaults,

@@ -87,7 +87,7 @@ final class StatusMenuHeader: NSView {
 
         // For as long as the row exists: the menu stays open when its switch is used.
         onEveryChange(self) { header in
-            header.stateLine.stringValue = header.listening.state.name
+            header.stateLine.stringValue = header.listening.status
         }
     }
 

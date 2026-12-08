@@ -112,16 +112,16 @@ enum StatusIcon {
     }
 
     /// What the icon says to somebody who cannot see it: the name while the app is working, the
-    /// name and what is wrong while it is not. The state's own name, so the menu bar and the status
-    /// menu cannot word a state differently.
-    static func spoken(for state: Listening.State) -> String {
+    /// name and the status menu's own line while it is not, so the two cannot word a state
+    /// differently.
+    @MainActor static func spoken(for listening: Listening) -> String {
         // Not through the string catalog: a string that is only the name has nothing to translate.
         let name = Bundle.main.name
-        switch state {
+        switch listening.state {
         case .watching, .notStarted:
             return name
         case .switchedOff, .permissionMissing:
-            return Separator.spoken(name, state.name)
+            return Separator.spoken(name, listening.status)
         }
     }
 

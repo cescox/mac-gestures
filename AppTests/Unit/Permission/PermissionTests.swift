@@ -8,24 +8,24 @@ import Testing
 @Suite struct PermissionTests {
     /// The fresh process, as a value a test can set; `nil` is one that could not be run.
     private final class Answers {
-        var next: Bool?
+        var next: PermissionAnswer?
         private(set) var reads = 0
 
-        init(_ next: Bool?) { self.next = next }
+        init(_ next: PermissionAnswer?) { self.next = next }
 
-        func read() -> Bool? {
+        func read() -> PermissionAnswer? {
             reads += 1
             return next
         }
     }
 
     private func permission(
-        allowed: Bool
+        _ answer: PermissionAnswer
     ) -> (permission: Permission, answers: Answers, clock: HandWoundClock) {
-        let answers = Answers(allowed)
+        let answers = Answers(answer)
         let clock = HandWoundClock()
         let permission = Permission(
-            isAllowed: allowed, read: { answers.read() }, openThePane: {}, askMacOS: {},
+            answer: answer, read: { answers.read() }, openThePane: {}, askMacOS: {},
             clock: clock)
         return (permission, answers, clock)
     }
@@ -35,7 +35,7 @@ import Testing
     /// Answers straight away, without reading again: the launch read is the caller's to take.
     /// Watches nothing yet, so no timer reaches the run loop and no process is spawned.
     @Test func constructingOneAnswersAtOnceAndReadsNothing() {
-        let (permission, answers, clock) = permission(allowed: true)
+        let (permission, answers, clock) = permission(.allowed)
 
         #expect(permission.isAllowed)
         #expect(answers.reads == 0)
@@ -44,7 +44,7 @@ import Testing
 
     /// Nobody comes back to say they granted it; they move a switch in System Settings.
     @Test func aRefusalIsReadAgainOnAClock() async {
-        let (permission, _, clock) = permission(allowed: false)
+        let (permission, _, clock) = permission(.missing)
 
         await permission.readAgain()
 
@@ -53,7 +53,7 @@ import Testing
 
     /// A revoke is drawn by the places that report it rather than acted on.
     @Test func aHeldPermissionIsNotWatched() async {
-        let (permission, _, clock) = permission(allowed: true)
+        let (permission, _, clock) = permission(.allowed)
 
         await permission.readAgain()
 
@@ -63,18 +63,19 @@ import Testing
     /// A tap created before the grant sees only the app's own window, so the arrival must reach
     /// whoever watches for it.
     @Test func aGrantThatArrivesIsHeard() async {
-        let (permission, answers, clock) = permission(allowed: false)
+        let (permission, answers, clock) = permission(.missing)
         await permission.readAgain()
 
-        answers.next = true
+        answers.next = .allowed
         await clock.fire()
 
         #expect(permission.isAllowed)
     }
 
-    /// Onboarding's permission step waits from an ask until the ask is over.
+    /// Each ask from macOS 27.3 shows the permission panel again.
+    /// The panel beside System Settings shows from an ask until the ask is over.
     @Test func anAskWaitsUntilItIsSetAside() {
-        let (permission, _, _) = permission(allowed: false)
+        let (permission, _, _) = permission(.missing)
         #expect(!permission.isWaiting)
 
         permission.ask()
@@ -86,20 +87,106 @@ import Testing
 
     /// Given, nothing is left to wait for, wherever the ask came from.
     @Test func theGrantEndsTheWait() async {
-        let (permission, answers, _) = permission(allowed: false)
+        let (permission, answers, _) = permission(.missing)
         permission.ask()
 
-        answers.next = true
+        answers.next = .allowed
         await permission.readAgain()
 
         #expect(!permission.isWaiting)
     }
 
-    @Test func readingStopsOnceTheAnswerIsYes() async {
-        let (permission, answers, clock) = permission(allowed: false)
+    /// macOS 27.3 offers to limit the app to chosen apps, and suggests it. Every click and key the
+    /// app posts is then dropped, so it is no permission at all.
+    @Test func aPermissionLimitedToChosenAppsIsNotAllowed() {
+        let (permission, _, _) = permission(.chosenAppsOnly)
+
+        #expect(!permission.isAllowed)
+    }
+
+    /// The remedy is a choice in System Settings, which nobody comes back to report.
+    @Test func aPermissionLimitedToChosenAppsIsReadAgainUntilItCoversEveryApp() async {
+        let (permission, answers, clock) = permission(.chosenAppsOnly)
+        await permission.readAgain()
+        #expect(clock.seconds != nil)
+
+        answers.next = .allowed
+        await clock.fire()
+
+        #expect(permission.isAllowed)
+        #expect(clock.seconds == nil)
+    }
+
+    /// macOS takes the app off its + menu with the limited permission, and only a new ask puts it
+    /// back. Asked without opening the pane, which is already the one the person is in.
+    @Test func removingAPermissionLimitedToChosenAppsAsksMacOSAgain() async {
+        let happened = Happened()
+        let answers = Answers(.chosenAppsOnly)
+        let clock = HandWoundClock()
+        let permission = Permission(
+            answer: .chosenAppsOnly, read: { answers.read() },
+            openThePane: { happened.steps.append("opened") },
+            askMacOS: { happened.steps.append("asked") },
+            clock: clock, route: .addAndOverride)
         await permission.readAgain()
 
-        answers.next = true
+        answers.next = .missing
+        await clock.fire()
+
+        #expect(await eventually { happened.steps == ["asked"] })
+        #expect(!permission.isWaiting)
+    }
+
+    @Test func aPermissionStillMissingIsNotAskedForAgain() async {
+        let happened = Happened()
+        let clock = HandWoundClock()
+        let permission = Permission(
+            answer: .missing, read: { .missing }, openThePane: {},
+            askMacOS: { happened.steps.append("asked") },
+            clock: clock, route: .addAndOverride)
+        await permission.readAgain()
+
+        await clock.fire()
+        await waitForTheNextTurns()
+
+        #expect(happened.steps.isEmpty)
+    }
+
+    /// The panel reads at once while the clock reads too; an answer from before is not news.
+    @Test func aReadOvertakenByALaterOneIsDropped() async {
+        let slow = Gate()
+        var answers: [PermissionAnswer] = [.missing, .allowed]
+        let permission = Permission(
+            answer: .missing,
+            read: {
+                let answer = answers.removeFirst()
+                if answer == .missing { await slow.wait() }
+                return answer
+            },
+            openThePane: {}, askMacOS: {}, clock: HandWoundClock())
+
+        async let first: Void = permission.readAgain()
+        await waitForTheNextTurns()
+        await permission.readAgain()
+        slow.open()
+        await first
+
+        #expect(permission.isAllowed)
+    }
+
+    /// A limited permission is told apart, or the person would look for a switch already on.
+    @Test func theTroubleNamesAPermissionLimitedToChosenApps() {
+        let limited = permission(.chosenAppsOnly).permission
+        let missing = permission(.missing).permission
+
+        #expect(limited.trouble != missing.trouble)
+    }
+
+    @Test func readingStopsOnceTheAnswerIsYes() async {
+        let (permission, answers, clock) = permission(.missing)
+        await permission.readAgain()
+
+        answers.next = .allowed
         await clock.fire()
 
         #expect(clock.seconds == nil)
@@ -108,7 +195,7 @@ import Testing
     /// A process that could not be run is not an answer: acting on it would change the app's belief
     /// on a failure to read rather than on macOS.
     @Test func aReadThatCouldNotBeMadeLeavesTheAnswerAndTheClockAsTheyWere() async {
-        let (permission, answers, clock) = permission(allowed: false)
+        let (permission, answers, clock) = permission(.missing)
         await permission.readAgain()
 
         answers.next = nil
@@ -125,7 +212,7 @@ import Testing
     @Test func pressingTheRemedyOpensThePaneAndThenAsksMacOS() async {
         let happened = Happened()
         let permission = Permission(
-            isAllowed: false, read: { false },
+            answer: .missing, read: { .missing },
             openThePane: { happened.steps.append("opened") },
             askMacOS: { happened.steps.append("asked") },
             clock: HandWoundClock())
@@ -140,7 +227,7 @@ import Testing
         let happened = Happened()
         let onScreen = Gate()
         let permission = Permission(
-            isAllowed: false, read: { false },
+            answer: .missing, read: { .missing },
             openThePane: {
                 happened.steps.append("opened")
                 await onScreen.wait()
@@ -162,11 +249,28 @@ import Testing
     // app is answered for it.
 
     @Test func anExitStatusOfZeroIsAYes() async {
-        #expect(await Permission.Tool.read(executable: URL(fileURLWithPath: "/usr/bin/true")) == true)
+        let tool = URL(fileURLWithPath: "/usr/bin/true")
+        #expect(await Permission.Tool.read(executable: tool) == .allowed)
     }
 
-    @Test func anyOtherStatusIsANo() async {
-        #expect(await Permission.Tool.read(executable: URL(fileURLWithPath: "/usr/bin/false")) == false)
+    @Test func anExitStatusOfOneIsANo() async {
+        let tool = URL(fileURLWithPath: "/usr/bin/false")
+        #expect(await Permission.Tool.read(executable: tool) == .missing)
+    }
+
+    @Test func anExitStatusOfTwoIsAPermissionLimitedToChosenApps() async throws {
+        let tool = try script(exiting: 2)
+        defer { try? FileManager.default.removeItem(at: tool) }
+
+        #expect(await Permission.Tool.read(executable: tool) == .chosenAppsOnly)
+    }
+
+    /// A status the tool never gives is a tool that went wrong, not macOS answering.
+    @Test func anyOtherStatusAnswersNothing() async throws {
+        let tool = try script(exiting: 3)
+        defer { try? FileManager.default.removeItem(at: tool) }
+
+        #expect(await Permission.Tool.read(executable: tool) == nil)
     }
 
     /// Nothing has been learned, so the caller keeps its last answer.
@@ -199,6 +303,14 @@ import Testing
         await Permission.Tool.ask(executable: script)
 
         #expect(try String(contentsOf: record, encoding: .utf8) == "--ask\n")
+    }
+
+    /// A tool that answers with `status`.
+    private func script(exiting status: Int32) throws -> URL {
+        let script = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try "#!/bin/sh\nexit \(status)\n".write(to: script, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: script.path)
+        return script
     }
 
     /// What the remedy did, in order. A reference box, because the permission holds the closures.

@@ -27,9 +27,8 @@ final class StatusItem {
         onEveryChange(self) { statusItem in
             // The mark and the words together: one without the other reports trouble to half its
             // readers.
-            let state = statusItem.listening.state
-            let image = StatusIcon.image(for: state)
-            image.accessibilityDescription = StatusIcon.spoken(for: state)
+            let image = StatusIcon.image(for: statusItem.listening.state)
+            image.accessibilityDescription = StatusIcon.spoken(for: statusItem.listening)
             statusItem.item.button?.image = image
         }
     }

@@ -142,6 +142,9 @@ targets:
     platform: macOS
     sources:
       - path: App/Permission/PermissionTool
+      # Also compiled into the app: the tool's exit status is this type's raw value, and the
+      # app reads its launch answer with the same code.
+      - path: App/Permission/PermissionAnswer.swift
     entitlements:
       path: App/Permission/PermissionTool/PermissionTool.entitlements
       properties:

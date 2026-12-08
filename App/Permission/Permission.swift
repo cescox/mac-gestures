@@ -10,13 +10,32 @@ import Observation
 @MainActor
 @Observable
 final class Permission {
-    private(set) var isAllowed: Bool
+    private(set) var answer: PermissionAnswer
 
-    /// macOS's answer, honest only in a process that has just started.
-    nonisolated static func readTheSystem() -> Bool { AXIsProcessTrusted() }
+    /// How a person gives the app the permission, which macOS 27.3 changed.
+    enum Route {
+        /// macOS lists the app once asked, and the person switches it on.
+        case switchOn
+        /// macOS lists nothing: the person adds the app with + under the list, then chooses to
+        /// override system protections over macOS's default, which limits it to chosen apps.
+        case addAndOverride
+
+        static var current: Route {
+            if #available(macOS 27.3, *) { return .addAndOverride }
+            return .switchOn
+        }
+    }
+
+    let route: Route
 
     /// Whether an ask is out: from `ask()` until the permission is given or `stopWaiting()`.
     private(set) var isWaiting = false
+
+    /// How many reads have started, so one that ends after a later one is dropped.
+    @ObservationIgnored private var reads = 0
+
+    /// Whether the app can work: a permission limited to chosen apps is no permission for it.
+    var isAllowed: Bool { answer == .allowed }
 
     #if DEBUG
     /// Makes a debug build answer no to every permission question, since a test cannot revoke a
@@ -37,7 +56,7 @@ final class Permission {
     /// How often a refusal is read again, while not allowed.
     private static let readsEvery: TimeInterval = 3
 
-    private let read: () async -> Bool?
+    private let read: () async -> PermissionAnswer?
     private let openThePane: @MainActor () async -> Void
     private let askMacOS: @MainActor () async -> Void
     private let clock: Scheduling
@@ -45,13 +64,15 @@ final class Permission {
     /// Takes the launch answer and watches nothing: `readAgain()` is the caller's to make once the
     /// graph that reacts to a grant exists. `read` answers nil when it could not read at all.
     init(
-        isAllowed: Bool,
-        read: @escaping () async -> Bool?,
+        answer: PermissionAnswer,
+        read: @escaping () async -> PermissionAnswer?,
         openThePane: @escaping @MainActor () async -> Void,
         askMacOS: @escaping @MainActor () async -> Void,
-        clock: Scheduling
+        clock: Scheduling,
+        route: Route = .current
     ) {
-        self.isAllowed = isAllowed
+        self.answer = answer
+        self.route = route
         self.read = read
         self.openThePane = openThePane
         self.askMacOS = askMacOS
@@ -63,9 +84,9 @@ final class Permission {
     static func live() -> Permission {
         let refused = refusesEverything
         return Permission(
-            isAllowed: refused ? false : readTheSystem(),
+            answer: refused ? .missing : PermissionAnswer.read(),
             read: {
-                if refused { return false }
+                if refused { return .missing }
                 return await Tool.read()
             },
             openThePane: { await SystemSettings.open(SystemSettings.accessibility) },
@@ -74,13 +95,19 @@ final class Permission {
         )
     }
 
-    /// Reads again, and moves only `isAllowed`. A read that could not be made leaves everything as
-    /// it was, clock included.
+    /// Reads again, and moves `answer`. A read that could not be made, or that a later read
+    /// overtook, leaves everything as it was, clock included. A read that finds the app removed
+    /// after Choose Apps also asks macOS again, which alone puts it back in the + menu.
     func readAgain() async {
-        guard let answer = await read() else { return }
-        if answer != isAllowed { isAllowed = answer }
+        reads += 1
+        let read = reads
+        guard let answer = await self.read(), read == reads else { return }
+        let was = self.answer
+        if answer != was { self.answer = answer }
+        // No pane to open first: the person is at the list, having just removed the app from it.
+        if was == .chosenAppsOnly, answer == .missing { Task { await askMacOS() } }
 
-        if answer {
+        if isAllowed {
             isWaiting = false
             clock.cancel()
         } else {
@@ -115,11 +142,11 @@ extension Permission {
         static let executable = Bundle.main.url(forAuxiliaryExecutable: "PermissionTool")
 
         /// What macOS would tell a process that has just started, off the main thread. Nil when the
-        /// tool could not run or died before answering, which is not an answer: the caller keeps
-        /// what it last knew.
-        static func read(executable: URL? = executable) async -> Bool? {
+        /// tool could not run, died before answering or gave a status it never gives, which is not
+        /// an answer: the caller keeps what it last knew.
+        static func read(executable: URL? = executable) async -> PermissionAnswer? {
             guard let status = await run(executable, arguments: []) else { return nil }
-            return status == 0
+            return PermissionAnswer(rawValue: status)
         }
 
         /// Asks macOS to list the app and show its dialog, returning once the tool has gone. Only

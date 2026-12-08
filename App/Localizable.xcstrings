@@ -121,8 +121,20 @@
         }
       }
     },
+    "%@ needs every app, not only the ones you chose": {
+      "comment": "Shown instead of \"%@ can't see your trackpad\" when the person pressed Choose Apps in System Settings: macOS then drops what the app sends, even in the apps chosen, so it works in none. Fixed by removing the app and choosing to override system protections. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ needs every app, not only the ones you chose"
+          }
+        }
+      }
+    },
     "%@ needs your permission to see your trackpad in every app and do what you ask of it.": {
-      "comment": "The paragraph under the heading of onboarding's permission step: what the permission is for, in the person's terms, before macOS shows its own request. Names no System Settings pane, whose name differs between macOS versions. %@ is the app's name.",
+      "comment": "The paragraph under the heading of onboarding's permission step: what the permission is for, in the person's terms, before macOS shows its request and warnings. No comparison with other apps: that is said beside the warnings, in the panel. Names no System Settings pane, whose name differs between macOS versions. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -354,7 +366,7 @@
       }
     },
     "Allow %@": {
-      "comment": "Heading of onboarding's permission step on the app's first launch. The paragraph under it says what the permission is for. %@ is the app's name.",
+      "comment": "Heading of onboarding's permission step on the app's first launch, and the title of the small panel kept beside System Settings from macOS 27.3 until the permission is given. The paragraph under the heading says why macOS asks for more. %@ is the app's name.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -373,6 +385,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allow Access…"
+          }
+        }
+      }
+    },
+    "Allow System & App Protection Override": {
+      "comment": "In the panel kept beside System Settings from macOS 27.3, drawn in its close-up of macOS's warnings: the button under them that grants the permission once every warning's OK is pressed, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow System & App Protection Override"
           }
         }
       }
@@ -438,7 +462,7 @@
       }
     },
     "Cancel": {
-      "comment": "Closes a gesture's sheet without changing what the gesture does.",
+      "comment": "Closes a gesture's sheet without changing what the gesture does. Also drawn in the close-up of macOS 27.3's sheet, on onboarding's permission step and in the panel kept beside System Settings, as your macOS names its middle button.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -469,6 +493,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "Choose Actions"
+          }
+        }
+      }
+    },
+    "Choose Apps": {
+      "comment": "In the close-up of macOS 27.3's sheet, on onboarding's permission step and in the panel kept beside System Settings: macOS's default button, which limits the app to chosen apps and stops every action from working, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Apps"
+          }
+        }
+      }
+    },
+    "Choose Apps stops every action from working, even in the apps you chose. Remove %@, then add it again.": {
+      "comment": "The paragraph under the heading of onboarding's permission step once the person chose Choose Apps in System Settings: macOS then drops everything the app sends, so nothing works, and the only way to every app is to remove the app and add it again. The step to remove it follows. \"Choose Apps\" is macOS's button: use the words your macOS shows. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Apps stops every action from working, even in the apps you chose. Remove %@, then add it again."
+          }
+        }
+      }
+    },
+    "Choose Apps stops every action from working. Once %@ is removed, add it again as below.": {
+      "comment": "Under the step to remove the app, in the panel kept beside System Settings: the app asks macOS again by itself once removed, so the steps below can be taken at once. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Apps stops every action from working. Once %@ is removed, add it again as below."
+          }
+        }
+      }
+    },
+    "Choose Apps would stop every action from working.": {
+      "comment": "Under the step to press Override System Protections, in the panel kept beside System Settings from macOS 27.3. Choose Apps is macOS's default button on that sheet.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose Apps would stop every action from working."
+          }
+        }
+      }
+    },
+    "Choose App…": {
+      "comment": "In the panel kept beside System Settings from macOS 27.3, drawn in its close-up of the + menu: the first item, which the person should not choose, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose App…"
           }
         }
       }
@@ -862,7 +946,7 @@
       }
     },
     "It never reads what you type, and nothing leaves your Mac. [See the code](https://github.com/cescox/mac-gestures).": {
-      "comment": "Beside a lock, under the paragraph of onboarding's permission step: what the app never does with the permission; \"It\" is the app, named just before. The brackets make a link to the app's public source code, so anyone can check; translate the words inside them and keep the address in parentheses unchanged.",
+      "comment": "Beside a lock, under the paragraph of onboarding's permission step and under the warnings step in the panel kept beside System Settings: what the app never does with the permission; \"It\" is the app, named just before in both places. The brackets make a link to the app's public source code, so anyone can check; translate the words inside them and keep the address in parentheses unchanged.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1173,6 +1257,18 @@
         }
       }
     },
+    "Needs every app, not only the ones you chose": {
+      "comment": "Under the app's name at the top of the status-bar menu, beside the switch, and spoken after the app's name as the menu bar icon's description, when the person chose Choose Apps in System Settings: macOS then drops what the app sends, so it works in none. The menu item below offers the remedy.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs every app, not only the ones you chose"
+          }
+        }
+      }
+    },
     "New Tab": {
       "comment": "Action: sends ⌘T.",
       "extractionState": "manual",
@@ -1241,6 +1337,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not seeing your trackpad"
+          }
+        }
+      }
+    },
+    "OK": {
+      "comment": "In the panel kept beside System Settings from macOS 27.3, drawn in its close-up of macOS's warnings: the button beside each warning, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
           }
         }
       }
@@ -1401,6 +1509,18 @@
         }
       }
     },
+    "Override System Protections": {
+      "comment": "In the close-up of the sheet System Settings shows from macOS 27.3 once the app is chosen under +, on onboarding's permission step and in the panel kept beside System Settings: the button to choose, which lets the app click and type in every app, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Override System Protections"
+          }
+        }
+      }
+    },
     "Pages": {
       "comment": "The name VoiceOver reads for the window's sidebar, which holds one row per page — the gestures the app offers, then the utility pages under them. Named for what it holds rather than \"Sidebar\", as macOS names its own.",
       "extractionState": "manual",
@@ -1493,6 +1613,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pointer Control"
+          }
+        }
+      }
+    },
+    "Press **+** under the list, then choose %@ %@.": {
+      "comment": "First of the steps to take in System Settings from macOS 27.3, which lists only apps already allowed: on onboarding's permission step and in the panel kept beside System Settings. \"+\" is the button under that list; the app is offered under Recently Requested. The first %@ is the app's icon, the second its name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press **+** under the list, then choose %@ %@."
+          }
+        }
+      }
+    },
+    "Press **OK** on each warning, then **Allow**.": {
+      "comment": "Third of the steps to take in System Settings from macOS 27.3, in the panel kept beside it: macOS lists several warnings, each with an OK button, some below the fold, and keeps its Allow button disabled until all are pressed; then it asks for Touch ID or a password. Use the words your macOS shows; keep the asterisks.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press **OK** on each warning, then **Allow**."
+          }
+        }
+      }
+    },
+    "Press **Override System Protections**, not Choose Apps.": {
+      "comment": "Second of those steps: the buttons of the sheet macOS shows next. Choose Apps, its default, limits the app to apps the person picks and stops its gestures working. Use the words your macOS shows; keep the asterisks and the non-breaking spaces.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press **Override System Protections**, not Choose Apps."
           }
         }
       }
@@ -1613,6 +1769,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quit %@"
+          }
+        }
+      }
+    },
+    "Recently Requested": {
+      "comment": "In the panel kept beside System Settings from macOS 27.3, drawn in its close-up of the + menu: the heading over the apps that have asked, the app among them, as your macOS names it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Recently Requested"
           }
         }
       }
@@ -1853,6 +2021,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scroll Left or Right with Two Fingers"
+          }
+        }
+      }
+    },
+    "Select **%@** in the list, then press **−**.": {
+      "comment": "On onboarding's permission step and in the panel kept beside System Settings from macOS 27.3, once the person chose Choose Apps: the app is listed as allowed in some apps only, and the only way to every app is to remove it and add it again. \"−\" is the button under the list. Keep the asterisks. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select **%@** in the list, then press **−**."
           }
         }
       }
@@ -2589,6 +2769,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS is using three-finger taps"
+          }
+        }
+      }
+    },
+    "macOS shows these warnings for every gesture app, %@ included.": {
+      "comment": "Under the step about macOS's warnings, in the panel kept beside System Settings from macOS 27.3, above the app's promise, which begins \"It\": the warnings describe what any gesture app could do. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS shows these warnings for every gesture app, %@ included."
           }
         }
       }

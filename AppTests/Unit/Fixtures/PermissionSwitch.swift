@@ -10,23 +10,23 @@ final class PermissionSwitch {
 
     /// A box, because the permission's closures are made before `self` is whole.
     private final class State {
-        var next: Bool
+        var next: PermissionAnswer
         var asks = 0
-        init(_ next: Bool) { self.next = next }
+        init(_ next: PermissionAnswer) { self.next = next }
     }
 
     var asks: Int { state.asks }
 
-    init(allowed: Bool) {
-        let state = State(allowed)
+    init(allowed: Bool, route: Permission.Route = .switchOn) {
+        let state = State(allowed ? .allowed : .missing)
         self.state = state
         permission = Permission(
-            isAllowed: allowed, read: { state.next }, openThePane: {},
-            askMacOS: { state.asks += 1 }, clock: HandWoundClock())
+            answer: state.next, read: { state.next }, openThePane: {},
+            askMacOS: { state.asks += 1 }, clock: HandWoundClock(), route: route)
     }
 
     func move(to allowed: Bool) async {
-        state.next = allowed
+        state.next = allowed ? .allowed : .missing
         await permission.readAgain()
         await Task.yield()
     }
