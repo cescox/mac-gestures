@@ -72,6 +72,29 @@ import Testing
         #expect(permission.isAllowed)
     }
 
+    /// Onboarding's permission step waits from an ask until the ask is over.
+    @Test func anAskWaitsUntilItIsSetAside() {
+        let (permission, _, _) = permission(allowed: false)
+        #expect(!permission.isWaiting)
+
+        permission.ask()
+        #expect(permission.isWaiting)
+
+        permission.stopWaiting()
+        #expect(!permission.isWaiting)
+    }
+
+    /// Given, nothing is left to wait for, wherever the ask came from.
+    @Test func theGrantEndsTheWait() async {
+        let (permission, answers, _) = permission(allowed: false)
+        permission.ask()
+
+        answers.next = true
+        await permission.readAgain()
+
+        #expect(!permission.isWaiting)
+    }
+
     @Test func readingStopsOnceTheAnswerIsYes() async {
         let (permission, answers, clock) = permission(allowed: false)
         await permission.readAgain()

@@ -95,9 +95,21 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         // Below the product and above Quit, so the scaffolding is a block on its own.
         items += debugLines(of: debugTools, state: listening.state)
 
+        // The version's only place: with no Dock icon the app has no app menu to hold About.
         items.append(.separator())
+        let about = NSMenuItem(
+            title: String(
+                localized: "About \(Bundle.main.name)",
+                comment: "Status-bar menu item that opens macOS's standard About window, with the app's icon, name and version. %@ is the app's name."),
+            action: #selector(showAbout),
+            keyEquivalent: ""
+        )
+        about.target = self
+        items.append(about)
         items.append(NSMenuItem(
-            title: String(localized: "Quit", comment: "Status-bar menu item that quits the app."),
+            title: String(
+                localized: "Quit \(Bundle.main.name)",
+                comment: "Status-bar menu item that quits the app. %@ is the app's name."),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         ))
@@ -139,5 +151,11 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
     /// The selector's name is the menu item's accessibility identifier, as `openSettings` says.
     @objc private func allow() {
         permission.ask()
+    }
+
+    /// In front first: an app with no Dock icon is not active while its menu is open.
+    @objc private func showAbout() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(nil)
     }
 }

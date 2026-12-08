@@ -26,13 +26,13 @@ struct WelcomeStep: View {
 
     private static let message = String(
         localized: """
-            Give your trackpad the buttons it's missing. The gestures your Mac already uses stay \
-            with your Mac.
+            Choose what your trackpad's gestures do. The ones your Mac already uses keep working \
+            as they do.
             """,
         comment: """
-            The paragraph under onboarding's welcome. The second sentence answers the first \
-            question people ask of a gesture app: gestures macOS already has, such as Mission \
-            Control's, keep doing what macOS does.
+            The paragraph under onboarding's welcome: what the app is, in the person's terms. The \
+            second sentence answers the first question people ask of a gesture app: gestures \
+            macOS already has, such as Mission Control's, keep doing what macOS does.
             """)
 
     /// A few of each kind, so the welcome is about gestures in general, not the one offered next.

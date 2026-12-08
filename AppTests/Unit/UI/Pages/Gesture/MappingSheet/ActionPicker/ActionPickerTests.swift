@@ -11,6 +11,16 @@ import Testing
         #expect(PickerFixture.groups[1].entries[0].spoken == "Mute")
     }
 
+    /// Outside a form's row nothing beside the control names it, so it carries its own title.
+    @Test func aTitleNamesTheControlForVoiceOver() throws {
+        let host = NSHostingView(rootView: ActionPicker(
+            groups: PickerFixture.groups, selection: "", picked: { _ in }, title: "Action"))
+        host.layoutSubtreeIfNeeded()
+        let popUp = try #require(host.descendants.lazy.compactMap { $0 as? EntryPopUp }.first)
+
+        #expect(popUp.accessibilityLabel() == "Action")
+    }
+
     @Test func aLongNameStopsAtTheCeiling() {
         let ceiling: CGFloat = 200
         let long = [ActionPicker.Group(title: nil, entries: [

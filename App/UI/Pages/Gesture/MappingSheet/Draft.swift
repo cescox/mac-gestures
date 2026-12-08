@@ -8,6 +8,9 @@ extension MappingSheet {
 
         private(set) var asking: Asking?
 
+        /// Whether Remove Action emptied it, so Done takes the action off rather than waiting.
+        private(set) var isRemoving = false
+
         init(saved: Action?) {
             action = saved
         }
@@ -28,8 +31,14 @@ extension MappingSheet {
         /// what was there; the entry already in force keeps what it holds, so *Open App…* over
         /// *Firefox* asks for the panel back.
         @MainActor mutating func pick(_ offer: OfferedActions.Offer, with input: PointerOrKeyboard) {
+            isRemoving = false
             if offer.id != shown?.id { action = offer.action }
             asking = Asking(picking: offer, with: input, after: asking)
+        }
+
+        mutating func remove() {
+            self = Draft(saved: nil)
+            isRemoving = true
         }
 
         @MainActor mutating func fill(_ answer: Action?) {

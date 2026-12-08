@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// Onboarding's last step: where the app lives once the window closes, whether it opens at login,
-/// and the way into the window. While the permission is missing it says plainly that nothing works
-/// yet. A menu bar app has no Dock icon, so closing the window could read as the app having quit.
+/// Onboarding's last step: where the app lives, whether it opens at login, and the way into the
+/// window, the default since choosing actions comes next. Without the permission it says nothing
+/// works yet. A menu bar app has no Dock icon, so a closed window could read as the app quitting.
 struct FinishStep: View {
     let onboarding: Onboarding
     /// Opens the settings window at the gesture page of this many fingers.
-    let chooseGestures: (Int) -> Void
+    let chooseActions: (Int) -> Void
 
     private static func title(_ onboarding: Onboarding) -> String {
         guard onboarding.isAllowed else {
@@ -27,13 +27,13 @@ struct FinishStep: View {
             MenuBarPicture(state: onboarding.isAllowed ? .watching : .permissionMissing)
         } content: {
             // In a box, as System Settings draws a switch.
-            OpenAtLoginSwitch(why: Self.openAtLoginWhy)
+            OpenAtLoginSwitch()
                 .toggleStyle(.switch)
                 .padding(12)
                 .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } buttons: {
-            Button(Self.chooseGesturesTitle) { chooseGestures(onboarding.finish()) }
             Button(Self.done) { _ = onboarding.finish() }
+            Button(Self.chooseActionsTitle) { chooseActions(onboarding.finish()) }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }
@@ -43,19 +43,19 @@ struct FinishStep: View {
         guard onboarding.isAllowed else {
             return String(
                 localized: """
-                    Your gestures start working once \(Bundle.main.name) can see your trackpad. \
-                    Its icon in the menu bar takes you there.
+                    \(Bundle.main.name) starts working once you allow it. Its icon in the menu \
+                    bar has Allow Access… whenever you're ready.
                     """,
                 comment: """
                     The paragraph under "One thing left", at the end of onboarding while macOS has \
-                    not allowed the app to see the trackpad. The icon's menu offers the \
-                    permission. %@ is the app's name.
+                    not allowed the app. "Allow Access…" is the item in the icon's menu that asks \
+                    for the permission: use the same words as that item. %@ is the app's name.
                     """)
         }
         return String(
             localized: """
-                \(Bundle.main.name) lives in the menu bar, not the Dock. Click its icon to change \
-                your gestures or switch \(Bundle.main.name) off.
+                \(Bundle.main.name) lives in the menu bar, not the Dock. Click its icon whenever \
+                you want to change an action.
                 """,
             comment: """
                 The paragraph under "You're all set" at the end of onboarding: the app has no Dock \
@@ -63,22 +63,18 @@ struct FinishStep: View {
                 """)
     }
 
-    private static let openAtLoginWhy = String(
-        localized: "So your gestures keep working after a restart.",
-        comment: "Under the Open at Login switch at the end of onboarding: why somebody would want it.")
-
     private static let done = String(
         localized: "Done",
         comment: """
-            Default button at the end of onboarding: closes its window. A line then points at the \
-            app's icon in the menu bar.
+            Button at the end of onboarding, beside Choose Actions: closes its window. A line then \
+            points at the app's icon in the menu bar.
             """)
 
-    private static let chooseGesturesTitle = String(
-        localized: "Choose Gestures",
+    private static let chooseActionsTitle = String(
+        localized: "Choose Actions",
         comment: """
-            Button at the end of onboarding, beside Done: closes it and opens the settings window \
-            on the gesture page where the person chooses what their gestures do.
+            Default button at the end of onboarding: closes it and opens the settings window on \
+            the gesture page where the person chooses what each gesture does.
             """)
 }
 

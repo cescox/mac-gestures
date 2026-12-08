@@ -9,10 +9,10 @@ final class OnboardingWindow: NSWindowController {
 
     private let whenClosed: @MainActor () -> Void
 
-    /// `chooseGestures` opens the settings window at a gesture page, as the last step offers.
+    /// `chooseActions` opens the settings window at a gesture page, as the last step offers.
     init(
         _ onboarding: Onboarding, over assembly: Assembly,
-        chooseGestures: @escaping @MainActor (Int) -> Void,
+        chooseActions: @escaping @MainActor (Int) -> Void,
         whenClosed: @escaping @MainActor () -> Void
     ) {
         self.whenClosed = whenClosed
@@ -33,7 +33,7 @@ final class OnboardingWindow: NSWindowController {
         window.setAccessibilityIdentifier("onboarding")
 
         let host = NSHostingController(
-            rootView: ShownStep(onboarding: onboarding, chooseGestures: chooseGestures)
+            rootView: ShownStep(onboarding: onboarding, chooseActions: chooseActions)
                 .environment(assembly))
         // Or the hosting controller would size the window to each step.
         host.sizingOptions = []
@@ -74,14 +74,14 @@ extension OnboardingWindow: NSWindowDelegate {
 /// The step onboarding is on, or nothing once it has ended.
 struct ShownStep: View {
     let onboarding: Onboarding
-    let chooseGestures: (Int) -> Void
+    let chooseActions: (Int) -> Void
 
     var body: some View {
         switch onboarding.step {
         case .welcome: WelcomeStep(onboarding: onboarding)
         case .permission: PermissionStep(onboarding: onboarding)
-        case .middleClick: MiddleClickStep(onboarding: onboarding)
-        case .finish: FinishStep(onboarding: onboarding, chooseGestures: chooseGestures)
+        case .firstGesture: FirstGestureStep(onboarding: onboarding)
+        case .finish: FinishStep(onboarding: onboarding, chooseActions: chooseActions)
         case nil: EmptyView()
         }
     }

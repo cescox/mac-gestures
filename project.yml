@@ -141,9 +141,9 @@ targets:
     type: tool
     platform: macOS
     sources:
-      - path: App/Listening/PermissionTool
+      - path: App/Permission/PermissionTool
     entitlements:
-      path: App/Listening/PermissionTool/PermissionTool.entitlements
+      path: App/Permission/PermissionTool/PermissionTool.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.inherit: true

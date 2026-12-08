@@ -191,7 +191,7 @@ struct SystemGestureCopy: Equatable {
         switch (option, change) {
         case (.lookUp, _):
             String(
-                localized: "It is set to Tap with Three Fingers, and macOS acts on the first tap however many follow.",
+                localized: "It is set to Tap with Three Fingers, so macOS answers the first tap even when you tap twice or more.",
                 comment: """
                     The explanation on the sheet while Look up & data detectors has every \
                     three-finger tap: why a double or triple tap is taken along with the \
@@ -216,20 +216,20 @@ struct SystemGestureCopy: Equatable {
                     """)
         case (_, .otherChoiceForBoth):
             String(
-                localized: "They share one choice of fingers, so one moves the other. On four, macOS would take four- and five-finger swipes instead.",
+                localized: "They share one choice of fingers, so one moves the other. Set to four fingers, macOS takes four- and five-finger swipes instead, and those stop working in \(Bundle.main.name).",
                 comment: """
                     The explanation on the sheet for a three-finger swipe up or down while \
                     both Mission Control and App Exposé are on: that moving one moves the \
-                    other, and what four fingers would do to the other pages.
+                    other, and what four fingers would do to the other pages. %@ is the app's name.
                     """)
         case (_, .otherChoice):
             String(
-                localized: "On four fingers, macOS would take four- and five-finger swipes instead.",
+                localized: "Set to four fingers, macOS takes four- and five-finger swipes instead, and those stop working in \(Bundle.main.name).",
                 comment: """
                     The explanation on the sheet for a three-finger swipe while the setting \
                     that has it — Swipe between full-screen applications, Mission Control, or \
                     App Exposé — is on three fingers: what its four-finger choice would do to \
-                    the other pages.
+                    the other pages. %@ is the app's name.
                     """)
         case (_, .offForBoth):
             String(
@@ -254,7 +254,7 @@ struct SystemGestureCopy: Equatable {
 
     private static func line(for bound: String) -> String {
         String(
-            localized: "“\(bound)” stays bound to it and runs again once macOS lets it go.",
+            localized: "“\(bound)” stays set and works again once macOS no longer uses this swipe.",
             comment: """
                 The last line of the sheet while an action is bound to the gesture macOS is \
                 using: that the action is kept and fires again once the setting is off. The \

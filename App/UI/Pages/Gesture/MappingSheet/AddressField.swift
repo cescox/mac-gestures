@@ -55,9 +55,7 @@ extension AddressField {
             bezelStyle = .roundedBezel
             // Not localised: a URL, which a translator could only copy back.
             placeholderString = "https://…"
-            setAccessibilityLabel(String(
-                localized: "Web address",
-                comment: "VoiceOver, for the field a URL action's address is typed into."))
+            setAccessibilityLabel(ActionParameter.title(asking: .openURL))
             delegate = self
         }
 

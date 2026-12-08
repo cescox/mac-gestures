@@ -58,6 +58,17 @@ import Testing
         }
     }
 
+    /// A greyed slider says which switch it waits for, in that switch's own words.
+    @Test func aSliderOutOfForceNamesTheSwitchItWaitsFor() {
+        var settings = RecognitionSettings()
+        settings.isPalmGuardOn = false
+
+        #expect(ThresholdSlider.palmGuardWidth.caption(in: settings) == "Used while Ignore palm brushes is on.")
+
+        settings.isPalmGuardOn = true
+        #expect(ThresholdSlider.palmGuardWidth.caption(in: settings) == ThresholdSlider.palmGuardWidth.caption)
+    }
+
     @Test func tapSpeedIsInForceOnlyWhileMultipleTapsAreOn() {
         var settings = RecognitionSettings()
         settings.isPalmGuardOn = true

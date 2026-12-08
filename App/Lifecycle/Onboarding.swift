@@ -10,13 +10,12 @@ final class Onboarding {
     enum Step {
         case welcome
         case permission
-        case middleClick
+        case firstGesture
         case finish
     }
 
     let steps: [Step]
     private(set) var step: Step?
-    private(set) var isWaiting = false
     /// Whether onboarding has never been finished on this Mac.
     let isOwed: Bool
 
@@ -37,8 +36,9 @@ final class Onboarding {
         bringToFront: @escaping @MainActor () -> Void
     ) {
         let isOwed = Self.isOwed(on: defaults)
-        // Never over a tap already chosen, at either finger count: Look up can move the offer.
-        let offersMiddleClick =
+        // Never over a tap already chosen, at either finger count: Look up can move the offer. Nor
+        // to somebody with middle click set anywhere, the action the step starts on.
+        let offersFirstGesture =
             !OfferedGestures.all.contains { boundActions[$0] == .middleClick }
             && Self.offeredTaps.allSatisfy { boundActions[$0] == nil }
         // Somebody who switched the app off is not pulled into a window about a permission nothing
@@ -46,7 +46,7 @@ final class Onboarding {
         let asksPermission = !permission.isAllowed && (isOwed || isOn)
         steps = (isOwed ? [.welcome] : [])
             + (asksPermission ? [.permission] : [])
-            + (isOwed && offersMiddleClick ? [.middleClick] : [])
+            + (isOwed && offersFirstGesture ? [.firstGesture] : [])
             + (isOwed ? [.finish] : [])
         guard let first = steps.first else { return nil }
         step = first
@@ -57,7 +57,7 @@ final class Onboarding {
         self.defaults = defaults
         self.bringToFront = bringToFront
 
-        // Only on the permission step: somebody who chose Set Up Later is not pulled back.
+        // Only on the permission step: somebody who chose Not Now is not pulled back.
         onEveryChange(self) { onboarding in
             guard onboarding.step == .permission, onboarding.permission.isAllowed else { return }
             onboarding.bringToFront()
@@ -84,10 +84,10 @@ final class Onboarding {
         }
     }
 
-    /// The tap middle click is on once added; until then the one offered: three, or four while
-    /// Look up owns the three-finger tap.
-    var middleClickFingers: Int {
-        (middleClick ?? offeredTap).fingers
+    /// The tap the first gesture is on once added; until then the one offered: three, or four
+    /// while Look up owns the three-finger tap.
+    var offeredFingers: Int {
+        (firstGesture ?? offeredTap).fingers
     }
 
     private var offeredTap: Gesture {
@@ -103,13 +103,20 @@ final class Onboarding {
         permission.isAllowed
     }
 
-    private var middleClick: Gesture? {
-        Self.offeredTaps.first { boundActions[$0] == .middleClick }
+    /// The offered tap given an action here. Any action: the step is offered only while both
+    /// taps are free.
+    private var firstGesture: Gesture? {
+        Self.offeredTaps.first { boundActions[$0] != nil }
     }
 
-    /// Whether a tap now middle-clicks, so the middle-click step has it to try.
-    var isMiddleClickAdded: Bool {
-        middleClick != nil
+    /// Whether the offered tap now has an action, so the step has it to try.
+    var isFirstGestureAdded: Bool {
+        firstGesture != nil
+    }
+
+    /// What the offered tap was given here.
+    var addedAction: Action? {
+        firstGesture.flatMap { boundActions[$0] }
     }
 
     /// Whether Back has a step to return to.
@@ -131,20 +138,19 @@ final class Onboarding {
 
     func askForPermission() {
         permission.ask()
-        isWaiting = true
     }
 
-    /// Binds the offered tap and stays, so it can be tried here.
-    func addMiddleClick() {
-        boundActions[offeredTap] = .middleClick
+    /// Gives the offered tap `action` and stays, so the step can say what was added: tried there
+    /// with the permission, promised for once it comes without.
+    func add(_ action: Action) {
+        boundActions[offeredTap] = action
     }
 
     /// Ends onboarding and records it as finished. Answers the finger count whose page opens next.
     func finish() -> Int {
         defaults.set(true, forKey: Self.finishedKey)
         step = nil
-        isWaiting = false
-        return middleClick?.fingers ?? OfferedGestures.fingerCounts[0]
+        return firstGesture?.fingers ?? OfferedGestures.fingerCounts[0]
     }
 
     private func move(by offset: Int) {
@@ -153,7 +159,8 @@ final class Onboarding {
         while steps.indices.contains(index), steps[index] == .permission, permission.isAllowed {
             index += offset
         }
-        isWaiting = false
+        // Not Now and Back are a no for now, to an ask from the menu as much as from here.
+        if step == .permission { permission.stopWaiting() }
         if index < 0 { return }
         step = steps.indices.contains(index) ? steps[index] : nil
     }

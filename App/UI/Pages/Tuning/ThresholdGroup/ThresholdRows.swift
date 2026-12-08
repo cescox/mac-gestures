@@ -114,7 +114,7 @@ private struct SliderRow: View {
                 Text(slider.title)
                     .foregroundStyle(titleStyle)
             }
-            Text(slider.caption)
+            Text(slider.caption(in: settings))
                 .font(.caption)
                 .foregroundStyle(secondaryStyle)
         }

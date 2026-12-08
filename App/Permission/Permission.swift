@@ -15,6 +15,9 @@ final class Permission {
     /// macOS's answer, honest only in a process that has just started.
     nonisolated static func readTheSystem() -> Bool { AXIsProcessTrusted() }
 
+    /// Whether an ask is out: from `ask()` until the permission is given or `stopWaiting()`.
+    private(set) var isWaiting = false
+
     #if DEBUG
     /// Makes a debug build answer no to every permission question, since a test cannot revoke a
     /// real grant.
@@ -78,6 +81,7 @@ final class Permission {
         if answer != isAllowed { isAllowed = answer }
 
         if answer {
+            isWaiting = false
             clock.cancel()
         } else {
             clock.schedule(in: Self.readsEvery, repeats: true) { [weak self] in
@@ -86,41 +90,21 @@ final class Permission {
         }
     }
 
-    /// What is wrong, in a person's words: the banner and onboarding's heading, not the status
-    /// menu.
-    static var trouble: String {
-        String(
-            localized: "\(Bundle.main.name) can't see your trackpad",
-            comment: """
-                Shown while macOS is not allowing the app to watch the trackpad — as the banner \
-                across the settings window, and as the heading of onboarding's permission step on \
-                any launch but the first. True whether the app has never been allowed or was allowed \
-                and then turned off, so it says nothing about what the app can still do. %@ is the app's name.
-                """
-        )
-    }
-
-    /// Names no pane, because the pane's name depends on the macOS.
-    static var remedy: String {
-        String(
-            localized: "Allow Access…",
-            comment: """
-                The button in the banner beside that line, and the status-bar menu item under \
-                "Not seeing your trackpad". Names no System Settings pane on purpose: its name \
-                differs between macOS versions. The ellipsis is honest: pressing it opens System \
-                Settings and raises the system's own dialog.
-                """
-        )
-    }
-
     /// Opens the pane, then asks macOS: asked while System Settings is still launching, the dialog
     /// ends up behind it. Never creates a tap to ask, which would raise the *Input Monitoring*
     /// prompt.
     func ask() {
+        isWaiting = true
         Task {
             await openThePane()
             await askMacOS()
         }
+    }
+
+    /// The ask is over without the permission: set aside with Not Now or Back, or System
+    /// Settings left behind.
+    func stopWaiting() {
+        isWaiting = false
     }
 }
 

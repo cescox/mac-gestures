@@ -12,7 +12,7 @@ import Testing
     /// Crossfading on content would make a double tap followed by an identical one say the same
     /// sentence twice, and the second recognition invisible.
     @Test func twoIdenticalReadingsASecondApartAreTwoStatements() {
-        let first = Statement.opening(isListening: true).after(strayed(18), pending: nil, at: Date())
+        let first = Statement.opening(unavailable: nil).after(strayed(18), pending: nil, at: Date())
         let second = first.after(strayed(18), pending: nil, at: first.said + 1)
 
         #expect(first.sentence == second.sentence)
@@ -21,7 +21,7 @@ import Testing
 
     @Test func threeTapsNameOneGestureRatherThanThree() {
         let opened = Date()
-        var statement = Statement.opening(isListening: true)
+        var statement = Statement.opening(unavailable: nil)
 
         for tap in 1...3 {
             statement = statement.after(
@@ -45,7 +45,7 @@ import Testing
     /// invitation would land under the fingers of anyone tapping steadily.
     @Test func everyRecognitionIsHeardEvenWhenItDoesNotPushTheStatement() {
         let opened = Date()
-        var statement = Statement.opening(isListening: true)
+        var statement = Statement.opening(unavailable: nil)
 
         for tap in 1...5 {
             let at = opened + Double(tap) * 0.15
@@ -70,7 +70,7 @@ import Testing
     /// reaching the line together; naming the new count would hide the gesture that fired.
     @Test func aCountDisplacedByATapOfAnotherFingerCountStaysNamed() {
         let opened = Date()
-        let counting = Statement.opening(isListening: true).after(
+        let counting = Statement.opening(unavailable: nil).after(
             tapped(fingers: 3), pending: Gesture.tap(fingers: 3, count: 1), at: opened)
 
         let arrived = counting.after(
@@ -82,7 +82,7 @@ import Testing
     }
 
     @Test func aSwipeThatFiredStaysAgainstATapArrivingWithIt() {
-        let arrived = Statement.opening(isListening: true).after(
+        let arrived = Statement.opening(unavailable: nil).after(
             [fired(Gesture.swipe(fingers: 3, .left)), tapped(fingers: 2)],
             pending: Gesture.tap(fingers: 2, count: 1), at: Date())
 
@@ -91,7 +91,7 @@ import Testing
 
     @Test func aTapArrivingLaterStillStartsItsCount() {
         let opened = Date()
-        let standing = Statement.opening(isListening: true).after(
+        let standing = Statement.opening(unavailable: nil).after(
             [fired(Gesture.tap(fingers: 3, count: 1)), tapped(fingers: 4)],
             pending: Gesture.tap(fingers: 4, count: 1), at: opened)
 
@@ -108,7 +108,7 @@ import Testing
     /// With multiple taps off there is no wait to describe, so the line never says it is counting.
     @Test func aTapWithNothingPendingIsNamedAsTheSingleItFiresAndNeverAsCounting() {
         let opened = Date()
-        var statement = Statement.opening(isListening: true)
+        var statement = Statement.opening(unavailable: nil)
 
         statement = statement.after(tapped(fingers: 3), pending: nil, at: opened)
         #expect(statement.kind.isStanding)
@@ -126,7 +126,7 @@ import Testing
 
     @Test func aRefusalArrivingDuringACountIsStillShown() {
         let opened = Date()
-        let counting = Statement.opening(isListening: true).after(
+        let counting = Statement.opening(unavailable: nil).after(
             tapped(fingers: 3), pending: Gesture.tap(fingers: 3, count: 1), at: opened)
 
         let refusal = counting.after(strayed(18), pending: nil, at: opened + 0.1)
@@ -140,7 +140,7 @@ import Testing
 
     @Test func aSwipeIsShownWithItsFingersAndDirection() {
         let opened = Date()
-        let counting = Statement.opening(isListening: true).after(
+        let counting = Statement.opening(unavailable: nil).after(
             tapped(fingers: 3), pending: Gesture.tap(fingers: 3, count: 1), at: opened)
 
         let swipe = counting.after(fired(Gesture.swipe(fingers: 3, .left)), pending: nil, at: opened + 0.1)
@@ -154,7 +154,7 @@ import Testing
     /// Only silence returns the line to it: `afterSilence(isListening:at:)`.
     @Test func theInvitationIsNeverReturnedToByAGestureEvent() {
         let opened = Date()
-        var statement = Statement.opening(isListening: true)
+        var statement = Statement.opening(unavailable: nil)
 
         for (step, event) in [
             tapped(fingers: 3), fired(Gesture.tap(fingers: 3, count: 1)), strayed(18),
@@ -170,7 +170,7 @@ import Testing
     /// `Readout.StatementLabel`'s dimming and `Readout`'s idle timeout both key off this, so a
     /// reading on the wrong side of it would be dimmed, or expire, when it should not.
     @Test func onlyTheInvitationAndBeingDisabledAreStanding() {
-        let standing: [Statement.Kind] = [.invitation, .disabled]
+        let standing: [Statement.Kind] = [.invitation, .disabled("Off")]
         let events: [Statement.Kind] = [
             .counting(Gesture.tap(fingers: 3, count: 1)),
             .fired(Gesture.tap(fingers: 3, count: 1)),
@@ -182,8 +182,8 @@ import Testing
     }
 
     @Test func aRefusalSaysHowFarTheFingersWent() {
-        let near = Statement.opening(isListening: true).after(strayed(9), pending: nil, at: Date()).sentence
-        let far = Statement.opening(isListening: true).after(strayed(18), pending: nil, at: Date()).sentence
+        let near = Statement.opening(unavailable: nil).after(strayed(9), pending: nil, at: Date()).sentence
+        let far = Statement.opening(unavailable: nil).after(strayed(18), pending: nil, at: Date()).sentence
 
         #expect(near != far)
         #expect(near.contains("9"))
@@ -193,18 +193,18 @@ import Testing
     // MARK: - Listening and silence
 
     @Test func theOpeningLineFollowsWhetherTheAppIsListening() {
-        #expect(Statement.opening(isListening: true).kind.isInvitation)
-        #expect(Statement.opening(isListening: false).kind.isDisabled)
-        #expect(Statement.opening(isListening: false).said == .distantPast)
+        #expect(Statement.opening(unavailable: nil).kind.isInvitation)
+        #expect(Statement.opening(unavailable: "Off").kind.isDisabled)
+        #expect(Statement.opening(unavailable: "Off").said == .distantPast)
     }
 
     /// Nothing will arrive to replace a stale statement, so switching off overrides it.
     @Test func switchingTheAppOffSaysSoAndSwitchingItOnStartsFresh() {
-        let fired = Statement.opening(isListening: true).after(
+        let fired = Statement.opening(unavailable: nil).after(
             fired(Gesture.tap(fingers: 3, count: 1)), pending: nil,
             at: Date(timeIntervalSince1970: 1))
-        let off = fired.afterSwitching(isListening: false, at: Date(timeIntervalSince1970: 2))
-        let on = off.afterSwitching(isListening: true, at: Date(timeIntervalSince1970: 3))
+        let off = fired.afterSwitching(unavailable: "Off", at: Date(timeIntervalSince1970: 2))
+        let on = off.afterSwitching(unavailable: nil, at: Date(timeIntervalSince1970: 3))
 
         #expect(off.kind.isDisabled)
         #expect(off.said == Date(timeIntervalSince1970: 2))
@@ -213,7 +213,7 @@ import Testing
     }
 
     @Test func silenceReturnsAnEventToTheInvitationAndLeavesTheRestStanding() {
-        let fired = Statement.opening(isListening: true).after(
+        let fired = Statement.opening(unavailable: nil).after(
             fired(Gesture.tap(fingers: 3, count: 1)), pending: nil,
             at: Date(timeIntervalSince1970: 1))
         let quiet = Date(timeIntervalSince1970: 5)
@@ -223,7 +223,7 @@ import Testing
         #expect(invited.said == quiet)
 
         #expect(fired.afterSilence(isListening: false, at: quiet).said == fired.said)
-        let standing = Statement.opening(isListening: false)
+        let standing = Statement.opening(unavailable: "Off")
         #expect(standing.afterSilence(isListening: true, at: quiet).said == standing.said)
     }
 

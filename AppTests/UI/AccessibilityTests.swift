@@ -66,7 +66,7 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(Self.accepting(theSystemsOwn: onboarding))
         }
 
-        onboarding.buttons[OnboardingCopy.setUpLater].click()
+        onboarding.buttons[OnboardingCopy.notNow].click()
         let window = app.openTheWindow()
         try XCTContext.runActivity(named: "banner") { _ in
             try app.performAccessibilityAudit(Self.accepting(theSystemsOwn: window))
@@ -74,7 +74,7 @@ final class AccessibilityTests: UITestCase {
     }
 
     /// Every step of a first launch's onboarding, with the four-finger offer Look up forces. Add
-    /// Middle Click and Choose Gestures are never pressed: they would change the installed app's
+    /// Action and Choose Actions are never pressed: they would change the installed app's
     /// preferences.
     func testEveryStepOfOnboardingPassesApplesAudit() throws {
         let app = XCUIApplication.launched(
@@ -94,16 +94,16 @@ final class AccessibilityTests: UITestCase {
             try app.performAccessibilityAudit(accepting)
         }
 
-        onboarding.buttons[OnboardingCopy.setUpLater].click()
-        XCTAssertTrue(onboarding.staticTexts[OnboardingCopy.middleClickTitle].isThere())
-        try XCTContext.runActivity(named: "middle-click step") { _ in
+        onboarding.buttons[OnboardingCopy.notNow].click()
+        XCTAssertTrue(onboarding.staticTexts[OnboardingCopy.firstGestureTitle].isThere())
+        try XCTContext.runActivity(named: "first-gesture step") { _ in
             try app.performAccessibilityAudit(accepting)
         }
 
         onboarding.buttons[OnboardingCopy.notNow].click()
         XCTAssertTrue(onboarding.staticTexts[OnboardingCopy.finishTitle].isThere())
         XCTAssertTrue(
-            onboarding.buttons[OnboardingCopy.chooseGestures].exists,
+            onboarding.buttons[OnboardingCopy.chooseActions].exists,
             "onboarding offers no way into the window")
         try XCTContext.runActivity(named: "finish step") { _ in
             try app.performAccessibilityAudit(accepting)
@@ -201,7 +201,7 @@ private struct Contrast {
     /// The contrast between the two most common colours, by the audit's formula, binned coarsely so
     /// a shaded background stays one colour. Zero for fewer than two colours.
     let ratio: Double
-    /// Whether the ground is yellow: `PermissionBanner`'s tint, the only warm ground the app draws.
+    /// Whether the ground is yellow: `StatusBanner`'s tint for a missing permission, the only warm ground the app draws.
     let isOnTheWarningTint: Bool
 
     init(in image: NSImage) {

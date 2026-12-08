@@ -7,7 +7,7 @@
 
 <h1 align="center">Gestures</h1>
 
-<p align="center"><strong>Your trackpad is missing a few buttons. Add your own.</strong></p>
+<p align="center"><strong>Your gestures, the actions you choose.</strong></p>
 
 <p align="center">Choose what your trackpad's multi-finger gestures do.</p>
 
@@ -28,7 +28,6 @@
   </picture>
 </p>
 
-- **Your gestures, your actions.** Every multi-finger gesture starts empty and does what you give it.
 - **Only when you mean it.** A hand resting on the trackpad is never mistaken for a gesture.
 - **Private.** One permission, no internet access, no account.
 - **At home on your Mac.** It lives in the menu bar, with one window shaped like System Settings, and your Mac's own gestures keep working.

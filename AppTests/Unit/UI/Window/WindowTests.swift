@@ -44,7 +44,7 @@ import Testing
         let holder = try #require(toolbarSwitch.superview)
         let placed = holder.convert(toolbarSwitch.alignmentRect(forFrame: toolbarSwitch.frame), to: nil)
         #expect(!window.isVisible)
-        #expect(window.frame.width - placed.maxX == window.frame.height - placed.maxY)
+        #expect(window.frame.width - placed.maxX == ToolbarSwitch.fromEdge)
     }
 
     // MARK: - What closing it leaves behind

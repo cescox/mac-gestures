@@ -51,6 +51,9 @@ struct ActionPicker: View {
     /// Needed where entries are the person's own, such as Shortcuts, which can be named anything.
     var maxWidth: CGFloat? = nil
 
+    /// What VoiceOver calls the control where no form row names it, as on onboarding.
+    var title: String? = nil
+
     // MARK: The view
 
     /// The baseline of a plain title, whatever it carries: SwiftUI reads an AppKit control's
@@ -84,6 +87,7 @@ struct ActionPicker: View {
 
         func updateNSView(_ button: EntryPopUp, context: Context) {
             button.onPick = picker.picked
+            button.setAccessibilityLabel(picker.title)
             button.prompt = picker.prompt
             button.groups = picker.groups
             if button.shownID != picker.selection { button.show(picker.selection) }

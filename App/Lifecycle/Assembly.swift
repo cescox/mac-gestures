@@ -117,7 +117,16 @@ final class Assembly {
     func heard(_ event: GestureEvent) {
         debugTools?.heard(event)
         gestureHistory.heard(event)
+        // Held while onboarding is in front: a gesture tried there would act on its own window,
+        // where Return presses its default button and Lock Screen locks the Mac mid-setup.
+        guard !isOnboardingInFront else { return }
         actionRunner.heard(event)
+    }
+
+    /// Onboarding's window, or the gesture's sheet over it, has the keyboard.
+    private var isOnboardingInFront: Bool {
+        guard let window = onboardingWindow?.window, let key = NSApp.keyWindow else { return false }
+        return key === window || key.sheetParent === window
     }
 
     func owedOnboarding() -> Onboarding? {
@@ -158,10 +167,10 @@ final class Assembly {
     private func showOnboarding(_ onboarding: Onboarding) {
         let shown = OnboardingWindow(
             onboarding, over: self,
-            chooseGestures: { [weak self] fingers in self?.openWindow(on: .gesture(fingers: fingers)) },
+            chooseActions: { [weak self] fingers in self?.openWindow(on: .gesture(fingers: fingers)) },
             whenClosed: { [weak self] in
                 self?.onboardingWindow = nil
-                // Finished with Done rather than closed early or by Choose Gestures, whose window is
+                // Finished with Done rather than closed early or by Choose Actions, whose window is
                 // already open: point at where the app lives from now on. With the button hidden,
                 // by the notch or a menu bar manager, the window instead.
                 guard onboarding.isOwed, onboarding.step == nil, let self, self.window == nil

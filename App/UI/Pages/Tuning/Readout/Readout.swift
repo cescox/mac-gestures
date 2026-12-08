@@ -4,7 +4,7 @@ import Trackpads
 import SwiftUI
 
 /// The line under the pad: what the engine just did, as a sentence. It shows how far a refused
-/// tap's fingers moved. A count abandoned mid-flight is left standing: the stream drops it
+/// tap's finger moved. A count abandoned mid-flight is left standing: the stream drops it
 /// without a report, and the next recognition replaces it.
 struct Readout: View {
     @Environment(TrackpadMonitor.self) private var monitor
@@ -30,7 +30,26 @@ struct Readout: View {
 
     /// Pinned as the line appears; a later switch then crossfades instead of rewriting in place.
     private var opening: Statement {
-        Statement.opening(isListening: listening.isListening)
+        Statement.opening(unavailable: unavailable)
+    }
+
+    private var isSaidAbove: Bool {
+        StatusBanner.Kind(listening.state) != nil
+    }
+
+    /// Why the app is not reading the trackpad yet, nil while it is. Nil too while the banner above
+    /// says why, which the readout leaves to it.
+    private var unavailable: String? {
+        listening.state == .notStarted ? Self.starting : nil
+    }
+
+    static var starting: String {
+        String(
+            localized: "\(Bundle.main.name) is starting…",
+            comment: """
+                Tuning's readout while the app is switched on and allowed but its trackpad tap \
+                has not started yet; it retries by itself. %@ is the app's name.
+                """)
     }
 
     var body: some View {
@@ -42,6 +61,10 @@ struct Readout: View {
                 .transition(.opacity)
         }
         .frame(maxWidth: .infinity, alignment: .center)
+        // The banner above says it. Kept for its height, so the page does not move as the banner
+        // comes and goes.
+        .opacity(isSaidAbove ? 0 : 1)
+        .accessibilityHidden(isSaidAbove)
         .animation(.easeInOut(duration: Self.crossfades), value: statement.said)
         .onAppear { told = told ?? opening }
         // Every event that arrived together: one read can conclude a count and the tap displacing
@@ -56,8 +79,8 @@ struct Readout: View {
                 told = statement.afterSilence(isListening: listening.isListening, at: Date())
             }
         }
-        .onChange(of: listening.isListening) { _, isListening in
-            told = statement.afterSwitching(isListening: isListening, at: Date())
+        .onChange(of: unavailable) { _, unavailable in
+            told = statement.afterSwitching(unavailable: unavailable, at: Date())
         }
     }
 

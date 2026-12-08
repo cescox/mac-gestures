@@ -75,11 +75,14 @@ struct GestureRow: View {
             Button(action == nil ? Self.addAction : Self.changeAction) { isEditing = true }
             if action != nil {
                 Divider()
-                RemoveActionButton { isConfirmingRemoval = true }
+                // Asks first: unlike the sheet, a menu has no Cancel to take it back.
+                Button(Self.removeAction) { isConfirmingRemoval = true }
             }
         }
-        .confirmingRemoval(of: gesture, isPresented: $isConfirmingRemoval) {
-            boundActions[gesture] = nil
+        .confirmationDialog(Self.removeTitle(gesture), isPresented: $isConfirmingRemoval) {
+            Button(Self.remove, role: .destructive) { boundActions[gesture] = nil }
+        } message: {
+            Text(Self.removeMessage)
         }
     }
 
@@ -131,6 +134,24 @@ struct GestureRow: View {
     private static let changeAction = String(
         localized: "Change Action…",
         comment: "Item in the secondary-click menu of a gesture row with an action. Opens the sheet that changes it; the ellipsis says a window follows.")
+
+    private static let removeAction = String(
+        localized: "Remove Action…",
+        comment: "Item in a gesture row's secondary-click menu that takes the gesture's action off. The ellipsis says a confirmation follows.")
+
+    private static func removeTitle(_ gesture: Gesture) -> String {
+        String(
+            localized: "Remove the action from \(gesture.shortName) with \(Gesture.title(fingers: gesture.fingers))?",
+            comment: "Heading of the confirmation before a gesture's action is taken off from its row's secondary-click menu. The first value is the gesture's name on its page, such as Swipe Up or 2 Taps; the second its finger count as the page is titled, such as Three Fingers.")
+    }
+
+    private static let remove = String(
+        localized: "Remove",
+        comment: "Confirms taking a gesture's action off.")
+
+    private static let removeMessage = String(
+        localized: "The gesture will do nothing until you choose another action.",
+        comment: "Under the heading of the confirmation before a gesture's action is taken off.")
 }
 
 private extension View {

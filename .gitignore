@@ -8,7 +8,7 @@ Package.resolved
 # The entitlements files are written by the same step, from the same source.
 *.xcodeproj/
 App/App.entitlements
-App/Listening/PermissionTool/PermissionTool.entitlements
+App/Permission/PermissionTool/PermissionTool.entitlements
 xcuserdata/
 *.xcuserdatad
 

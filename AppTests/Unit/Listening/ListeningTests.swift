@@ -318,6 +318,6 @@ private final class FakeSensor {
     }
 
     @Test func notStartedSaysTheTapDidNotStart() {
-        #expect(Listening.State.notStarted.name == "Not started")
+        #expect(Listening.State.notStarted.name == "Starting…")
     }
 }

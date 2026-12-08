@@ -79,7 +79,8 @@ final class WindowTests: UITestCase {
         wait(for: [reports], timeout: 5)
     }
 
-    func testTheSwitchOverridesTheReadoutAndRestoresTheInvitation() {
+    /// Switched off, the strip above says why and the readout steps aside rather than repeat it.
+    func testSwitchingOffTradesTheReadoutForTheBannerAndBack() {
         let window = XCUIApplication.launched().openTheWindow()
         let onOff = window.switches.firstMatch
 
@@ -88,10 +89,12 @@ final class WindowTests: UITestCase {
         XCTAssertTrue(window.staticTexts[ReadoutCopy.invitation].isThere())
 
         onOff.click()
-        XCTAssertTrue(window.staticTexts[ReadoutCopy.disabled].isThere())
+        XCTAssertTrue(window.staticTexts[StatusBannerCopy.switchedOff].isThere())
+        XCTAssertTrue(window.staticTexts[ReadoutCopy.invitation].isGone())
 
         onOff.click()
         XCTAssertTrue(window.staticTexts[ReadoutCopy.invitation].isThere())
+        XCTAssertTrue(window.staticTexts[StatusBannerCopy.switchedOff].isGone())
     }
 
     // MARK: - What closing it ends

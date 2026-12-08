@@ -73,7 +73,7 @@ import Testing
 
         #expect(draft.action == nil)
         #expect(draft.shown?.id == Action.Kind.openURL.rawValue)
-        #expect(MappingSheet.caption(draft) == "Type the web address to open.")
+        #expect(MappingSheet.caption(draft) == "Type the URL to open.")
     }
 
     // MARK: The line under the form
@@ -123,6 +123,28 @@ import Testing
         draft.pick(Self.openApp, with: .pointer)
 
         #expect(nothing.hasPrefix("Choose what happens"))
+        #expect(MappingSheet.caption(draft) == "Choose the app to open.")
+    }
+
+    /// Removing is part of the draft, as any other change: Done takes the action off, Cancel
+    /// keeps it, and nothing asks first.
+    @Test func removingLeavesDoneToTakeTheActionOff() {
+        var draft = MappingSheet.Draft(saved: .middleClick)
+
+        draft.remove()
+
+        #expect(draft.action == nil)
+        #expect(MappingSheet.canFinish(draft, shortcuts: nil))
+        #expect(MappingSheet.caption(draft) == "Done removes the action from this gesture.")
+    }
+
+    @Test func pickingAfterRemovingIsAnUnfinishedDraft() {
+        var draft = MappingSheet.Draft(saved: .middleClick)
+        draft.remove()
+
+        draft.pick(Self.openApp, with: .pointer)
+
+        #expect(!MappingSheet.canFinish(draft, shortcuts: nil))
         #expect(MappingSheet.caption(draft) == "Choose the app to open.")
     }
 

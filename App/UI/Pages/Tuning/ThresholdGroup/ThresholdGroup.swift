@@ -78,11 +78,11 @@ struct ThresholdGroup {
                 entries: [.slider(.palmGuardWidth)]),
         ],
         restoreTitle: String(
-            localized: "Restore the default values?",
+            localized: "Restore Advanced to its defaults?",
             comment: "Title of the alert confirming Tuning's Advanced reset."
         ),
         restoreMessage: String(
-            localized: "The page behind is not affected.",
+            localized: "The rest of Tuning is not affected.",
             comment: """
                 Body of the alert confirming Tuning's Advanced reset. Says only \
                 what is not affected: the two switches and Tap speed on the page \

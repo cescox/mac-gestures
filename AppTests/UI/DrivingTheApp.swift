@@ -52,13 +52,14 @@ enum OnboardingCopy {
     /// What its window is found by, rather than by a title that changes with the step.
     static let window = "onboarding"
     static let getStarted = "Get Started"
-    static let setUpLater = "Set Up Later"
     static let openSystemSettings = "Open System Settings"
-    static let middleClickTitle = "Your first gesture"
+    static let firstGestureTitle = "Try a gesture"
+    /// What the first-gesture step's pop-up is called for VoiceOver.
+    static let action = "Action"
     static let notNow = "Not Now"
     /// The last step's heading while macOS has not allowed the app to see the trackpad.
     static let finishTitle = "One thing left"
-    static let chooseGestures = "Choose Gestures"
+    static let chooseActions = "Choose Actions"
 }
 
 /// What the app says while macOS does not let it see the trackpad.
@@ -70,7 +71,11 @@ enum PermissionCopy {
 
 enum StatusMenuCopy {
     static let settings = "Settings…"
-    static let quit = "Quit"
+    @MainActor static let quit = "Quit \(UITestCase.appName)"
+}
+
+enum ActionCopy {
+    static let middleClick = "Middle Click"
 }
 
 /// The status menu's debug heading and its line while the app is off. Never localised.
@@ -82,6 +87,10 @@ enum DebugSummaryCopy {
 enum GestureRowCopy {
     static let usedByMacOS = "Used by macOS"
     static let noAction = "Add Action"
+    /// In the row's secondary-click menu, and the dialog that item opens.
+    static let removeAction = "Remove Action…"
+    static let removeOneTap = "Remove the action from 1 Tap with Three Fingers?"
+    static let cancel = "Cancel"
 }
 
 enum SystemGestureSheetCopy {
@@ -93,12 +102,20 @@ enum SystemGestureSheetCopy {
 enum MappingSheetCopy {
     static let keyCombination = "Key Combination…"
     static let cancel = "Cancel"
+    static let removeAction = "Remove Action"
+    /// Under the form once Remove Action is pressed: nothing is removed yet.
+    static let doneRemoves = "Done removes the action from this gesture."
 }
 
-/// Tuning's readout before anything is tried, and while the app is not listening.
+/// Tuning's readout before anything is tried.
 enum ReadoutCopy {
     static let invitation = "Tap, swipe or click to try it out"
-    @MainActor static let disabled = "\(UITestCase.appName) isn't listening right now"
+}
+
+/// The strip across the top of every page while the app is switched off.
+enum StatusBannerCopy {
+    @MainActor static let switchedOff =
+        "\(UITestCase.appName) is off. No action runs until you turn it on."
 }
 
 enum PadControl {
@@ -111,9 +128,10 @@ enum HeaderControl {
     static let onOff = "onOff"
 }
 
-/// The status menu's *Settings…* item, named for the selector it sends.
+/// The status menu's items, named for the selector each sends.
 enum StatusMenuControl {
     static let settings = "openSettings"
+    static let about = "showAbout"
 }
 
 /// The keys System Settings writes for the trackpad's gesture options. Passed on every launch,
@@ -138,6 +156,12 @@ enum TrackpadKey: String, CaseIterable {
     static let threeFingerDrag = "TrackpadThreeFingerDrag"
 }
 
+/// The keys `BoundActions` stores a gesture's action under. Middle click is the action a test
+/// binds, since it needs nothing more. Read only: a binding passed this way is never written.
+enum BoundKey: String {
+    case threeFingerTap = "action.global.3F.tap.1"
+}
+
 /// The Dock's switch for each vertical option, passed off unless asked, like `TrackpadKey`.
 enum DockKey: String, CaseIterable {
     case missionControl = "showMissionControlGestureEnabled"
@@ -152,7 +176,8 @@ extension XCUIApplication {
         switchedOn: Bool = true,
         refusingAccessibility: Bool = false,
         trackpad: [TrackpadKey: Int] = [:],
-        dock: [DockKey: Bool] = [:]
+        dock: [DockKey: Bool] = [:],
+        middleClickOn bound: [BoundKey] = []
     ) -> XCUIApplication {
         let app = XCUIApplication(url: appUnderTest)
         app.launchEnvironment[cleanLaunch] = "1"
@@ -166,6 +191,9 @@ extension XCUIApplication {
         app.launchArguments += ["-\(TrackpadKey.threeFingerDrag)", plist(false)]
         for key in DockKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(dock[key] ?? false)]
+        }
+        for key in bound {
+            app.launchArguments += ["-\(key.rawValue)", "<dict><key>kind</key><string>middleClick</string></dict>"]
         }
         // Keyboard navigation on whatever the machine says: off, Tab skips buttons and rows.
         app.launchArguments += ["-AppleKeyboardUIMode", "3"]
@@ -199,20 +227,24 @@ extension XCUIApplication {
     /// `openTheWindow`.
     @discardableResult
     func openTheWindowFromTheStatusMenu() -> XCUIElement {
+        chooseInTheStatusMenu(StatusMenuControl.settings)
+        let window = windows.firstMatch
+        XCTAssertTrue(window.isThere(), "Settings… opened no window")
+        return window
+    }
+
+    /// Clicks the status menu's item `id`, one of `StatusMenuControl`.
+    func chooseInTheStatusMenu(_ id: String) {
         let item = statusItems.firstMatch
-        let settings = item.menus.firstMatch.menuItems[StatusMenuControl.settings]
+        let choice = item.menus.firstMatch.menuItems[id]
         // Clicked again if the menu closed at once: a click released late reads to the menu as a
         // press held and let go, which closes it, and a CI runner can synthesize one that slowly.
         let opened = (1...3).contains { _ in
             item.click()
-            return settings.isReady(within: 3)
+            return choice.isReady(within: 3)
         }
-        XCTAssertTrue(opened, "Settings… never became clickable")
-        settings.click()
-
-        let window = windows.firstMatch
-        XCTAssertTrue(window.isThere(), "Settings… opened no window")
-        return window
+        XCTAssertTrue(opened, "the status menu's \(id) never became clickable")
+        choice.click()
     }
 
     /// The status menu's lines in order; a separator and the header read as empty. Read from the
@@ -315,6 +347,12 @@ extension UITestCase {
 
 extension XCUIElement {
     var closeButton: XCUIElement { buttons["_XCUI:CloseWindow"] }
+
+    /// The first text reading `text`. By label or value: SwiftUI puts a text in its label, AppKit
+    /// in its value.
+    func text(reading text: String) -> XCUIElement {
+        staticTexts.matching(NSPredicate(format: "label == %@ OR value == %@", text, text)).firstMatch
+    }
 }
 
 /// The window's sidebar: one list, the gestures grouped above the utilities.

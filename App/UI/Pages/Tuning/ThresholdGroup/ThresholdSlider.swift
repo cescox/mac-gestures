@@ -39,11 +39,24 @@ enum ThresholdSlider: CaseIterable {
 
     /// A slider under a switch is kept but ignored while the switch is off.
     func isInForce(in settings: RecognitionSettings) -> Bool {
+        governor?.isOn(in: settings) ?? true
+    }
+
+    /// The switch on Tuning without which this slider does nothing.
+    private var governor: ThresholdSwitch? {
         switch self {
-        case .multiTapInterval: settings.isMultiTapOn
-        case .palmGuardWidth: settings.isPalmGuardOn
-        case .tapWindow, .drift, .togetherInterval: true
+        case .multiTapInterval: .multiTap
+        case .palmGuardWidth: .palmGuard
+        case .tapWindow, .drift, .togetherInterval: nil
         }
+    }
+
+    /// The caption, or while the slider is greyed, the switch it waits for.
+    func caption(in settings: RecognitionSettings) -> String {
+        guard let governor, !governor.isOn(in: settings) else { return caption }
+        return String(
+            localized: "Used while \(governor.title) is on.",
+            comment: "Tuning caption under a slider that is greyed because the switch it depends on is off. %@ is that switch's title as Tuning shows it, such as Ignore palm brushes.")
     }
 
     // MARK: - How far it may be moved
@@ -100,7 +113,7 @@ enum ThresholdSlider: CaseIterable {
         switch self {
         case .tapWindow:
             String(
-                localized: "How long fingers may stay down.",
+                localized: "How long fingers may stay down for a tap.",
                 comment: "Tuning caption under Tap length, behind Advanced."
             )
         case .drift:
@@ -110,7 +123,7 @@ enum ThresholdSlider: CaseIterable {
             )
         case .togetherInterval:
             String(
-                localized: "How far apart fingers may land and lift.",
+                localized: "How far apart in time fingers may land, and lift.",
                 comment: """
                     Tuning caption under Finger timing, behind Advanced. The only one of the \
                     three that is a relation between fingers rather than a property of a tap.

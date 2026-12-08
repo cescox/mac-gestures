@@ -14,7 +14,7 @@ import Testing
         let menu = filledMenu()
 
         #expect(menu.items.first?.view is StatusMenuHeader)
-        #expect(titles(of: menu).last == "Quit")
+        #expect(titles(of: menu).last == "Quit \(Bundle.main.name)")
     }
 
     /// The state line says what is wrong, and nothing repeats it.
@@ -46,10 +46,20 @@ import Testing
 
         let settings = try #require(titles.firstIndex(of: "Settings…"))
         let debug = try #require(titles.firstIndex(of: "Debug"))
-        let quit = try #require(titles.firstIndex(of: "Quit"))
+        let quit = try #require(titles.firstIndex(of: "Quit \(Bundle.main.name)"))
 
         #expect(settings < debug)
         #expect(debug < quit)
+    }
+
+    /// The only place the version shows: the app has no Dock icon, so no app menu of its own.
+    @Test func aboutSitsJustAboveQuit() throws {
+        let titles = titles(of: filledMenu(debugTools: debugTools()))
+
+        let about = try #require(titles.firstIndex(of: "About \(Bundle.main.name)"))
+
+        #expect(titles[about + 1] == "Quit \(Bundle.main.name)")
+        #expect(titles[about - 1].isEmpty)
     }
 
     // MARK: - The debug section

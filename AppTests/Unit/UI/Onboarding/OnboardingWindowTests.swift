@@ -13,7 +13,7 @@ import Testing
         let app = AppParts(allowed: allowed)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
-        let shown = OnboardingWindow(onboarding, over: app.assembly, chooseGestures: { _ in }) {}
+        let shown = OnboardingWindow(onboarding, over: app.assembly, chooseActions: { _ in }) {}
         let window = try #require(shown.window)
         defer { window.close() }
         shown.showWindow(nil)
@@ -37,7 +37,7 @@ import Testing
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
         func neededHeight() -> CGFloat {
-            NSHostingView(rootView: ShownStep(onboarding: onboarding, chooseGestures: { _ in })
+            NSHostingView(rootView: ShownStep(onboarding: onboarding, chooseActions: { _ in })
                 .environment(app.assembly)
                 .frame(width: OnboardingWindow.size.width)
                 .fixedSize(horizontal: false, vertical: true))
@@ -46,8 +46,8 @@ import Testing
 
         for step in onboarding.steps {
             #expect(neededHeight() <= OnboardingWindow.size.height, "\(step) needs \(neededHeight())")
-            if step == .middleClick {
-                onboarding.addMiddleClick()
+            if step == .firstGesture {
+                onboarding.add(.middleClick)
                 #expect(neededHeight() <= OnboardingWindow.size.height, "added needs \(neededHeight())")
             }
             onboarding.next()
@@ -59,14 +59,14 @@ import Testing
         let app = AppParts(allowed: false)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
-        let shown = OnboardingWindow(onboarding, over: app.assembly, chooseGestures: { _ in }) {}
+        let shown = OnboardingWindow(onboarding, over: app.assembly, chooseActions: { _ in }) {}
         let window = try #require(shown.window)
         defer { window.close() }
         shown.showWindow(nil)
 
         #expect(await eventually { window.title.hasPrefix("Welcome") })
         onboarding.next()
-        #expect(await eventually { window.title.hasPrefix("Let ") })
+        #expect(await eventually { window.title.hasPrefix("Allow ") })
     }
 
     /// Held as the assembly holds it, until it reports closing; then let go of, as the assembly
@@ -78,7 +78,7 @@ import Testing
         var shown: OnboardingWindow?
         weak var window: NSWindow?
         autoreleasepool {
-            shown = OnboardingWindow(onboarding, over: app.assembly, chooseGestures: { _ in }) {
+            shown = OnboardingWindow(onboarding, over: app.assembly, chooseActions: { _ in }) {
                 shown = nil
             }
             shown?.showWindow(nil)
@@ -98,7 +98,7 @@ import Testing
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
         var closed = 0
-        let shown = OnboardingWindow(onboarding, over: app.assembly, chooseGestures: { _ in }) {
+        let shown = OnboardingWindow(onboarding, over: app.assembly, chooseActions: { _ in }) {
             closed += 1
         }
         shown.showWindow(nil)

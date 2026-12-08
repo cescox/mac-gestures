@@ -1,37 +1,32 @@
 import SwiftUI
 
-/// Onboarding's ask for the permission: what it is for and what it is not, the one row to find in
-/// System Settings, and the button that opens it. Nothing confirms the grant: onboarding moves on
-/// by itself.
+/// Onboarding's ask for the permission: what it is for and what the app never does, the one row to
+/// find in System Settings, and the button that opens it. Nothing confirms the grant: onboarding
+/// moves on by itself.
 struct PermissionStep: View {
     let onboarding: Onboarding
 
-    /// An introduction while onboarding is owed; on a later launch, the banner's own line.
-    private static func title(isOwed: Bool) -> String {
-        guard isOwed else { return Permission.trouble }
-        return String(
-            localized: "Let \(Bundle.main.name) see your trackpad",
-            comment: """
-                Heading of onboarding's permission step, on the app's first launch, while macOS \
-                has not allowed the app to watch the trackpad. The paragraph under it says what \
-                the permission is for. %@ is the app's name.
-                """)
-    }
+    @Environment(Permission.self) private var permission
 
     var body: some View {
         StepLayout(
-            onboarding: onboarding, title: Self.title(isOwed: onboarding.isOwed),
+            onboarding: onboarding,
+            // The ask while onboarding is owed; on a later launch, the banner's own line.
+            title: onboarding.isOwed ? Permission.title : Permission.trouble,
             message: Self.message
         ) {
-            SettingsRow(isOn: onboarding.isAllowed)
+            SettingsRow(isOn: permission.isAllowed)
         } content: {
-            if onboarding.isWaiting {
-                Text(Self.waitingLine).foregroundStyle(.secondary)
-            } else {
-                Text(Self.dialogLine).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 12) {
+                assurance
+                if permission.isWaiting {
+                    Text(Self.waitingLine).foregroundStyle(.secondary)
+                } else {
+                    Text(Self.dialogLine).foregroundStyle(.secondary)
+                }
             }
         } buttons: {
-            Button(Self.setUpLater) { onboarding.next() }
+            Button(Self.notNow) { onboarding.next() }
             Button(Self.openSystemSettings) { onboarding.askForPermission() }
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
@@ -40,14 +35,24 @@ struct PermissionStep: View {
 
     private static let message = String(
         localized: """
-            \(Bundle.main.name) needs to see your fingers on the trackpad and click for you. It \
-            doesn't read what you type, and nothing leaves your Mac.
+            \(Bundle.main.name) needs your permission to see your trackpad in every app and do \
+            what you ask of it.
             """,
         comment: """
             The paragraph under the heading of onboarding's permission step: what the permission \
-            is used for and what it is not, before macOS shows its own warning. Names no System \
+            is for, in the person's terms, before macOS shows its own request. Names no System \
             Settings pane, whose name differs between macOS versions. %@ is the app's name.
             """)
+
+    /// The permission's promise beside a lock.
+    private var assurance: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Image(systemName: "lock.fill").imageScale(.small)
+            Text(Permission.promise).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.callout)
+        .foregroundStyle(.secondary)
+    }
 
     /// macOS's dialog makes Deny its default button, so Return refuses.
     private static let dialogLine = AttributedString(
@@ -67,8 +72,8 @@ struct PermissionStep: View {
             %@ is the app's name.
             """)
 
-    private static let setUpLater = String(
-        localized: "Set Up Later",
+    private static let notNow = String(
+        localized: "Not Now",
         comment: """
             Button on onboarding's permission step that moves on without the permission. The \
             menu bar icon goes on offering it.
@@ -77,9 +82,9 @@ struct PermissionStep: View {
     private static let openSystemSettings = String(
         localized: "Open System Settings",
         comment: """
-            Default button on onboarding's permission step: opens System Settings at the list \
-            where the app is switched on, and macOS may then ask to let the app control the \
-            computer. No ellipsis, as macOS's own dialog names the same button.
+            Default button on onboarding's permission step: opens System Settings at the pane \
+            where the app is allowed, and on some macOS versions macOS then shows its own dialog \
+            asking for the permission. No ellipsis, as macOS's own dialog names the same button.
             """)
 }
 

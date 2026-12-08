@@ -85,14 +85,15 @@ private struct Mark: View {
         localized: "Actions set",
         comment: """
             Read out after a gesture's title on its sidebar row — "Three Fingers, Actions \
-            set" — while an action on that gesture runs. Never drawn on screen: the row draws \
-            a dot instead.
+            set" — while an action on that gesture runs, and the help tag of the dot the row \
+            draws for it.
             """)
 
     var body: some View {
         Circle()
             .fill(.primary)
             .frame(width: Self.size, height: Self.size)
+            .help(Self.spoken)
             .accessibilityHidden(true)
     }
 }

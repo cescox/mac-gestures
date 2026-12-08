@@ -33,7 +33,7 @@ import Testing
         let now = Date()
         let standing: [Statement] = [
             Statement(said: now, heard: now, kind: .invitation),
-            Statement(said: now, heard: now, kind: .disabled),
+            Statement(said: now, heard: now, kind: .disabled(Self.longestReason)),
         ]
 
         for statement in standing {
@@ -60,8 +60,13 @@ import Testing
             Statement(said: now, heard: now, kind: .counting(Gesture.tap(fingers: 3, count: 2))),
             Statement(said: now, heard: now, kind: .fired(Gesture.tap(fingers: 3, count: 2))),
             Statement(said: now, heard: now, kind: .strayed(Millimetres(18))),
-            Statement(said: now, heard: now, kind: .disabled),
+            Statement(said: now, heard: now, kind: .disabled(Self.longestReason)),
         ]
+    }
+
+    /// The only line the readout gives while the app is not reading: the banner says the rest.
+    private static var longestReason: String {
+        Readout.starting
     }
 
     private func drawnHeight(of statement: Statement) -> CGFloat {

@@ -7,10 +7,6 @@ import SwiftUI
 ///
 /// Named as System Settings names its own list of these.
 struct OpenAtLoginSwitch: View {
-    /// A line under the switch's name saying why. Part of the switch's label, never laid out beside
-    /// it: a hidden label is still read by VoiceOver and fails the accessibility audit.
-    var why: String? = nil
-
     @State private var isRegistered = LoginItem.isRegistered
 
     var body: some View {
@@ -22,12 +18,12 @@ struct OpenAtLoginSwitch: View {
         ) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(Self.title)
-                if let why {
-                    Text(why)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                // Part of the switch's label, never laid out beside it: a hidden label is still
+                // read by VoiceOver and fails the accessibility audit.
+                Text(Self.why)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             // Out to the far edge, so the switch sits at the trailing end of its row.
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -42,4 +38,8 @@ struct OpenAtLoginSwitch: View {
             Must match System Settings › General › Login Items & Extensions in this language, \
             which heads its list the same way.
             """)
+
+    private static let why = String(
+        localized: "So your gestures keep working after a restart.",
+        comment: "Under the Open at Login switch, on General and at the end of onboarding: why somebody would want it.")
 }

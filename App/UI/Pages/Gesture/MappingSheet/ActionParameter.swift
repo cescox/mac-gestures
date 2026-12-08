@@ -142,7 +142,7 @@ struct ActionParameter: View {
         case .openApp:
             String(localized: "App", comment: "Title of the row in a gesture's sheet holding the button that chooses the application to open.")
         case .openURL:
-            String(localized: "Address", comment: "Title of the row in a gesture's sheet holding the field for the web address to open.")
+            String(localized: "URL", comment: "Title of the row in a gesture's sheet holding the field for the URL to open, and what VoiceOver names that field.")
         case .runShortcut:
             String(localized: "Shortcut", comment: "Title of the row in a gesture's sheet holding the pop-up of the person's own Shortcuts, and what VoiceOver names that pop-up.")
         // Picking either is the whole answer, so no entry asks for them.

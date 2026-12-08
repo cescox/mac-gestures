@@ -107,7 +107,7 @@ import Testing
     @Test func whatIsBoundIsNamedAndSaidToWait() {
         #expect(copy(.spacesWithFourFingers, on: 5).line == nil)
         let line = copy(.spacesWithFourFingers, on: 5, bound: "Middle Click").line
-        #expect(line == "“Middle Click” stays bound to it and runs again once macOS lets it go.")
+        #expect(line == "“Middle Click” stays set and works again once macOS no longer uses this swipe.")
     }
 
     /// Bold marks only what the person has to find in the pane; the quotes around a setting's name

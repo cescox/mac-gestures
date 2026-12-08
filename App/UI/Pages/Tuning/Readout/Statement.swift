@@ -13,8 +13,8 @@ struct Statement {
     /// `disabled` is the app's own; the rest come from the engine.
     enum Kind {
         case invitation
-        /// Off, not yet tapping, or not allowed: `Listening.isListening` cannot tell them apart.
-        case disabled
+        /// Not reading the trackpad, and why, as the person is told it.
+        case disabled(String)
         case counting(Gesture)
         case fired(Gesture)
         case strayed(Millimetres)
@@ -33,15 +33,19 @@ struct Statement {
     }
 
     /// Disabled already if not listening, so a launch never flashes the invitation. Said at the
-    /// distant past so it stays one statement.
-    static func opening(isListening: Bool) -> Statement {
-        Statement(
-            said: .distantPast, heard: .distantPast, kind: isListening ? .invitation : .disabled)
+    /// distant past so it stays one statement. `unavailable` is why the app is not reading, nil
+    /// while it is.
+    static func opening(unavailable: String?) -> Statement {
+        Statement(said: .distantPast, heard: .distantPast, kind: kind(unavailable: unavailable))
     }
 
     /// Disabled overrides whatever stood, since nothing would replace a stale statement.
-    func afterSwitching(isListening: Bool, at now: Date) -> Statement {
-        Statement(said: now, heard: now, kind: isListening ? .invitation : .disabled)
+    func afterSwitching(unavailable: String?, at now: Date) -> Statement {
+        Statement(said: now, heard: now, kind: Self.kind(unavailable: unavailable))
+    }
+
+    private static func kind(unavailable: String?) -> Kind {
+        unavailable.map(Kind.disabled) ?? .invitation
     }
 
     func afterSilence(isListening: Bool, at now: Date) -> Statement {
@@ -106,27 +110,20 @@ struct Statement {
             )
         case let .strayed(distance):
             Self.refusal(travelling: distance)
-        case .disabled:
-            String(
-                localized: "\(Bundle.main.name) isn't listening right now",
-                comment: """
-                    Tuning's readout while the app is switched off, or on but not yet reading \
-                    the trackpad — the same line either way, since this page cannot tell the two \
-                    apart. %@ is the app's name.
-                    """
-            )
+        case let .disabled(why):
+            why
         }
     }
 
     /// The engine reports this only where travel is the whole reason.
     private static func refusal(travelling distance: Millimetres) -> String {
         String(
-            localized: "Your fingers moved \(Int(distance.value.rounded())) mm — too far for a tap",
+            localized: "A finger moved \(Int(distance.value.rounded())) mm — too far for a tap",
             comment: """
-                Tuning's readout when a tap was refused for moving too far, with how far the \
-                fingers actually went in millimetres — for example "Your fingers moved 18 mm — \
-                too far for a tap". The limit they went past is Finger drift, the slider behind \
-                Advanced.
+                Tuning's readout when a tap was refused because one finger moved too far while the \
+                hand stayed put (a hand moving together is a swipe), with how far that finger \
+                went in millimetres — for example "A finger moved 18 mm — too far for a tap". \
+                The limit it went past is Finger drift, the slider behind Advanced.
                 """
         )
     }

@@ -11,24 +11,27 @@ struct MappingSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var draft: Draft
-    @State private var isConfirmingRemoval = false
 
     /// Read again as the sheet opens, since somebody comes back here after making one.
     @State private var shortcuts: [String]?
 
     private let saved: Action?
 
-    init(gesture: Gesture, saved: Action?) {
+    /// `picking` opens the sheet with an entry already picked, as onboarding's own pop-up hands
+    /// over one that asks for more.
+    init(gesture: Gesture, saved: Action?, picking: OfferedActions.Offer? = nil) {
         self.gesture = gesture
         self.saved = saved
-        _draft = State(initialValue: Draft(saved: saved))
+        var draft = Draft(saved: saved)
+        if let picking { draft.pick(picking, with: .pointer) }
+        _draft = State(initialValue: draft)
     }
 
     var body: some View {
         GestureSheetLayout(gesture: gesture) {
             Form {
                 Section {
-                    LabeledContent(Self.actionTitle) {
+                    LabeledContent(Action.title) {
                         ActionPicker(
                             groups: Self.groups(shortcuts: shortcuts),
                             selection: draft.shown?.id ?? "",
@@ -53,8 +56,9 @@ struct MappingSheet: View {
             .fitted()
             .environment(\.shortcuts, shortcuts)
         } buttons: {
-            if saved != nil {
-                RemoveActionButton(role: .destructive) { isConfirmingRemoval = true }
+            // Part of the draft, so Cancel undoes it and nothing needs to ask first.
+            if saved != nil && !draft.isRemoving {
+                Button(Self.removeAction, role: .destructive) { draft.remove() }
             }
             Spacer()
             Button(Self.cancel, role: .cancel) { dismiss() }
@@ -65,10 +69,6 @@ struct MappingSheet: View {
             }
             .disabled(!Self.canFinish(draft, shortcuts: shortcuts))
         }
-        .confirmingRemoval(of: gesture, isPresented: $isConfirmingRemoval) {
-            boundActions[gesture] = nil
-            dismiss()
-        }
         .readingShortcuts(into: $shortcuts)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(gesture.shortName)
@@ -76,7 +76,7 @@ struct MappingSheet: View {
 
     /// Greyed while the draft holds an app or Shortcut that is gone, which Remove is for.
     static func canFinish(_ draft: Draft, shortcuts: [String]?) -> Bool {
-        guard let action = draft.action else { return false }
+        guard let action = draft.action else { return draft.isRemoving }
         return !action.isMissing(shortcuts: shortcuts)
     }
 
@@ -105,22 +105,21 @@ struct MappingSheet: View {
 
     // MARK: - Copy
 
-    private static let actionTitle = String(
-        localized: "Action",
-        comment: "Title of the row in a gesture's sheet holding the pop-up that chooses what the gesture does.")
-
     /// Not `private`, so each action's sentence can be pinned in a test.
     static func caption(_ draft: Draft, shortcuts: [String]? = nil) -> String {
         guard let action = draft.action else {
+            if draft.isRemoving {
+                return String(localized: "Done removes the action from this gesture.", comment: "Under the form in a gesture's sheet after Remove Action was pressed: nothing is removed until Done, and Cancel keeps the action.")
+            }
             switch draft.shown?.asks {
             case .keyCombination?:
-                return String(localized: "Press the keys this gesture should press.", comment: "Under the form in a gesture's sheet, after Key Combination is picked and before any keys are recorded.")
+                return String(localized: "Press the keys this gesture should send.", comment: "Under the form in a gesture's sheet, after Key Combination is picked and before any keys are recorded.")
             case .modifier?:
                 return String(localized: "Choose the key to press on its own.", comment: "Under the form in a gesture's sheet, after Modifier Key is picked and before a key is chosen.")
             case .openApp?:
                 return String(localized: "Choose the app to open.", comment: "Under the form in a gesture's sheet, after Open App is picked and before an application is chosen.")
             case .openURL?:
-                return String(localized: "Type the web address to open.", comment: "Under the form in a gesture's sheet, after Open URL is picked and before an address is typed.")
+                return String(localized: "Type the URL to open.", comment: "Under the form in a gesture's sheet, after Open URL is picked and before a URL is typed.")
             case .runShortcut?:
                 return String(localized: "Choose one of your shortcuts.", comment: "Under the form in a gesture's sheet, after Run Shortcut is picked and before a Shortcut is chosen.")
             case .mediaKey?, .middleClick?, nil:
@@ -137,26 +136,12 @@ struct MappingSheet: View {
                 break
             }
         }
-        switch action {
-        case let .press(.keyCombination(combination)):
-            if draft.shown?.asks == nil {
-                return String(localized: "Presses \(combination.symbols).", comment: "Under the form in a gesture's sheet bound to a preset such as Copy. The value is the preset's key combination as symbols, such as ⌘C.")
-            }
-            return String(localized: "Presses these keys. To change them, click the keys and press new ones.", comment: "Under the form in a gesture's sheet bound to a key combination the person recorded.")
-        case let .press(.modifier(key)):
-            return String(localized: "Presses \(key.name) on its own, then lets go.", comment: "Under the form in a gesture's sheet bound to a modifier key alone. The value is the key's name, such as Right Option.")
-        case let .press(.mediaKey(key)):
-            return String(localized: "Presses the \(key.name) key.", comment: "Under the form in a gesture's sheet bound to a media key. The value is the key's name, such as Play / Pause.")
-        case .press(.middleButton):
-            return String(localized: "Clicks the middle mouse button where the pointer is.", comment: "Under the form in a gesture's sheet bound to Middle Click.")
-        case .launch(.app):
-            return String(localized: "Opens the app, or brings it to the front if it’s already open.", comment: "Under the form in a gesture's sheet bound to opening an application.")
-        case .launch(.webAddress):
-            return String(localized: "Opens the address in your default browser.", comment: "Under the form in a gesture's sheet bound to opening a web address.")
-        case .launch(.shortcut):
-            return String(localized: "Runs the shortcut from your Shortcuts library.", comment: "Under the form in a gesture's sheet bound to one of the person's own Shortcuts.")
-        }
+        return action.caption
     }
+
+    private static let removeAction = String(
+        localized: "Remove Action",
+        comment: "Button at the leading edge of a gesture's sheet that empties it of its action; Done then takes the action off, and Cancel keeps it. No ellipsis: nothing follows.")
 
     private static let cancel = String(
         localized: "Cancel",
