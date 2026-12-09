@@ -118,7 +118,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
         PRODUCT_NAME: $(APP_NAME)
-        MARKETING_VERSION: "0.3"
+        MARKETING_VERSION: "0.4"
         # The build number is the version, so it grows with every release: an updater compares it.
         CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
 
