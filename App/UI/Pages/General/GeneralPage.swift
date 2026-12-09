@@ -31,14 +31,19 @@ struct GeneralPage: View {
             comment: "Heading of General's group listing the trackpads attached right now."
         )
 
+        // In the footer: a grouped form boxes every row and ignores `listRowBackground`. The
+        // footer's smaller grey type is set back to a row's.
         return Section {
+        } header: {
+            Text(title)
+        } footer: {
             TrackpadCards(attached: attached.trackpads)
+                .font(.body)
+                .foregroundStyle(.primary)
                 // A container, not an element: as an element the grid has no description, which the
                 // audit flags.
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(title)
-        } header: {
-            Text(title)
         }
     }
 }

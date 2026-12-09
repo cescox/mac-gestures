@@ -15,6 +15,16 @@ import Testing
         #expect(abs(closes.timeIntervalSince(starts) - Pad.Dot.Light.dim / 2) < 1e-6)
     }
 
+    /// A dot that lands guarded is grey from its first frame, never the accent fading out.
+    @Test func aDotIsBornWithTheLightItHasNow() {
+        let now = Date()
+
+        #expect(!Pad.Dot.Light.out.isOn(at: now))
+        #expect(Pad.Dot.Light.on.isOn(at: now))
+        #expect(Pad.Dot.Light.until(now + 1).isOn(at: now))
+        #expect(!Pad.Dot.Light.until(now).isOn(at: now))
+    }
+
     @Test func aLightHeldStaysOnAtLeastUntilTheEnd() {
         let end = Date()
 

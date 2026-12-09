@@ -33,6 +33,15 @@ extension Pad.Dot {
         static func dimStarts(before closes: Date) -> Date {
             closes.addingTimeInterval(-dim / 2)
         }
+
+        /// Whether the light is on at `now`, before any fade.
+        func isOn(at now: Date) -> Bool {
+            switch self {
+            case .on: true
+            case .out: false
+            case let .until(closes): now < Self.dimStarts(before: closes)
+            }
+        }
     }
 
     /// The dot lit by its light: hands the content whether the light is on now, and puts it out on
@@ -42,11 +51,13 @@ extension Pad.Dot {
         let light: Light
         @ViewBuilder let content: (_ lit: Bool) -> Content
 
-        @State private var lit = true
+        @State private var lit: Bool
 
+        /// Born with the light it has now, so a dot that lands guarded never flashes the accent.
         init(by light: Light, @ViewBuilder content: @escaping (_ lit: Bool) -> Content) {
             self.light = light
             self.content = content
+            _lit = State(initialValue: light.isOn(at: .now))
         }
 
         var body: some View {
