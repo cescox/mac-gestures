@@ -37,6 +37,18 @@
         }
       }
     },
+    "%@ can now keep itself up to date. You can change this at any time in Settings.": {
+      "comment": "The paragraph under \"Keep %@ up to date\", shown once to somebody who set the app up before it could update itself, above the Update Automatically switch, which stays on General in the settings window. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ can now keep itself up to date. You can change this at any time in Settings."
+          }
+        }
+      }
+    },
     "%@ can't see your trackpad": {
       "comment": "Shown while macOS is not allowing the app to watch the trackpad — as the banner across the settings window, and as the heading of onboarding's permission step on any launch but the first. True whether the app has never been allowed or was allowed and then turned off, so it says nothing about what the app can still do. %@ is the app's name.",
       "extractionState": "manual",
@@ -485,6 +497,18 @@
         }
       }
     },
+    "Check for Updates…": {
+      "comment": "Status-bar menu item that checks for a new version of the app now.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check for Updates…"
+          }
+        }
+      }
+    },
     "Choose Actions": {
       "comment": "Default button at the end of onboarding: closes it and opens the settings window on the gesture page where the person chooses what each gesture does.",
       "extractionState": "manual",
@@ -690,7 +714,7 @@
       }
     },
     "Done": {
-      "comment": "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it. Also a button at the end of onboarding, beside Choose Actions, which closes its window.",
+      "comment": "Closes a sheet: Tuning's Advanced sheet, whose changes have already taken effect, and a gesture's sheet, keeping the action chosen in it. Also a button at the end of onboarding, beside Choose Actions, which closes its window. And the default button on onboarding's step about updates, always its last, which keeps the switch as set and closes the window.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -981,6 +1005,18 @@
         }
       }
     },
+    "Keep %@ up to date": {
+      "comment": "Heading of onboarding's step asking whether the app may install its new versions by itself. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keep %@ up to date"
+          }
+        }
+      }
+    },
     "Key": {
       "comment": "Title of the row in a gesture's sheet holding the pop-up of modifier keys.",
       "extractionState": "manual",
@@ -1221,6 +1257,18 @@
         }
       }
     },
+    "Move %@ to Applications to update it": {
+      "comment": "Status-bar menu line under Check for Updates while the app runs from where it was downloaded, or from a disk image, where no update can replace it. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %@ to Applications to update it"
+          }
+        }
+      }
+    },
     "Multiple taps": {
       "comment": "Tuning's switch label, above the Tap speed slider it governs. A noun phrase naming the feature, as macOS titles its own switches, never a verb. Off, every tap acts the moment the fingers lift.",
       "extractionState": "manual"
@@ -1277,6 +1325,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "New Tab"
+          }
+        }
+      }
+    },
+    "New versions install while you're away from your Mac. %@ checks for them on GitHub, and connects to nothing else.": {
+      "comment": "Under the Update Automatically switch, on General and in onboarding: when an update installs, and that GitHub is the only server the app contacts. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New versions install while you're away from your Mac. %@ checks for them on GitHub, and connects to nothing else."
           }
         }
       }
@@ -2633,6 +2693,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Undo"
+          }
+        }
+      }
+    },
+    "Update Automatically": {
+      "comment": "The switch that lets the app install its new versions by itself, on General and in onboarding.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update Automatically"
           }
         }
       }

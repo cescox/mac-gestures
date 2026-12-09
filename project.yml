@@ -16,6 +16,11 @@ options:
 packages:
   Engine:
     path: .
+  # The updater. Every build links it: one for the App Store, which updates apps itself, will need a
+  # target without it.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
 
 # Three builds. Debug is for working on the app and Release is what ships. Dogfood is the copy
 # a developer leaves running all day: optimised like Release, with the debug tools still in.
@@ -60,6 +65,7 @@ targetTemplates:
         product: Trackpads
       - package: Engine
         product: Recordings
+      - package: Sparkle
 
 targets:
   App:
@@ -83,6 +89,23 @@ targets:
       properties:
         com.apple.security.temporary-exception.shared-preference.read-only:
           - com.apple.dock
+        # How the sandboxed app reaches the updater's installer, which runs outside the sandbox.
+        com.apple.security.temporary-exception.mach-lookup.global-name:
+          - $(PRODUCT_BUNDLE_IDENTIFIER)-spks
+          - $(PRODUCT_BUNDLE_IDENTIFIER)-spki
+    # The keys the updater reads, which have no build setting. Written by XcodeGen, like the
+    # entitlements, and merged with the generated Info.plist.
+    info:
+      path: App/Info.plist
+      properties:
+        # XcodeGen writes fixed placeholders for these, which would win over the build settings.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SUFeedURL: https://github.com/cescox/mac-gestures/releases/latest/download/appcast.xml
+        # The key every update is signed with, in CI, by the private half kept in its secrets.
+        SUPublicEDKey: mqmAI2gpwpMmz9SO0yOJdIijlIHXJ+X8JeAPSTT3UqY=
+        # A sandboxed app cannot replace itself: an installer outside the sandbox does it.
+        SUEnableInstallerLauncherService: true
     templates:
       - CompilesApp
     # Beside the app's own executable, where `Bundle.url(forAuxiliaryExecutable:)` finds it.
@@ -96,7 +119,8 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.cescox.$(APP_NAME:rfc1034identifier:lower)
         PRODUCT_NAME: $(APP_NAME)
         MARKETING_VERSION: "0.3"
-        CURRENT_PROJECT_VERSION: 1
+        # The build number is the version, so it grows with every release: an updater compares it.
+        CURRENT_PROJECT_VERSION: $(MARKETING_VERSION)
 
         # The icon: App/AppIcon.icon, an Icon Composer document. App/ is a synced folder,
         # so it costs no edit here and this only names it. Xcode composes it for macOS 26
@@ -120,6 +144,9 @@ targets:
         #
         # Read-only, because that is all the row needs: the chosen bundle's name and icon.
         ENABLE_USER_SELECTED_FILES: readonly
+
+        # The updater's one request, for the list of versions on GitHub, and the download.
+        ENABLE_OUTGOING_NETWORK_CONNECTIONS: YES
 
         # The permission process is a program of its own, built by its own target below.
         EXCLUDED_SOURCE_FILE_NAMES: "*/PermissionTool/*"

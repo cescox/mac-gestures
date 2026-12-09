@@ -5,7 +5,9 @@
 #   ./scripts/cask.sh <version> <sha256> <tap>
 #
 # The cask takes the quarantine flag off the installed app: the build is signed but not
-# notarised, so macOS would otherwise refuse to open it.
+# notarised, so macOS would otherwise refuse to open it. The app updates itself, so the cask says
+# so and reads the app's own feed; `brew upgrade` then replaces only a copy older than the cask. The
+# updater's installer runs outside the sandbox and leaves a folder in Caches, which zap removes too.
 
 set -euo pipefail
 
@@ -29,6 +31,12 @@ cask "${TOKEN}" do
   desc "Choose what your trackpad's multi-finger gestures do"
   homepage "https://github.com/${REPO}"
 
+  livecheck do
+    url "https://github.com/${REPO}/releases/latest/download/appcast.xml"
+    strategy :sparkle
+  end
+
+  auto_updates true
   depends_on macos: :sequoia
 
   app "${PRODUCT}.app"
@@ -39,7 +47,10 @@ cask "${TOKEN}" do
 
   uninstall quit: "${BUNDLE_ID}"
 
-  zap trash: "~/Library/Containers/${BUNDLE_ID}"
+  zap trash: [
+    "~/Library/Caches/${BUNDLE_ID}",
+    "~/Library/Containers/${BUNDLE_ID}",
+  ]
 
   caveats <<~EOS
     ${PRODUCT} asks for Accessibility on its first launch (Device Control and Data Access

@@ -73,12 +73,12 @@ final class AccessibilityTests: UITestCase {
         }
     }
 
-    /// Every step of a first launch's onboarding, with the four-finger offer Look up forces. Add
-    /// Action and Choose Actions are never pressed: they would change the installed app's
-    /// preferences.
+    /// Every step of a first launch's onboarding, with the four-finger offer Look up forces and the
+    /// update switch on the last step. Add Action and Choose Actions are never pressed: they would
+    /// change the installed app's preferences.
     func testEveryStepOfOnboardingPassesApplesAudit() throws {
         let app = XCUIApplication.launched(
-            hasFinishedOnboarding: false, refusingAccessibility: true,
+            hasFinishedOnboarding: false, hasAnsweredUpdates: false, refusingAccessibility: true,
             trackpad: [.threeFingerTap: TrackpadKey.on])
         let onboarding = app.windows[OnboardingCopy.window]
         XCTAssertTrue(onboarding.isThere(), "a first launch showed no onboarding")
@@ -105,9 +105,30 @@ final class AccessibilityTests: UITestCase {
         XCTAssertTrue(
             onboarding.buttons[OnboardingCopy.chooseActions].exists,
             "onboarding offers no way into the window")
+        // Open at Login and Update Automatically, counted: a switch's label is not reliably its title.
+        XCTAssertEqual(
+            onboarding.switches.count, 2,
+            "the last step does not ask about updates: \(onboarding.debugDescription)")
         try XCTContext.runActivity(named: "finish step") { _ in
             try app.performAccessibilityAudit(accepting)
         }
+    }
+
+    /// The step about updates, on its own as somebody who set up a version without them meets it.
+    /// Done is never pressed: it would store an answer in the installed app's preferences.
+    func testTheStepAboutUpdatesPassesApplesAudit() throws {
+        let app = XCUIApplication.launched(hasAnsweredUpdates: false)
+        let onboarding = app.windows[OnboardingCopy.window]
+        XCTAssertTrue(
+            onboarding.staticTexts[OnboardingCopy.updatesTitle].isThere(),
+            "an unanswered update choice showed no step")
+        let switches = onboarding.switches
+        XCTAssertEqual(
+            switches.count, 1, "the step has no switch: \(onboarding.debugDescription)")
+        XCTAssertEqual(
+            switches.firstMatch.value.map { "\($0)" }, "1", "the switch is not offered on")
+
+        try app.performAccessibilityAudit(Self.accepting(theSystemsOwn: onboarding))
     }
 
     /// A row macOS is using, and the sheet behind its ⓘ.

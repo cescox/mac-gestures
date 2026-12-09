@@ -77,6 +77,87 @@ import Testing
         #expect(try #require(app.owedOnboarding()).steps == [.welcome, .finish])
     }
 
+    // MARK: - Updates
+
+    /// Somebody who set up a version without updates is asked once, in a step of its own, after
+    /// the permission.
+    @Test(arguments: [
+        (true, [Onboarding.Step.updates]),
+        (false, [.permission, .updates]),
+    ])
+    func anUnansweredUpdateChoiceIsAskedAfterSetUp(allowed: Bool, steps: [Onboarding.Step]) throws {
+        let app = AppParts(allowed: allowed, automaticUpdates: nil)
+        defer { app.remove() }
+        app.finishOnboarding()
+
+        #expect(try #require(app.owedOnboarding()).steps == steps)
+    }
+
+    /// On the last step, beside Open at Login, rather than a step of its own.
+    @Test func aFirstLaunchAsksAboutUpdatesOnTheLastStep() throws {
+        let app = AppParts(allowed: true, automaticUpdates: nil)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+
+        #expect(onboarding.steps == [.welcome, .firstGesture, .finish])
+        #expect(onboarding.isUpdateChoiceOwed)
+    }
+
+    @Test func anAnsweredUpdateChoiceIsNotAskedAgain() throws {
+        let app = AppParts(allowed: true, automaticUpdates: false)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+
+        #expect(!onboarding.isUpdateChoiceOwed)
+        _ = onboarding.finish()
+        #expect(app.updater.isAutomatic == false)
+    }
+
+    @Test(arguments: [true, false])
+    func finishingRecordsTheUpdateChoiceOfferedOn(isOn: Bool) throws {
+        let app = AppParts(allowed: true, automaticUpdates: nil)
+        defer { app.remove() }
+        let onboarding = try #require(app.owedOnboarding())
+        #expect(onboarding.updatesAutomatically)
+
+        onboarding.updatesAutomatically = isOn
+        #expect(app.updater.isAutomatic == nil)
+        _ = onboarding.finish()
+
+        #expect(app.updater.isAutomatic == isOn)
+    }
+
+    @Test(arguments: [true, false])
+    func movingOnRecordsTheUpdateChoiceOfferedOn(isOn: Bool) throws {
+        let app = AppParts(allowed: true, automaticUpdates: nil)
+        defer { app.remove() }
+        app.finishOnboarding()
+        let onboarding = try #require(app.owedOnboarding())
+        #expect(onboarding.updatesAutomatically)
+
+        onboarding.updatesAutomatically = isOn
+        #expect(app.updater.isAutomatic == nil)
+        onboarding.next()
+
+        #expect(app.updater.isAutomatic == isOn)
+        #expect(onboarding.step == nil)
+    }
+
+    @Test func goingBackOrClosingLeavesTheUpdateChoiceOwed() throws {
+        let app = AppParts(allowed: false, automaticUpdates: nil)
+        defer { app.remove() }
+        app.finishOnboarding()
+        let onboarding = try #require(app.owedOnboarding())
+        onboarding.next()
+        #expect(onboarding.step == .updates)
+
+        onboarding.updatesAutomatically = false
+        onboarding.back()
+
+        #expect(app.updates.isChoiceOwed)
+        #expect(try #require(app.owedOnboarding()).steps.last == .updates)
+    }
+
     @Test func onboardingIsOwedUntilItIsFinished() throws {
         let app = AppParts(allowed: false)
         defer { app.remove() }

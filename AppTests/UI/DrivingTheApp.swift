@@ -60,6 +60,7 @@ enum OnboardingCopy {
     /// The last step's heading while macOS has not allowed the app to see the trackpad.
     static let finishTitle = "One thing left"
     static let chooseActions = "Choose Actions"
+    @MainActor static let updatesTitle = "Keep \(UITestCase.appName) up to date"
 }
 
 /// What the app says while macOS does not let it see the trackpad.
@@ -169,10 +170,11 @@ enum DockKey: String, CaseIterable {
 }
 
 extension XCUIApplication {
-    /// The app, launched clean, and by default neither owing onboarding nor refused access: both
-    /// open onboarding uninvited.
+    /// The app, launched clean, and by default neither owing onboarding nor refused access, and
+    /// with automatic updates answered off: each opens onboarding uninvited.
     static func launched(
         hasFinishedOnboarding: Bool = true,
+        hasAnsweredUpdates: Bool = true,
         switchedOn: Bool = true,
         refusingAccessibility: Bool = false,
         trackpad: [TrackpadKey: Int] = [:],
@@ -191,6 +193,9 @@ extension XCUIApplication {
         app.launchArguments += ["-\(TrackpadKey.threeFingerDrag)", plist(false)]
         for key in DockKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(dock[key] ?? false)]
+        }
+        if hasAnsweredUpdates {
+            app.launchArguments += [answeredUpdates, plist(false)]
         }
         for key in bound {
             app.launchArguments += ["-\(key.rawValue)", "<dict><key>kind</key><string>middleClick</string></dict>"]
@@ -303,6 +308,9 @@ extension XCUIApplication {
 
     /// `SettingsStore`'s key for the on/off switch.
     private static var isOn: String { "-isOn" }
+
+    /// Where the updater keeps the answer about automatic updates. A debug build never starts it.
+    private static var answeredUpdates: String { "-SUEnableAutomaticChecks" }
 
     /// The environment variable that starts a debug build from no stored preference.
     private static var cleanLaunch: String { "CLEAN_LAUNCH" }

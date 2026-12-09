@@ -63,8 +63,23 @@ if [ "$NAME" != "-" ]; then
     fi
 fi
 
-# Inside out: the app's signature seals the code it holds, so that is signed first. Beside the
-# executable sit the permission tool and, in Debug, the libraries Xcode splits the code into.
+# Inside out: the app's signature seals the code it holds, so that is signed first.
+#
+# The updater's helpers first, then the updater, each on its own and never with --deep, which would
+# give them the app's sandbox. Hardened like Sparkle's own signatures; Sparkle documents
+# preserving only the downloader's entitlements.
+SPARKLE="${APP}/Contents/Frameworks/Sparkle.framework"
+if [ -d "$SPARKLE" ]; then
+    for code in XPCServices/Installer.xpc Autoupdate Updater.app; do
+        codesign --force --sign "$IDENTITY" --timestamp=none --options runtime "${SPARKLE}/Versions/B/${code}"
+    done
+    codesign --force --sign "$IDENTITY" --timestamp=none --options runtime \
+        --preserve-metadata=entitlements "${SPARKLE}/Versions/B/XPCServices/Downloader.xpc"
+    codesign --force --sign "$IDENTITY" --timestamp=none --options runtime "$SPARKLE"
+fi
+
+# Beside the executable sit the permission tool and, in Debug, the libraries Xcode splits the code
+# into.
 MAIN="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "${APP}/Contents/Info.plist")"
 for code in "${APP}/Contents/MacOS/"*; do
     if [ "$(basename "$code")" = "$MAIN" ]; then continue; fi

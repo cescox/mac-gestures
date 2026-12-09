@@ -3,9 +3,12 @@ import Trackpads
 
 /// General: what the app does, rather than what a tap is.
 ///
-/// Only Debug Logging and Debug Recording are stored; the rest is the system's own fact, read
-/// fresh each time the page is seen, so a copy cannot go stale.
+/// Only Debug Logging and Debug Recording are in the app's settings. Update Automatically is the
+/// updater's to store, and the rest is the system's own fact, read fresh each time the page is
+/// seen, so a copy cannot go stale.
 struct GeneralPage: View {
+    @Environment(Updates.self) private var updates
+
     /// The trackpad list, held here because a view with nothing to draw contributes nothing to a
     /// `Form`, so the cards could not hang their own first reading. SwiftUI may evaluate this
     /// default more than once; the extras are discarded.
@@ -16,6 +19,7 @@ struct GeneralPage: View {
         PageLayout {
             Section {
                 OpenAtLoginSwitch()
+                UpdateAutomaticallySwitch(isOn: Bindable(updates).isAutomatic)
             }
             trackpads
             DebugBox()

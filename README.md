@@ -29,7 +29,7 @@
 </p>
 
 - **Only when you mean it.** A hand resting on the trackpad is never mistaken for a gesture.
-- **Private.** One permission, no internet access, no account.
+- **Private.** One permission, no account, and the only connection is to GitHub, for updates.
 - **At home on your Mac.** It lives in the menu bar, with one window shaped like System Settings, and your Mac's own gestures keep working.
 
 Works with a MacBook's trackpad and with a Magic Trackpad.
@@ -44,7 +44,7 @@ brew trust --tap cescox/tap
 brew install --cask gestures
 ```
 
-Homebrew asks you to trust a tap it does not maintain, hence the second line. The cask also lets macOS open the app without asking first. New versions arrive with `brew upgrade`.
+Homebrew asks you to trust a tap it does not maintain, hence the second line. The cask also lets macOS open the app without asking first. New versions arrive with `brew upgrade`, or by themselves if you let Gestures update itself.
 
 ### As a download
 
@@ -56,7 +56,7 @@ Gestures is not notarised, because that needs a paid Apple developer account, so
 2. In System Settings › Privacy & Security, choose **Open Anyway** next to Gestures.
 3. Choose **Open Anyway** again, and confirm with Touch ID or your password.
 
-The download does not update itself. To hear about new versions, watch this repository's releases on GitHub, or install with Homebrew.
+Gestures updates itself from then on. It asks you first, and installs new versions while you're away from your Mac.
 
 ### Uninstall
 
@@ -65,7 +65,7 @@ Quit Gestures and drag it to the Trash, or run `brew uninstall --cask --zap gest
 ## Privacy
 
 - **One permission.** Accessibility, called Device Control and Data Access from macOS 27. Gestures uses it to see your gestures and to press keys or click for you. It does not read what you type.
-- **No internet.** Gestures cannot connect to anything. There is no account and no server.
+- **One connection.** If you let it, Gestures asks GitHub once a day whether a new version is out, and downloads it from there. It sends nothing about you or your Mac. There is no account and no server of ours.
 - **Sandboxed.** Gestures runs in the App Sandbox and reads the trackpad through Apple's public API: no private framework, no helper in the background, nothing installed outside the app.
 - **Open source.** Every release is built from this repository.
 

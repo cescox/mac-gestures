@@ -62,6 +62,48 @@ import Testing
         #expect(titles[about - 1].isEmpty)
     }
 
+    // MARK: - Updates
+
+    /// Where macOS puts it in an app menu: beside Settings.
+    @Test func checkForUpdatesSitsUnderSettings() throws {
+        let titles = titles(of: filledMenu())
+
+        let settings = try #require(titles.firstIndex(of: "Settings…"))
+
+        #expect(titles[settings + 1] == "Check for Updates…")
+    }
+
+    @Test(arguments: [true, false])
+    func checkForUpdatesIsOnlyOfferedWhileACheckCanStart(canCheck: Bool) throws {
+        let menu = filledMenu(canCheck: canCheck)
+
+        let item = try #require(menu.items.first { $0.title == "Check for Updates…" })
+
+        #expect(item.isEnabled == canCheck)
+    }
+
+    @Test func checkForUpdatesChecks() throws {
+        var updater: UpdaterStandIn?
+        let menu = filledMenu { updater = $0 }
+        let index = try #require(menu.items.firstIndex { $0.title == "Check for Updates…" })
+
+        menu.performActionForItem(at: index)
+
+        #expect(updater?.checks == 1)
+    }
+
+    /// Said where it matters, under the item that would otherwise fail.
+    @Test func anAppThatCannotBeReplacedSaysToMoveIt() throws {
+        let menu = filledMenu(canReplaceApp: false)
+        let titles = titles(of: menu)
+
+        let check = try #require(titles.firstIndex(of: "Check for Updates…"))
+        let line = menu.items[check + 1]
+
+        #expect(line.title == "Move \(Bundle.main.name) to Applications to update it")
+        #expect(!line.isEnabled)
+    }
+
     // MARK: - The debug section
 
     @Test func nothingDebugAppearsWithoutTheDebugTools() {
@@ -109,12 +151,18 @@ import Testing
         debugTools: DebugTools? = nil,
         isRecording: Bool = false,
         isOn: Bool = false,
-        isAllowed: Bool = true
+        isAllowed: Bool = true,
+        canCheck: Bool = true,
+        canReplaceApp: Bool = true,
+        updater: ((UpdaterStandIn) -> Void)? = nil
     ) -> NSMenu {
         let domains = Domains()
         domains.app.defaults.set(isRecording, forKey: "isRecording")
         let app = AppParts(domains: domains, allowed: isAllowed, isOn: isOn, debugTools: debugTools)
         defer { app.remove() }
+        app.updater.canCheck = canCheck
+        app.updater.canReplaceApp = canReplaceApp
+        updater?(app.updater)
         let menu = app.statusMenu
         menu.menuNeedsUpdate(menu)
         return menu

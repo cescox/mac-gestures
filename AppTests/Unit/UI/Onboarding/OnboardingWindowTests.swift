@@ -10,7 +10,7 @@ import Testing
     /// permission and without it.
     @Test(arguments: [false, true])
     func theWindowKeepsOneSizeOnEveryStep(allowed: Bool) async throws {
-        let app = AppParts(allowed: allowed)
+        let app = AppParts(allowed: allowed, automaticUpdates: nil)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
         let shown = OnboardingWindow(onboarding, over: app.assembly, chooseActions: { _ in }) {}
@@ -34,7 +34,7 @@ import Testing
     /// its picture.
     @Test(arguments: [false, true], [Permission.Route.switchOn, .addAndOverride])
     func everyStepFitsTheWindow(allowed: Bool, route: Permission.Route) throws {
-        let app = AppParts(allowed: allowed, route: route)
+        let app = AppParts(allowed: allowed, route: route, automaticUpdates: nil)
         defer { app.remove() }
         let onboarding = try #require(app.owedOnboarding())
         func neededHeight() -> CGFloat {

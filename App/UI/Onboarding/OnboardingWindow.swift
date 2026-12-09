@@ -5,7 +5,7 @@ import SwiftUI
 /// shows. It closes itself when onboarding ends; closed early, onboarding stays owed.
 @MainActor
 final class OnboardingWindow: NSWindowController {
-    static let size = NSSize(width: 520, height: 540)
+    static let size = NSSize(width: 520, height: 600)
 
     private let whenClosed: @MainActor () -> Void
 
@@ -82,6 +82,7 @@ struct ShownStep: View {
         case .permission: PermissionStep(onboarding: onboarding)
         case .firstGesture: FirstGestureStep(onboarding: onboarding)
         case .finish: FinishStep(onboarding: onboarding, chooseActions: chooseActions)
+        case .updates: UpdatesStep(onboarding: onboarding)
         case nil: EmptyView()
         }
     }

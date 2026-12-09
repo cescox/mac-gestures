@@ -11,6 +11,7 @@ final class Onboarding {
         case welcome
         case permission
         case firstGesture
+        case updates
         case finish
     }
 
@@ -18,10 +19,16 @@ final class Onboarding {
     private(set) var step: Step?
     /// Whether onboarding has never been finished on this Mac.
     let isOwed: Bool
+    /// Whether the updates switch is shown, decided at launch like the steps.
+    let isUpdateChoiceOwed: Bool
+    /// Offered on, and stored only once the person moves on from where it is asked, so closing
+    /// early asks again.
+    var updatesAutomatically = true
 
     private let permission: Permission
     private let boundActions: BoundActions
     private let systemOptions: SystemOptions
+    private let updates: Updates
     private let defaults: UserDefaults
     private let bringToFront: @MainActor () -> Void
 
@@ -32,6 +39,7 @@ final class Onboarding {
         isOn: Bool,
         boundActions: BoundActions,
         systemOptions: SystemOptions,
+        updates: Updates,
         defaults: UserDefaults,
         bringToFront: @escaping @MainActor () -> Void
     ) {
@@ -47,13 +55,16 @@ final class Onboarding {
         steps = (isOwed ? [.welcome] : [])
             + (asksPermission ? [.permission] : [])
             + (isOwed && offersFirstGesture ? [.firstGesture] : [])
+            + (!isOwed && updates.isChoiceOwed ? [.updates] : [])
             + (isOwed ? [.finish] : [])
         guard let first = steps.first else { return nil }
         step = first
         self.isOwed = isOwed
+        isUpdateChoiceOwed = updates.isChoiceOwed
         self.permission = permission
         self.boundActions = boundActions
         self.systemOptions = systemOptions
+        self.updates = updates
         self.defaults = defaults
         self.bringToFront = bringToFront
 
@@ -149,6 +160,7 @@ final class Onboarding {
     /// Ends onboarding and records it as finished. Answers the finger count whose page opens next.
     func finish() -> Int {
         defaults.set(true, forKey: Self.finishedKey)
+        recordUpdateChoice()
         step = nil
         return firstGesture?.fingers ?? OfferedGestures.fingerCounts[0]
     }
@@ -161,7 +173,12 @@ final class Onboarding {
         }
         // Not Now and Back are a no for now, to an ask from the menu as much as from here.
         if step == .permission { permission.stopWaiting() }
+        if step == .updates, offset > 0 { recordUpdateChoice() }
         if index < 0 { return }
         step = steps.indices.contains(index) ? steps[index] : nil
+    }
+
+    private func recordUpdateChoice() {
+        if isUpdateChoiceOwed { updates.isAutomatic = updatesAutomatically }
     }
 }

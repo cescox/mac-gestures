@@ -15,6 +15,7 @@ final class Assembly {
     let gestureHistory: GestureHistory
     let boundActions: BoundActions
     let systemOptions: SystemOptions
+    let updates: Updates
 
     private let machine: Machine
     private let actionRunner: ActionRunner
@@ -31,7 +32,7 @@ final class Assembly {
 
     private(set) lazy var statusMenu = StatusMenu(
         listening: listening, permission: permission, settingsStore: settingsStore,
-        debugTools: debugTools,
+        updates: updates, debugTools: debugTools,
         showWindow: { [unowned self] in showWindow() })
 
     init(on machine: Machine) {
@@ -87,6 +88,9 @@ final class Assembly {
             isOn: settingsStore.settings.isOn,
             permission: permission
         )
+        updates = Updates(
+            updater: machine.updater, clock: machine.installClock, secondsIdle: machine.secondsIdle,
+            isInUse: { whole?.hasWindowOpen ?? true })
         whole = self
 
         // Last, because each watch takes the assembly whole. Claimed counts are told to the monitor
@@ -125,6 +129,12 @@ final class Assembly {
         actionRunner.heard(event)
     }
 
+    /// Whether a window of the app is open, the permission's panel included, which an update waits
+    /// to be closed.
+    private var hasWindowOpen: Bool {
+        window != nil || onboardingWindow != nil || permissionPanel?.window?.isVisible == true
+    }
+
     /// Onboarding's window, or the gesture's sheet over it, has the keyboard.
     private var isOnboardingInFront: Bool {
         guard let window = onboardingWindow?.window, let key = NSApp.keyWindow else { return false }
@@ -134,7 +144,7 @@ final class Assembly {
     func owedOnboarding() -> Onboarding? {
         Onboarding(
             permission: permission, isOn: listening.isOn, boundActions: boundActions,
-            systemOptions: systemOptions, defaults: machine.defaults,
+            systemOptions: systemOptions, updates: updates, defaults: machine.defaults,
             bringToFront: machine.bringToFront)
     }
 
@@ -203,6 +213,10 @@ extension Assembly {
         let deadlineClock: Scheduling
         let bringToFront: @MainActor () -> Void
         let posting: Posting
+        let updater: any Updater
+        let installClock: Scheduling
+        /// Seconds since the person last used any input, the trackpad included.
+        let secondsIdle: @MainActor () -> TimeInterval
         let debugTools: DebugTools?
 
         static func live() -> Machine {
@@ -212,8 +226,11 @@ extension Assembly {
             let debugTools: DebugTools? = DebugTools(
                 log: DebugLog(), recording: recording, summary: DebugSummary(),
                 marker: RecordingMarker(marking: recording))
+            // A debug build left installed would be replaced by the release.
+            let updater = SparkleUpdater(starts: false)
             #else
             let debugTools: DebugTools? = nil
+            let updater = SparkleUpdater(starts: true)
             #endif
             let log = debugTools?.log
 
@@ -227,6 +244,13 @@ extension Assembly {
                 deadlineClock: RunLoopClock(),
                 bringToFront: { NSApp.takeTheForeground() },
                 posting: HIDPosting(failed: { log?.report(failed: $0, because: $1) }),
+                updater: updater,
+                installClock: RunLoopClock(),
+                // Any input: `kCGAnyInputEventType`, which Swift does not import by name.
+                secondsIdle: {
+                    CGEventSource.secondsSinceLastEventType(
+                        .combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
+                },
                 debugTools: debugTools)
         }
     }

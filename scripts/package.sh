@@ -45,7 +45,8 @@ xcodebuild -project App.xcodeproj -scheme App -configuration "$CONFIGURATION" \
     -derivedDataPath "$OUT" -destination 'generic/platform=macOS' -quiet build \
     CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
 ./scripts/sign.sh "$SIGNING" "$APP"
-codesign --verify --strict "$APP"
+# Deep, to verify the updater's helpers too; only signing must never be deep.
+codesign --verify --deep --strict "$APP"
 ARCHS="$(lipo -archs "${APP}/Contents/MacOS/${PRODUCT}")"
 if [[ "$ARCHS" != *arm64* || "$ARCHS" != *x86_64* ]]; then
     echo "❌ the app is built for ${ARCHS} only, not for Apple silicon and Intel both"
@@ -62,6 +63,17 @@ if ! codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
     | grep -A2 '"com.apple.security.temporary-exception.shared-preference.read-only"' \
     | grep '"com.apple.dock"' > /dev/null; then
     echo "❌ the Dock's preferences are not readable: App/App.entitlements was lost in signing"
+    exit 1
+fi
+if ! codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
+    | grep -A2 '"com.apple.security.temporary-exception.mach-lookup.global-name"' \
+    | grep -- '-spki"' > /dev/null; then
+    echo "❌ the updater's installer is unreachable from the sandbox: App/App.entitlements was lost in signing"
+    exit 1
+fi
+if ! codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \
+    | grep '"com.apple.security.network.client" => true' > /dev/null; then
+    echo "❌ the app cannot reach GitHub for updates: the network entitlement was lost in signing"
     exit 1
 fi
 if codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -p - \

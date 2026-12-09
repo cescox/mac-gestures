@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Onboarding's last step: where the app lives, whether it opens at login, and the way into the
-/// window, the default since choosing actions comes next. Without the permission it says nothing
-/// works yet. A menu bar app has no Dock icon, so a closed window could read as the app quitting.
+/// Onboarding's last step: where the app lives, whether it opens at login and updates itself, and
+/// the way into the window, the default since choosing actions comes next. Without the permission
+/// it says nothing works yet. A menu bar app has no Dock icon, so a closed window could read as the
+/// app quitting.
 struct FinishStep: View {
     let onboarding: Onboarding
     /// Opens the settings window at the gesture page of this many fingers.
@@ -26,11 +27,17 @@ struct FinishStep: View {
         StepLayout(onboarding: onboarding, title: Self.title(onboarding), message: message) {
             MenuBarPicture(state: onboarding.isAllowed ? .watching : .permissionMissing)
         } content: {
-            // In a box, as System Settings draws a switch.
-            OpenAtLoginSwitch()
-                .toggleStyle(.switch)
-                .padding(12)
-                .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            // In a box, as System Settings draws its switches.
+            VStack(spacing: 10) {
+                OpenAtLoginSwitch()
+                if onboarding.isUpdateChoiceOwed {
+                    Divider()
+                    UpdateAutomaticallySwitch(isOn: Bindable(onboarding).updatesAutomatically)
+                }
+            }
+            .toggleStyle(.switch)
+            .padding(12)
+            .background(.quinary, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         } buttons: {
             Button(Self.done) { _ = onboarding.finish() }
             Button(Self.chooseActionsTitle) { chooseActions(onboarding.finish()) }
