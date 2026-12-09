@@ -126,7 +126,7 @@ extension Thresholds {
 
     static var singles: Self { Self().singles }
 
-    static let shippedPalmGuard = PalmGuard(width: 7)
+    static let shippedPalmGuard = Thresholds().palmGuard!
 
     static let shippedMultiTapInterval = Thresholds().multiTapInterval!
 

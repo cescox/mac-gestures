@@ -7,7 +7,7 @@ import Recognition
 /// reading, held by the snapshot.
 @Suite struct ScoreTests {
     /// Each run's taps all come out at its finger count, every size the run settles stated. Scored
-    /// with the palm guard on, though it ships off: only the palm-brushing run depends on it.
+    /// with the palm guard on: only the palm-brushing runs depend on it.
     @Test(arguments: TapRun.deliberate)
     func aRunsTapsAreTheGestureItsNameSays(_ run: TapRun) throws {
         let concluded = try score(run.recording)
@@ -76,7 +76,9 @@ import Recognition
     /// by timing alone.
     @Test func withTheGuardOffMostBrushesAreAFifthFinger() throws {
         let run = TapRun.deliberate.first { $0.recording == "4-fingers-1-tap-with-a-palm-brushing" }!
-        let taps = try score(run.recording, by: Thresholds()).tapped.map(\.fingers)
+        var off = Thresholds()
+        off.palmGuard = nil
+        let taps = try score(run.recording, by: off).tapped.map(\.fingers)
         let sizes = Dictionary(grouping: taps, by: { $0 }).mapValues(\.count)
 
         #expect(taps.count == run.sizes.values.reduce(0, +))
@@ -308,6 +310,7 @@ import Recognition
         "3-fingers-click-with-a-thumb-resting":
             "the thumb lifts and lands again on its own only after the twentieth press, and the presses heard around it are what the run is for",
         "5-fingers-click-with-a-palm-resting": "the session holds seventeen clean presses",
+        "3-fingers-click-with-a-palm-brushing": "the session holds five presses whose palm lands inside the shipped border",
     ]
 
     /// Each has a contact at the edge beside the fingers, kept out by the guard, so they read
@@ -408,7 +411,7 @@ struct ClickRun: Sendable {
             recording: "3-fingers-click-with-a-thumb-resting", fingers: 3, heard: [3: 34, 2: 1, 1: 2], clicks: 36,
             resting: Position(x: 36, y: 17)
         ),
-        ClickRun(recording: "3-fingers-click-with-a-palm-brushing", fingers: 3, heard: [3: 20], clicks: 20),
+        ClickRun(recording: "3-fingers-click-with-a-palm-brushing", fingers: 3, heard: [3: 5], clicks: 5),
         ClickRun(recording: "4-fingers-click", fingers: 4, heard: [4: 14, 3: 3, 0: 3], clicks: 17),
         ClickRun(recording: "4-fingers-click-in-quick-succession", fingers: 4, heard: [4: 14, 3: 1, 2: 1, 0: 4], clicks: 16),
         ClickRun(recording: "5-fingers-click", fingers: 5, heard: [5: 20], clicks: 20),

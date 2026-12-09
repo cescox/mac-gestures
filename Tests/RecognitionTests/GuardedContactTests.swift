@@ -193,7 +193,7 @@ import Recognition
     @Test func theGuardIsMeasuredFromEachTrackpadsOwnEdges() {
         var recogniser = Recogniser(thresholds: .guarded)
         var stream = Reporting(sizes: [2: Size(millimetresWide: 100, high: 80)])
-        let nearTheNarrowPadsRightEdge = Position(x: 95, y: 40)
+        let nearTheNarrowPadsRightEdge = Position(x: 97, y: 40)
 
         stream.lands(1, 2, at: Position(x: 50, y: 40), on: 1)
         stream.lands(3, at: nearTheNarrowPadsRightEdge, on: 1)

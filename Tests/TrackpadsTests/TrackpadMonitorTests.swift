@@ -123,7 +123,9 @@ private func tap(
     }
 
     @Test func newThresholdsTellTheFilter() {
-        let (monitor, _, _) = watching()
+        var unguardedThresholds = Thresholds()
+        unguardedThresholds.palmGuard = nil
+        let (monitor, _, _) = watching(thresholds: unguardedThresholds)
         let brush = Touch(
             identity: 1, trackpad: 1, point: size.point(of: Position(x: 78, y: 2)), phase: .moved,
             size: size)

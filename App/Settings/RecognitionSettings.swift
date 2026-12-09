@@ -24,11 +24,10 @@ struct RecognitionSettings: Equatable, Sendable {
     var multiTapInterval = shipped.multiTapInterval!
 
     /// *Ignore palm brushes*: whether a contact along the bottom, left or right edge is kept out of
-    /// every tap. Off as shipped: on for everyone, it could take a thumb that lands low.
+    /// every tap.
     var isPalmGuardOn = shipped.palmGuard != nil
     /// *Ignored border*: how far in from those edges the guard reaches, remembered while it is off.
-    /// Leans towards catching the brush, since wrongly counting one runs an action.
-    var palmGuardWidth = Millimetres(7)
+    var palmGuardWidth = shipped.palmGuard!.width
 
     /// The limits in force: every value set here, less the ones whose switch is off.
     var thresholds: Thresholds {

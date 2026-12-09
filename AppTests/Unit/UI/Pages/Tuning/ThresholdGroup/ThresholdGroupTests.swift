@@ -48,14 +48,14 @@ import Testing
         var moved = RecognitionSettings()
         moved.isMultiTapOn = false
         moved.multiTapInterval = 0.475
-        moved.isPalmGuardOn = true
+        moved.isPalmGuardOn = false
         moved.drift = 5
 
         ThresholdGroup.advanced.restoreDefaults(in: &moved)
 
         #expect(!moved.isMultiTapOn)
         #expect(moved.multiTapInterval == 0.475)
-        #expect(moved.isPalmGuardOn)
+        #expect(!moved.isPalmGuardOn)
         #expect(moved.drift == RecognitionSettings().drift)
     }
 
@@ -63,13 +63,13 @@ import Testing
         var moved = RecognitionSettings()
         moved.isMultiTapOn = false
         moved.multiTapInterval = 0.475
-        moved.isPalmGuardOn = true
+        moved.isPalmGuardOn = false
 
         ThresholdGroup.onThePage.restoreDefaults(in: &moved)
 
         #expect(moved.isMultiTapOn)
         #expect(moved.multiTapInterval == RecognitionSettings().multiTapInterval)
-        #expect(!moved.isPalmGuardOn)
+        #expect(moved.isPalmGuardOn)
     }
 
     /// Switching the guard back on returns the guard a person had, not the shipped one.
@@ -101,9 +101,9 @@ import Testing
         #expect(!ThresholdGroup.onThePage.allAreShipped(in: moved))
     }
 
-    @Test func aSwitchedOnGuardIsEnoughToNotBeShipped() {
+    @Test func aSwitchedOffGuardIsEnoughToNotBeShipped() {
         var moved = RecognitionSettings()
-        moved.isPalmGuardOn = true
+        moved.isPalmGuardOn = false
 
         #expect(!ThresholdGroup.onThePage.allAreShipped(in: moved))
         #expect(ThresholdGroup.advanced.allAreShipped(in: moved))

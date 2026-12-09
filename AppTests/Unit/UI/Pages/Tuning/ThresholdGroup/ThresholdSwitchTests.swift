@@ -6,12 +6,12 @@ import Testing
 @Suite struct ThresholdSwitchTests {
     @Test func theSwitchReadsAndWritesThePalmGuard() {
         var settings = RecognitionSettings()
-        #expect(!ThresholdSwitch.palmGuard.isOn(in: settings))
-
-        ThresholdSwitch.palmGuard.set(true, in: &settings)
-
-        #expect(settings.isPalmGuardOn)
         #expect(ThresholdSwitch.palmGuard.isOn(in: settings))
+
+        ThresholdSwitch.palmGuard.set(false, in: &settings)
+
+        #expect(!settings.isPalmGuardOn)
+        #expect(!ThresholdSwitch.palmGuard.isOn(in: settings))
     }
 
     @Test func theSwitchReadsAndWritesMultipleTaps() {

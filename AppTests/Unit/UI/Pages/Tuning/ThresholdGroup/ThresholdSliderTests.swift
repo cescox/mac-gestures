@@ -11,7 +11,7 @@ import Testing
         #expect(ThresholdSlider.tapWindow.displayed(in: shipped) == 250)
         #expect(ThresholdSlider.multiTapInterval.displayed(in: shipped) == 350)
         #expect(ThresholdSlider.drift.displayed(in: shipped) == 3)
-        #expect(ThresholdSlider.palmGuardWidth.displayed(in: shipped) == 7)
+        #expect(ThresholdSlider.palmGuardWidth.displayed(in: shipped) == 4)
     }
 
     /// A value the engine reads and nobody sets belongs to the engine, and one saying what the
@@ -47,12 +47,10 @@ import Testing
 
     @Test func theWidthIsInForceOnlyWhileTheGuardIsOn() {
         var settings = RecognitionSettings()
-        #expect(!ThresholdSlider.palmGuardWidth.isInForce(in: settings))
-
-        settings.isPalmGuardOn = true
         #expect(ThresholdSlider.palmGuardWidth.isInForce(in: settings))
 
         settings.isPalmGuardOn = false
+        #expect(!ThresholdSlider.palmGuardWidth.isInForce(in: settings))
         for threshold in ThresholdSlider.allCases where threshold != .palmGuardWidth {
             #expect(threshold.isInForce(in: settings), "\(threshold)")
         }

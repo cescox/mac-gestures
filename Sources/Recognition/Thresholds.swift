@@ -17,8 +17,9 @@ public struct Thresholds: Sendable, Equatable {
     /// How long a gesture waits for a further tap, or nil with *Multiple taps* off.
     public var multiTapInterval: TimeInterval? = 0.350
 
-    /// Off by default: a width chosen for one hand can silently take another hand's low thumb.
-    public var palmGuard: PalmGuard?
+    /// The border along the bottom and sides that no tap counts, or nil with *Ignore palm brushes*
+    /// off.
+    public var palmGuard: PalmGuard? = PalmGuard(width: 4)
 
     public init() {}
 }
