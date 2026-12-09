@@ -16,6 +16,8 @@ enum ActionIcon: Equatable {
     init?(of action: Action) {
         switch action {
         case let .launch(.app(url)): self = .file(url)
+        case .press(.mediaKey(.volumeUp)): self = .symbol("speaker.wave.3")
+        case .press(.mediaKey(.volumeDown)): self = .symbol("speaker.wave.1")
         case .press(.mediaKey(.mute)): self = .symbol("speaker.slash")
         case .press, .launch(.webAddress), .launch(.shortcut):
             self.init(of: action.kind)

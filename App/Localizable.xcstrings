@@ -2661,6 +2661,30 @@
         }
       }
     },
+    "Volume Down": {
+      "comment": "Action: the volume-down key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume Down"
+          }
+        }
+      }
+    },
+    "Volume Up": {
+      "comment": "Action: the volume-up key.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume Up"
+          }
+        }
+      }
+    },
     "Waiting for you to switch on %@…": {
       "comment": "Replaces the line about macOS's dialog once System Settings has been opened from onboarding, until the app is allowed. The app then comes back to the front by itself. %@ is the app's name.",
       "extractionState": "manual",

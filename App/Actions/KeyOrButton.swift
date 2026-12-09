@@ -62,15 +62,16 @@ enum KeyOrButton: Hashable, Sendable {
     /// A key from the row above the numbers. Not a `KeyCombination`: these travel as system-defined
     /// events carrying an NX type, not keystrokes carrying a keycode.
     enum MediaKey: String, CaseIterable, Hashable, Sendable {
-        case playPause, nextTrack, previousTrack, mute
+        case playPause, nextTrack, previousTrack, volumeUp, volumeDown, mute
 
-        /// The glyph on the key, where macOS draws one. Mute's key carries no symbol of its own.
+        /// The glyph on the key, where macOS draws one. The volume and mute keys carry no symbol of
+        /// their own.
         var symbol: String? {
             switch self {
             case .playPause: "⏯"
             case .nextTrack: "⏭"
             case .previousTrack: "⏮"
-            case .mute: nil
+            case .volumeUp, .volumeDown, .mute: nil
             }
         }
 
@@ -80,6 +81,8 @@ enum KeyOrButton: Hashable, Sendable {
             case .playPause: NX_KEYTYPE_PLAY
             case .nextTrack: NX_KEYTYPE_NEXT
             case .previousTrack: NX_KEYTYPE_PREVIOUS
+            case .volumeUp: NX_KEYTYPE_SOUND_UP
+            case .volumeDown: NX_KEYTYPE_SOUND_DOWN
             case .mute: NX_KEYTYPE_MUTE
             }
         }

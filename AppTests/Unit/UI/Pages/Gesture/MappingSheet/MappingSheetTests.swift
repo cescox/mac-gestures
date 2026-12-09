@@ -49,6 +49,8 @@ import Testing
 
         #expect(try icon("middleClick") == .symbol("computermouse"))
         #expect(try icon(KeyOrButton.MediaKey.mute.rawValue) == .symbol("speaker.slash"))
+        #expect(try icon(KeyOrButton.MediaKey.volumeUp.rawValue) == .symbol("speaker.wave.3"))
+        #expect(try icon(KeyOrButton.MediaKey.volumeDown.rawValue) == .symbol("speaker.wave.1"))
         #expect(try icon(Action.Kind.openURL.rawValue) == .symbol("globe"))
         #expect(try icon(Action.Kind.runShortcut.rawValue) == ActionIcon(of: .launch(.shortcut(name: "Any"))))
         #expect(try icon(Action.Kind.openApp.rawValue) == nil)

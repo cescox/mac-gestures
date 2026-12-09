@@ -28,7 +28,8 @@ extension KeyOrButton.ModifierKey {
 }
 
 extension KeyOrButton.MediaKey {
-    /// What the key is called wherever one is named. ⏯ is a glyph two of the four do not have.
+    /// What the key is called wherever one is named. ⏯ is a glyph the volume and mute keys do not
+    /// have.
     var name: String {
         switch self {
         case .playPause:
@@ -37,6 +38,10 @@ extension KeyOrButton.MediaKey {
             String(localized: "Next Track", comment: "Action: the skip-forward key.")
         case .previousTrack:
             String(localized: "Previous Track", comment: "Action: the skip-back key.")
+        case .volumeUp:
+            String(localized: "Volume Up", comment: "Action: the volume-up key.")
+        case .volumeDown:
+            String(localized: "Volume Down", comment: "Action: the volume-down key.")
         case .mute:
             String(localized: "Mute", comment: "Action: the mute key.")
         }

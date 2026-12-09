@@ -91,6 +91,8 @@ enum OfferedActions {
                 media(.playPause),
                 media(.nextTrack),
                 media(.previousTrack),
+                media(.volumeUp),
+                media(.volumeDown),
                 media(.mute),
             ]),
             Group(title: String(localized: "Screen", comment: "Heading over the whole-screen actions in the action picker."), offers: [
