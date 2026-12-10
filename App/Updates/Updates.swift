@@ -3,7 +3,7 @@ import Foundation
 import Observation
 
 /// How the app keeps itself up to date: one switch, and an update installed while nobody is using
-/// the Mac. Asked once, at onboarding; until then nothing is checked.
+/// the Mac. Asked once, at a first setup; until answered, here or on General, nothing is checked.
 @MainActor
 @Observable
 final class Updates {
@@ -14,6 +14,8 @@ final class Updates {
 
     /// Mirrors the updater's answer, which is not observable.
     private var answer: Bool?
+    /// When the updater last looked for a new version, mirrored for the same reason.
+    private(set) var lastCheck: Date?
     private var waitingInstall: (@MainActor () -> Void)?
 
     /// `secondsIdle` is how long since the person last touched any input; `isInUse` whether a
@@ -28,25 +30,30 @@ final class Updates {
         self.secondsIdle = secondsIdle
         self.isInUse = isInUse
         answer = updater.isAutomatic
+        lastCheck = updater.lastCheck
         updater.whenReady = { [weak self] install in self?.wait(toRun: install) }
+        updater.whenChecked = { [weak self, unowned updater] in
+            self?.lastCheck = updater.lastCheck
+        }
     }
 
     // MARK: - The switch
 
-    /// Whether new versions install themselves. Off until the person answers.
+    /// Whether new versions install themselves. Off until the person answers. Switched off, it
+    /// stops checking; an update already downloaded still installs.
     var isAutomatic: Bool {
         get { answer ?? false }
         set {
             answer = newValue
             updater.isAutomatic = newValue
-            if !newValue { dropWaitingInstall() }
         }
     }
 
-    /// Whether the person has yet to answer, which onboarding asks once.
+    /// Whether the person has yet to answer, which a first setup's last step asks.
     var isChoiceOwed: Bool { answer == nil }
 
-    var canCheck: Bool { updater.canCheck }
+    /// Whether a check can start now, and could install what it finds.
+    var canCheck: Bool { updater.canCheck && updater.canReplaceApp }
 
     func check() {
         updater.check()
@@ -71,13 +78,8 @@ final class Updates {
     private func installIfUnused() {
         guard secondsIdle() >= Self.idleBeforeInstalling, !isInUse() else { return }
         let install = waitingInstall
-        dropWaitingInstall()
-        install?()
-    }
-
-    /// Left to the updater, which still installs on quit.
-    private func dropWaitingInstall() {
         waitingInstall = nil
         clock.cancel()
+        install?()
     }
 }

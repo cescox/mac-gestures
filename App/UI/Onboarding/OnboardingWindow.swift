@@ -82,7 +82,6 @@ struct ShownStep: View {
         case .permission: PermissionStep(onboarding: onboarding)
         case .firstGesture: FirstGestureStep(onboarding: onboarding)
         case .finish: FinishStep(onboarding: onboarding, chooseActions: chooseActions)
-        case .updates: UpdatesStep(onboarding: onboarding)
         case nil: EmptyView()
         }
     }

@@ -83,6 +83,18 @@ import Recognition
         #expect(app.posting.posted == [.press(.middleButton), .release(.middleButton)])
     }
 
+    /// The updater, the idle reading and the clock meet in the assembly, and so does whether a
+    /// window is open; with none open, an update installs once the Mac is idle.
+    @Test func aDownloadedUpdateInstallsOnceTheMacIsIdle() async {
+        let app = AppParts(secondsIdle: Updates.idleBeforeInstalling)
+        defer { app.remove() }
+
+        app.updater.download()
+        await app.installClock.fire()
+
+        #expect(app.updater.installs == 1)
+    }
+
     @Test func aFiredGestureReachesTheDebugToolsToo() {
         var logged: [String] = []
         let summary = DebugSummary()

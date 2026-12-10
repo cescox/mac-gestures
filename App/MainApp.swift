@@ -12,6 +12,24 @@ struct MainApp: App {
     /// would open is the one already up. Qualified, because `Settings` is also this app's own type.
     var body: some Scene {
         SwiftUI.Settings { EmptyView() }
-            .commands { CommandGroup(replacing: .appSettings) {} }
+            .commands {
+                CommandGroup(replacing: .appInfo) {
+                    Button(Self.about) {
+                        // The build number is the version, which the panel would otherwise print
+                        // twice.
+                        NSApp.orderFrontStandardAboutPanel(options: [.version: ""])
+                    }
+                }
+                CommandGroup(replacing: .appSettings) {}
+            }
+    }
+
+    private static var about: String {
+        String(
+            localized: "About \(Bundle.main.name)",
+            comment: """
+                App menu item, there while the window is open, that opens macOS's standard About \
+                window with the app's icon, name and version. %@ is the app's name.
+                """)
     }
 }

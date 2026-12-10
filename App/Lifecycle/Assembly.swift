@@ -32,7 +32,7 @@ final class Assembly {
 
     private(set) lazy var statusMenu = StatusMenu(
         listening: listening, permission: permission, settingsStore: settingsStore,
-        updates: updates, debugTools: debugTools,
+        debugTools: debugTools,
         showWindow: { [unowned self] in showWindow() })
 
     init(on machine: Machine) {

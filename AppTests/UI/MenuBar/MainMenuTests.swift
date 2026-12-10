@@ -28,4 +28,21 @@ final class MainMenuTests: UITestCase {
 
         XCTAssertTrue(app.menuBars.menuBarItems["Edit"].exists, "no Edit menu after the sheet")
     }
+
+    /// The app menu is About's one place, and it is there only while the window is open.
+    func testAboutShowsTheAppsName() throws {
+        let app = XCUIApplication.launched()
+        app.openTheWindow()
+
+        // On macOS 15 Intel the app menu keeps no frame after a reopen, with the app in front.
+        let appMenu = app.menuBars.menuBarItems[UITestCase.appName]
+        guard appMenu.isReady() else {
+            throw XCTSkip("the app menu never took a frame to click")
+        }
+        appMenu.click()
+        app.menuBars.menuItems["About \(UITestCase.appName)"].click()
+
+        // Across the app rather than in `windows`, where CI found no About panel.
+        XCTAssertTrue(app.text(reading: UITestCase.appName).isThere(), "About showed nothing naming the app")
+    }
 }

@@ -11,7 +11,6 @@ final class Onboarding {
         case welcome
         case permission
         case firstGesture
-        case updates
         case finish
     }
 
@@ -21,8 +20,7 @@ final class Onboarding {
     let isOwed: Bool
     /// Whether the updates switch is shown, decided at launch like the steps.
     let isUpdateChoiceOwed: Bool
-    /// Offered on, and stored only once the person moves on from where it is asked, so closing
-    /// early asks again.
+    /// Offered on, and stored only when onboarding finishes, so closing early asks again.
     var updatesAutomatically = true
 
     private let permission: Permission
@@ -55,7 +53,6 @@ final class Onboarding {
         steps = (isOwed ? [.welcome] : [])
             + (asksPermission ? [.permission] : [])
             + (isOwed && offersFirstGesture ? [.firstGesture] : [])
-            + (!isOwed && updates.isChoiceOwed ? [.updates] : [])
             + (isOwed ? [.finish] : [])
         guard let first = steps.first else { return nil }
         step = first
@@ -173,7 +170,6 @@ final class Onboarding {
         }
         // Not Now and Back are a no for now, to an ask from the menu as much as from here.
         if step == .permission { permission.stopWaiting() }
-        if step == .updates, offset > 0 { recordUpdateChoice() }
         if index < 0 { return }
         step = steps.indices.contains(index) ? steps[index] : nil
     }

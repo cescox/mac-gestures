@@ -21,13 +21,4 @@ final class StatusItemTests: UITestCase {
 
         XCTAssertEqual(app.windows.count, 1)
     }
-
-    /// With no Dock icon the app has no app menu, so About lives here.
-    func testAboutShowsTheAppsName() {
-        let app = XCUIApplication.launched()
-        app.chooseInTheStatusMenu(StatusMenuControl.about)
-
-        // Across the app rather than in `windows`, where CI found no About panel.
-        XCTAssertTrue(app.text(reading: UITestCase.appName).isThere(), "About showed nothing naming the app")
-    }
 }

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The switch that lets the app install new versions by itself, on General and in onboarding.
 /// Bound by whoever shows it: General writes it straight away, onboarding once it finishes.
-struct UpdateAutomaticallySwitch: View {
+struct AutomaticUpdatesSwitch: View {
     @Binding var isOn: Bool
 
     var body: some View {
@@ -20,18 +20,13 @@ struct UpdateAutomaticallySwitch: View {
     }
 
     private static let title = String(
-        localized: "Update Automatically",
-        comment: "The switch that lets the app install its new versions by itself, on General and in onboarding.")
+        localized: "Automatic Updates",
+        comment: """
+            The switch that lets the app install its new versions by itself, on General and in \
+            onboarding. Named as macOS names its own, in Software Update.
+            """)
 
-    private static var why: String {
-        String(
-            localized: """
-                New versions install while you're away from your Mac. \(Bundle.main.name) checks \
-                for them on GitHub, and connects to nothing else.
-                """,
-            comment: """
-                Under the Update Automatically switch, on General and in onboarding: when an update \
-                installs, and that GitHub is the only server the app contacts. %@ is the app's name.
-                """)
-    }
+    private static let why = String(
+        localized: "New versions install while you're away from your Mac.",
+        comment: "Under the Automatic Updates switch, on General and in onboarding: when an update installs.")
 }

@@ -3,7 +3,7 @@ import Trackpads
 
 /// General: what the app does, rather than what a tap is.
 ///
-/// Only Debug Logging and Debug Recording are in the app's settings. Update Automatically is the
+/// Only Debug Logging and Debug Recording are in the app's settings. Automatic Updates is the
 /// updater's to store, and the rest is the system's own fact, read fresh each time the page is
 /// seen, so a copy cannot go stale.
 struct GeneralPage: View {
@@ -19,15 +19,23 @@ struct GeneralPage: View {
         PageLayout {
             Section {
                 OpenAtLoginSwitch()
-                UpdateAutomaticallySwitch(isOn: Bindable(updates).isAutomatic)
             }
             trackpads
+            Section {
+                AutomaticUpdatesSwitch(isOn: Bindable(updates).isAutomatic)
+                VersionRow()
+            } header: {
+                Text(
+                    String(
+                        localized: "Updates",
+                        comment: "Heading of General's group with the Automatic Updates switch and the app's version."))
+            }
             DebugBox()
         }
         .onAppearOrActivate { attached.read() }
     }
 
-    /// The attached trackpads, last of what ships because nothing in it can be done.
+    /// The attached trackpads: something to read, not to set.
     private var trackpads: some View {
         // One title for the heading and for the group's VoiceOver name.
         let title = String(

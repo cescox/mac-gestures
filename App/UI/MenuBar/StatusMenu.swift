@@ -8,7 +8,6 @@ import AppKit
 final class StatusMenu: NSMenu, NSMenuDelegate {
     private let listening: Listening
     private let permission: Permission
-    private let updates: Updates
     /// Debug builds only; nil in a release build.
     private let debugTools: DebugTools?
     /// What Settings… does, as a closure so what this type decides is testable without a window.
@@ -22,13 +21,11 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         listening: Listening,
         permission: Permission,
         settingsStore: SettingsStore,
-        updates: Updates,
         debugTools: DebugTools?,
         showWindow: @escaping @MainActor () -> Void
     ) {
         self.listening = listening
         self.permission = permission
-        self.updates = updates
         self.debugTools = debugTools
         self.showWindow = showWindow
         super.init(title: "")
@@ -95,22 +92,11 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         )
         settings.target = self
         items.append(settings)
-        items += updateLines()
 
         // Below the product and above Quit, so the scaffolding is a block on its own.
         items += debugLines(of: debugTools, state: listening.state)
 
-        // The version's only place: with no Dock icon the app has no app menu to hold About.
         items.append(.separator())
-        let about = NSMenuItem(
-            title: String(
-                localized: "About \(Bundle.main.name)",
-                comment: "Status-bar menu item that opens macOS's standard About window, with the app's icon, name and version. %@ is the app's name."),
-            action: #selector(showAbout),
-            keyEquivalent: ""
-        )
-        about.target = self
-        items.append(about)
         items.append(NSMenuItem(
             title: String(
                 localized: "Quit \(Bundle.main.name)",
@@ -123,33 +109,6 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
         // controls; disabling it here would switch off the menu's one working control.
         for item in items where item.action == nil && item.view == nil {
             item.isEnabled = false
-        }
-        return items
-    }
-
-    /// Beside Settings, where macOS puts Check for Updates in an app menu. An app that cannot be
-    /// updated where it is says how to fix it.
-    private func updateLines() -> [NSMenuItem] {
-        let check = NSMenuItem(
-            title: String(
-                localized: "Check for Updates…",
-                comment: "Status-bar menu item that checks for a new version of the app now."),
-            action: #selector(checkForUpdates),
-            keyEquivalent: "")
-        check.target = self
-        check.isEnabled = updates.canCheck
-        var items = [check]
-
-        if updates.needsMoving {
-            items.append(NSMenuItem(
-                title: String(
-                    localized: "Move \(Bundle.main.name) to Applications to update it",
-                    comment: """
-                        Status-bar menu line under Check for Updates while the app runs from where it \
-                        was downloaded, or from a disk image, where no update can replace it. %@ is \
-                        the app's name.
-                        """),
-                action: nil, keyEquivalent: ""))
         }
         return items
     }
@@ -183,15 +142,5 @@ final class StatusMenu: NSMenu, NSMenuDelegate {
     /// The selector's name is the menu item's accessibility identifier, as `openSettings` says.
     @objc private func allow() {
         permission.ask()
-    }
-
-    @objc private func checkForUpdates() {
-        updates.check()
-    }
-
-    /// In front first: an app with no Dock icon is not active while its menu is open.
-    @objc private func showAbout() {
-        NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(nil)
     }
 }

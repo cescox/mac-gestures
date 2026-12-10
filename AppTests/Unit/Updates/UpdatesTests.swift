@@ -37,6 +37,22 @@ import Testing
         #expect(parts.updater.checks == 1)
     }
 
+    /// Mirrored, so General shows a check the moment it ends, scheduled or asked for.
+    @Test func theLastCheckFollowsTheUpdater() {
+        let earlier = Date(timeIntervalSince1970: 1_000)
+        let parts = Parts(lastCheck: earlier)
+        #expect(parts.updates.lastCheck == earlier)
+
+        let now = Date(timeIntervalSince1970: 2_000)
+        parts.updater.finishCheck(at: now)
+
+        #expect(parts.updates.lastCheck == now)
+    }
+
+    @Test func aCheckNeverMadeHasNoDate() {
+        #expect(Parts().updates.lastCheck == nil)
+    }
+
     // MARK: - Installing
 
     @Test func aDownloadedUpdateWaitsUntilNobodyIsUsingTheMac() async {
@@ -67,7 +83,9 @@ import Testing
         #expect(parts.updater.installs == 1)
     }
 
-    @Test func switchingOffDropsAWaitingInstallation() async {
+    /// Sparkle installs what it has downloaded at quit whatever the switch says, and checks nothing
+    /// until then, so waiting for quit would only keep Check Now off for longer.
+    @Test func anUpdateAlreadyDownloadedStillInstallsAfterSwitchingOff() async {
         let parts = Parts()
         parts.updater.download()
         parts.secondsIdle = Updates.idleBeforeInstalling
@@ -75,8 +93,7 @@ import Testing
         parts.updates.isAutomatic = false
         await parts.clock.fire()
 
-        #expect(parts.updater.installs == 0)
-        #expect(parts.clock.seconds == nil)
+        #expect(parts.updater.installs == 1)
     }
 
     // MARK: - Where the app is
@@ -87,6 +104,16 @@ import Testing
         parts.updater.canReplaceApp = canReplace
 
         #expect(parts.updates.needsMoving == !canReplace)
+    }
+
+    /// Sparkle would only answer with the same advice General already shows.
+    @Test(arguments: [(true, true, true), (false, true, false), (true, false, false)])
+    func aCheckStartsOnlyWhereItCanReplaceTheApp(canCheck: Bool, canReplace: Bool, starts: Bool) {
+        let parts = Parts()
+        parts.updater.canCheck = canCheck
+        parts.updater.canReplaceApp = canReplace
+
+        #expect(parts.updates.canCheck == starts)
     }
 }
 
@@ -99,8 +126,9 @@ private final class Parts {
     var isInUse = false
     private(set) var updates: Updates!
 
-    init(isAutomatic: Bool? = true) {
+    init(isAutomatic: Bool? = true, lastCheck: Date? = nil) {
         updater = UpdaterStandIn(isAutomatic: isAutomatic)
+        updater.lastCheck = lastCheck
         updates = Updates(
             updater: updater, clock: clock,
             secondsIdle: { [unowned self] in secondsIdle },

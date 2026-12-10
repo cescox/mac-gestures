@@ -11,6 +11,7 @@ import Foundation
     let permissionSwitch: PermissionSwitch
     let posting = PostingRecorder()
     let deadlines = HandWoundClock()
+    let installClock = HandWoundClock()
     let updater: UpdaterStandIn
 
     var listening: Listening { assembly.listening }
@@ -25,7 +26,8 @@ import Foundation
 
     init(
         domains: Domains = Domains(), allowed: Bool = true, route: Permission.Route = .switchOn,
-        isOn: Bool = true, automaticUpdates: Bool? = false, debugTools: DebugTools? = nil
+        isOn: Bool = true, automaticUpdates: Bool? = false, secondsIdle: TimeInterval = 0,
+        debugTools: DebugTools? = nil
     ) {
         self.domains = domains
         domains.app.defaults.set(isOn, forKey: "isOn")
@@ -44,8 +46,8 @@ import Foundation
             bringToFront: { fronts.value += 1 },
             posting: posting,
             updater: updater,
-            installClock: HandWoundClock(),
-            secondsIdle: { 0 },
+            installClock: installClock,
+            secondsIdle: { secondsIdle },
             debugTools: debugTools))
     }
 

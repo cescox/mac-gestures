@@ -60,7 +60,6 @@ enum OnboardingCopy {
     /// The last step's heading while macOS has not allowed the app to see the trackpad.
     static let finishTitle = "One thing left"
     static let chooseActions = "Choose Actions"
-    @MainActor static let updatesTitle = "Keep \(UITestCase.appName) up to date"
 }
 
 /// What the app says while macOS does not let it see the trackpad.
@@ -132,7 +131,6 @@ enum HeaderControl {
 /// The status menu's items, named for the selector each sends.
 enum StatusMenuControl {
     static let settings = "openSettings"
-    static let about = "showAbout"
 }
 
 /// The keys System Settings writes for the trackpad's gesture options. Passed on every launch,

@@ -32,7 +32,7 @@ struct FinishStep: View {
                 OpenAtLoginSwitch()
                 if onboarding.isUpdateChoiceOwed {
                     Divider()
-                    UpdateAutomaticallySwitch(isOn: Bindable(onboarding).updatesAutomatically)
+                    AutomaticUpdatesSwitch(isOn: Bindable(onboarding).updatesAutomatically)
                 }
             }
             .toggleStyle(.switch)

@@ -1,6 +1,6 @@
 /// Everything a person has chosen, as one value so everything reading a setting reads the same
 /// copy. Open at Login is not a field: `SMAppService` owns it, and a copy could only go stale.
-/// Nor is Update Automatically, which the updater stores.
+/// Nor is Automatic Updates, which the updater stores.
 struct Settings: Equatable, Sendable {
     var recognition = RecognitionSettings()
     var isOn = true

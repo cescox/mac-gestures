@@ -6,6 +6,7 @@ import Sparkle
 @MainActor
 final class SparkleUpdater: NSObject, Updater {
     var whenReady: ((@escaping @MainActor () -> Void) -> Void)?
+    var whenChecked: (@MainActor () -> Void)?
 
     /// Built in `init`, after `self` exists to be its delegate.
     private var controller: SPUStandardUpdaterController!
@@ -40,6 +41,8 @@ final class SparkleUpdater: NSObject, Updater {
         return values?.volumeIsReadOnly != true
     }
 
+    var lastCheck: Date? { updater.lastUpdateCheckDate }
+
     func check() {
         controller.checkForUpdates(nil)
     }
@@ -51,7 +54,15 @@ extension SparkleUpdater: SPUUpdaterDelegate {
         false
     }
 
+    func updater(
+        _ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck,
+        error: (any Error)?
+    ) {
+        whenChecked?()
+    }
+
     /// Taken over, so the update installs once nobody is using the app rather than only at quit.
+    /// Sparkle still installs it at quit, and checks nothing until it is installed.
     func updater(
         _ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
         immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
