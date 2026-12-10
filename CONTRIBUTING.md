@@ -35,6 +35,8 @@ The scripts test a built app rather than building one for the tests, which is ho
 
 Set `MARKETING_VERSION` in `project.yml`, commit it and push it to `main`. That is the whole release: the *CI* workflow builds the zip once with `scripts/package.sh`, signed with the release certificate, tests it on every supported macOS and on an Intel Mac, and only then releases that same zip as `v` followed by the version, tagging the commit. It then points the cask in [cescox/homebrew-tap](https://github.com/cescox/homebrew-tap) at it, installs it from the tap on a Mac, and uninstalls it. A push that leaves the version alone is only tested. Write the release notes on GitHub once it is out. Should the tap or the install fail, re-run that run: the release stays as it is.
 
+The version is [semver](https://semver.org), three numbers: before 1.0, the middle one for new behaviour and the last for a fix. CI refuses to release anything else.
+
 The release certificate is self-signed and lives in the repository's secrets. It must stay the same from release to release: Accessibility is granted to it, and a release signed with another would make everyone grant it again. The same holds for `SPARKLE_ED_KEY`, the private key that signs the update feed, without which a push to `main` fails: the app accepts only updates signed with the key whose public half it carries, so a release signed with another key would never reach anyone.
 
 ## Commits

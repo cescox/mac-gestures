@@ -220,6 +220,9 @@ jobs:
           TAGS="$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
           TAGGED="$(cut -f 1 <<< "$TAGS")"
           if [ -z "$TAGGED" ]; then
+              # Checked only for a new release: the early ones had two numbers.
+              [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+                  || { echo "❌ ${VERSION} is not MAJOR.MINOR.PATCH"; exit 1; }
               echo "new=true" >> "$GITHUB_OUTPUT"
           elif [ "$TAGGED" != "$GITHUB_SHA" ]; then
               echo "${VERSION} is already released"
