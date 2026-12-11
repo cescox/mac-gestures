@@ -94,6 +94,7 @@ jobs:
           path: |
             .build/package/*.zip
             .build/package/*.zip.sha256
+            .build/package/*.md
             .build/package/appcast.xml
             !.build/package/*-dogfood.*
           if-no-files-found: error
@@ -239,7 +240,7 @@ jobs:
         with:
           subject-path: ${{ runner.temp }}/download/*.zip
       # Never a prerelease or a draft: installed copies read the feed of the latest release, which
-      # skips both.
+      # skips both. The page says what the feed's window says.
       - if: steps.version.outputs.new
         env:
           GH_TOKEN: ${{ github.token }}
@@ -247,7 +248,7 @@ jobs:
         run: |
           cd "$RUNNER_TEMP/download"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-              --generate-notes --title "${TAG#v}" *.zip *.zip.sha256 appcast.xml
+              --notes-file *.md --title "${TAG#v}" *.zip *.zip.sha256 appcast.xml
 
   # Should the tap or an install fail, re-running the run's failed jobs retries it: the release stays.
   tap:
