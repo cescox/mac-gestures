@@ -30,17 +30,13 @@ final class MainMenuTests: UITestCase {
     }
 
     /// The app menu is About's one place, and it is there only while the window is open.
-    func testAboutShowsTheAppsName() throws {
+    func testAboutShowsTheAppsName() {
         let app = XCUIApplication.launched()
         app.openTheWindow()
 
-        // On macOS 15 Intel the app menu keeps no frame after a reopen, with the app in front.
-        let appMenu = app.menuBars.menuBarItems[UITestCase.appName]
-        guard appMenu.isReady() else {
-            throw XCTSkip("the app menu never took a frame to click")
-        }
-        appMenu.click()
-        app.menuBars.menuItems["About \(UITestCase.appName)"].click()
+        // Pressed through the item, never by clicking the menu's title: some Macs, macOS 27.3 among
+        // them, give the titles in the menu bar an empty frame while drawing them.
+        app.menuBars.menuBarItems[UITestCase.appName].menuItems["About \(UITestCase.appName)"].click()
 
         // Across the app rather than in `windows`, where CI found no About panel.
         XCTAssertTrue(app.text(reading: UITestCase.appName).isThere(), "About showed nothing naming the app")
