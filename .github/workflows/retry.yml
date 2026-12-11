@@ -1,0 +1,53 @@
+# Runs CI's jobs again when GitHub found no Mac for them: such a job is cancelled before any step,
+# with GitHub's note that no runner was acquired, and says nothing about the code. A job that ran
+# and failed is left red, and so is every job without that note.
+name: Retry
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+# One retry per CI run at a time, should the attempts it starts call this again.
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    if: github.event.workflow_run.conclusion != 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          API="repos/${GITHUB_REPOSITORY}/actions/runs/${RUN}"
+          # A cap, so a long shortage of Macs ends in a red run rather than in retries for hours.
+          while [ "$(gh api "$API" --jq .run_attempt)" -lt 8 ]; do
+              # Waited for here as well, since a run this workflow started may not call it again.
+              while [ "$(gh api "$API" --jq .status)" != completed ]; do sleep 60; done
+              JOBS="$(gh api --paginate "${API}/jobs" --jq '.jobs[]')"
+              if jq -e 'select(.conclusion == "failure")' <<< "$JOBS" > /dev/null; then
+                  echo "a job failed: nothing to retry"
+                  exit 0
+              fi
+              STRANDED=""
+              for id in $(jq -r 'select(.conclusion == "cancelled" and (.runner_name // "") == ""
+                      and (.steps | length) == 0) | .id' <<< "$JOBS"); do
+                  NOTES="$(gh api "repos/${GITHUB_REPOSITORY}/check-runs/${id}/annotations" --jq '.[].message')"
+                  if grep -q 'not acquired' <<< "$NOTES"; then STRANDED="yes"; fi
+              done
+              if [ -z "$STRANDED" ]; then
+                  echo "no job was left without a Mac"
+                  exit 0
+              fi
+              echo "a job never got a Mac: running the run's failed jobs again"
+              gh run rerun "$RUN" --failed --repo "$GITHUB_REPOSITORY"
+              sleep 60
+          done
+          echo "eight attempts and still no Mac: leaving the run as it is"
