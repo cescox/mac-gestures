@@ -1,6 +1,8 @@
-# Builds the app once and tests that build on every Mac it supports. A push to main whose version
-# has no release yet then releases that very zip and puts it in the Homebrew tap.
+# Builds the app once and tests that build. A new version is tested on every Mac it supports, and
+# pushed to main releases that very zip and puts it in the Homebrew tap; anything else is tested on
+# macOS 27 alone, so it asks GitHub for far fewer Macs.
 #
+#   version      which of the two this run is, and the Macs it is tested on
 #   build        the download and a Dogfood build of the same commit, on one Xcode. Dogfood is
 #                the Release build with the debug tools left in, which a developer runs every day
 #                and the UI suite needs for the hooks only a debug build has
@@ -39,6 +41,60 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # The version in project.yml is what asks for a release: one with no tag yet is new. A run asked
+  # for by hand is tested on every Mac too.
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      new: ${{ steps.version.outputs.new }}
+      xcodes: ${{ steps.macs.outputs.xcodes }}
+      macs: ${{ steps.macs.outputs.macs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A version already released from this very commit is a re-run: the tap is updated again.
+      - id: version
+        run: |
+          VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"*\([^"]*\)"*/\1/p' project.yml)"
+          [ -n "$VERSION" ] || { echo "❌ no MARKETING_VERSION in project.yml"; exit 1; }
+          # Apart from the cut, so a failed read stops the job rather than reading as no tag.
+          TAGS="$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
+          TAGGED="$(cut -f 1 <<< "$TAGS")"
+          if [ -z "$TAGGED" ]; then
+              # Checked only for a new release: the early ones had two numbers.
+              [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+                  || { echo "❌ ${VERSION} is not MAJOR.MINOR.PATCH"; exit 1; }
+              echo "new=true" >> "$GITHUB_OUTPUT"
+          elif [ "$TAGGED" != "$GITHUB_SHA" ]; then
+              echo "${VERSION} is already released"
+              exit 0
+          fi
+          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
+      # Each Mac with the Xcode its tests are compiled with. Compiled tests run on another Mac only
+      # under the Xcode that compiled them, and none runs on every Mac: macOS 15 has 26.3 at most,
+      # and 27 needs 27.
+      - id: macs
+        env:
+          NEW: ${{ steps.version.outputs.new }}
+          XCODES: >-
+            [{"xcode": "26.3", "runner": "macos-26"},
+             {"xcode": "27.2", "runner": "xcode-27"}]
+          MACS: >-
+            [{"mac": "macOS 15", "runner": "macos-15", "xcode": "26.3"},
+             {"mac": "macOS 15 Intel", "runner": "macos-15-intel", "xcode": "26.3"},
+             {"mac": "macOS 26", "runner": "macos-26", "xcode": "26.3"},
+             {"mac": "macOS 27", "runner": "xcode-27", "xcode": "27.2"}]
+        run: |
+          if [ -z "$NEW" ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+              MACS="$(jq '[.[] | select(.mac == "macOS 27")]' <<< "$MACS")"
+          fi
+          echo "macs=$(jq -c . <<< "$MACS")" >> "$GITHUB_OUTPUT"
+          echo "xcodes=$(jq -c --argjson macs "$MACS" \
+              '[.[] | select(.xcode as $x | $macs | any(.xcode == $x))]' <<< "$XCODES")" >> "$GITHUB_OUTPUT"
+
   build:
     runs-on: xcode-27
     timeout-minutes: 15
@@ -107,14 +163,12 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Beside the app, not after it. Compiled tests run on another Mac only under the Xcode that
-  # compiled them, and none runs on every Mac below: macOS 15 has 26.3 at most, and 27 needs 27.
+  # Beside the app, not after it, once for each Xcode the Macs this run tests on need.
   build-tests:
+    needs: version
     strategy:
       matrix:
-        include:
-          - { xcode: '26.3', runner: macos-26 }
-          - { xcode: '27.2', runner: xcode-27 }
+        include: ${{ fromJSON(needs.version.outputs.xcodes) }}
     name: build-tests (Xcode ${{ matrix.xcode }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
@@ -137,16 +191,11 @@ jobs:
           if-no-files-found: error
 
   test:
-    needs: [build, build-tests]
+    needs: [version, build, build-tests]
     strategy:
       fail-fast: false
       matrix:
-        # Each with the Xcode its tests were compiled with.
-        include:
-          - { mac: macOS 15, runner: macos-15, xcode: '26.3' }
-          - { mac: macOS 15 Intel, runner: macos-15-intel, xcode: '26.3' }
-          - { mac: macOS 26, runner: macos-26, xcode: '26.3' }
-          - { mac: macOS 27, runner: xcode-27, xcode: '27.2' }
+        include: ${{ fromJSON(needs.version.outputs.macs) }}
     name: test (${{ matrix.mac }})
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
@@ -194,11 +243,10 @@ jobs:
         with:
           name: test-${{ matrix.runner }}
 
-  # The version in project.yml is what asks for a release: a push that leaves it alone is only
-  # tested. The tag is created with the release, on this commit.
+  # The tag is created with the release, on this commit.
   release:
-    if: github.event_name == 'push'
-    needs: test
+    if: github.event_name == 'push' && needs.version.outputs.tag != ''
+    needs: [version, test]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Attestations prove the zip was built by this workflow from this commit.
@@ -207,44 +255,23 @@ jobs:
       id-token: write
       attestations: write
     outputs:
-      tag: ${{ steps.version.outputs.tag }}
+      tag: ${{ needs.version.outputs.tag }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # A version already released from this very commit is a re-run: the tap is updated again.
-      - id: version
-        run: |
-          VERSION="$(sed -n 's/^ *MARKETING_VERSION: *"*\([^"]*\)"*/\1/p' project.yml)"
-          [ -n "$VERSION" ] || { echo "❌ no MARKETING_VERSION in project.yml"; exit 1; }
-          # Apart from the cut, so a failed read stops the job rather than reading as no tag.
-          TAGS="$(git ls-remote --tags origin "refs/tags/v${VERSION}")"
-          TAGGED="$(cut -f 1 <<< "$TAGS")"
-          if [ -z "$TAGGED" ]; then
-              # Checked only for a new release: the early ones had two numbers.
-              [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
-                  || { echo "❌ ${VERSION} is not MAJOR.MINOR.PATCH"; exit 1; }
-              echo "new=true" >> "$GITHUB_OUTPUT"
-          elif [ "$TAGGED" != "$GITHUB_SHA" ]; then
-              echo "${VERSION} is already released"
-              exit 0
-          fi
-          echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
-      - if: steps.version.outputs.new
+      - if: needs.version.outputs.new
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: download
           path: ${{ runner.temp }}/download
-      - if: steps.version.outputs.new
+      - if: needs.version.outputs.new
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: ${{ runner.temp }}/download/*.zip
       # Never a prerelease or a draft: installed copies read the feed of the latest release, which
       # skips both. The page says what the feed's window says.
-      - if: steps.version.outputs.new
+      - if: needs.version.outputs.new
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.version.outputs.tag }}
+          TAG: ${{ needs.version.outputs.tag }}
         run: |
           cd "$RUNNER_TEMP/download"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
