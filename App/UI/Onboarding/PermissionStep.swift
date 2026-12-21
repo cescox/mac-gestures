@@ -17,11 +17,11 @@ struct PermissionStep: View {
             message: permission.answer == .chosenAppsOnly ? Self.chosenAppsMessage : Self.message
         ) {
             switch permission.route {
-            case .switchOn: SettingsRow(isOn: permission.isAllowed)
+            case .switchOn: SystemSettingsRow(isOn: permission.isAllowed)
             // Where the way goes wrong: macOS's default limits the app to chosen apps, after which
             // removing it is what comes first.
             case .addAndOverride:
-                SettingsCloseUp(of: permission.answer == .chosenAppsOnly ? .remove : .override)
+                SystemSettingsCloseUp(of: permission.answer == .chosenAppsOnly ? .remove : .override)
                     .frame(width: 460)
             }
         } content: {
@@ -114,7 +114,7 @@ struct PermissionStep: View {
 
 /// The one thing to find in System Settings: the app's row, its switch turning on under a pointer.
 /// Nothing of the pane around it, which every macOS draws and names differently.
-private struct SettingsRow: View {
+private struct SystemSettingsRow: View {
     let isOn: Bool
 
     @State private var isDemonstratingOn = false

@@ -107,7 +107,7 @@ final class EntryPopUp: NSPopUpButton {
         select(item)
 
         let title = entry.map(Self.answer) ?? prompt.map { ActionPicker.Entry(id: id, name: $0, keycap: nil) }
-        shown.attributedTitle = title.map { $0.label(under: effectiveAppearance) } ?? NSAttributedString()
+        shown.attributedTitle = title.map { $0.controlTitle(under: effectiveAppearance) } ?? NSAttributedString()
         // The prompt item holds no words until told them here.
         list.items.last?.setAccessibilityLabel(entry == nil ? prompt : nil)
         invalidateIntrinsicContentSize()

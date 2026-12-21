@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A close-up of the part of System Settings where an instruction is followed, the control to press
 /// ringed. Drawn, never controls, and never macOS's warnings: only their buttons.
-struct SettingsCloseUp: View {
+struct SystemSettingsCloseUp: View {
     private let instruction: PermissionInstruction
     @Environment(\.colorScheme) private var colorScheme
 

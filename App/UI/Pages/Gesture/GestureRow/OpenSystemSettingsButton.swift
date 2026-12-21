@@ -5,7 +5,7 @@ import SwiftUI
 ///
 /// Named for the window it arrives at, as System Settings titles it; a tab is not in the window's
 /// title, so the steps beside the button name it.
-struct OpenSettingsButton: View {
+struct OpenSystemSettingsButton: View {
     let location: SystemSettings.Location
 
     var body: some View {

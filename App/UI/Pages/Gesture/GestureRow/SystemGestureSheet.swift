@@ -42,7 +42,7 @@ struct SystemGestureSheet: View {
         } buttons: {
             Spacer()
             Button(Self.notNow) { dismiss() }
-            OpenSettingsButton(location: copy.location)
+            OpenSystemSettingsButton(location: copy.location)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }

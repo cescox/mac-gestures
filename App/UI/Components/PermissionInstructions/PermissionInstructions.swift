@@ -35,7 +35,7 @@ struct PermissionInstructions: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             if isOpen {
-                SettingsCloseUp(of: instruction)
+                SystemSettingsCloseUp(of: instruction)
                 caption(instruction)
                     .font(.callout)
                     .foregroundStyle(.secondary)

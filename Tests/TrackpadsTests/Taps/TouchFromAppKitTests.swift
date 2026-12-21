@@ -7,7 +7,7 @@ import Recognition
 
 /// What a touch from AppKit becomes in the stream's words. A whole `NSTouch` cannot be made outside
 /// AppKit, so its two conversions are pinned on their own.
-@Suite struct TouchNSTouchTests {
+@Suite struct TouchFromAppKitTests {
     @Test(arguments: [
         (NSTouch.Phase.began, Touch.Phase.began),
         (.moved, .moved),

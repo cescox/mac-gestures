@@ -4,18 +4,18 @@ import Testing
 @MainActor @Suite struct EntryTitlesTests {
     @Test func anEntryWithNoCombinationDrawsOnlyItsName() {
         let mute = PickerFixture.groups[1].entries[0]
-        #expect(mute.label(under: PickerFixture.aqua).string == "Mute")
+        #expect(mute.controlTitle(under: PickerFixture.aqua).string == "Mute")
     }
 
     @Test func anEntryWithACombinationDrawsOneKeycap() {
         let copy = PickerFixture.groups[0].entries[0]
-        let label = copy.label(under: PickerFixture.aqua)
+        let title = copy.controlTitle(under: PickerFixture.aqua)
         var keycaps = 0
-        label.enumerateAttribute(.attachment, in: NSRange(location: 0, length: label.length)) { value, _, _ in
+        title.enumerateAttribute(.attachment, in: NSRange(location: 0, length: title.length)) { value, _, _ in
             if let image = (value as? NSTextAttachment)?.image, image.size.height > 1 { keycaps += 1 }
         }
         #expect(keycaps == 1)
-        #expect(label.string.hasPrefix("Copy"))
+        #expect(title.string.hasPrefix("Copy"))
     }
 
     /// The column is where keycaps end, so an entry needs its name, the gap and its own keycap
@@ -79,8 +79,8 @@ import Testing
     @Test func aKeycapIsColouredForTheAppearanceItWasBuiltUnder() {
         let entry = PickerFixture.groups[0].entries[0]
 
-        let light = entry.label(under: PickerFixture.aqua)
-        let dark = entry.label(under: Self.darkAqua)
+        let light = entry.controlTitle(under: PickerFixture.aqua)
+        let dark = entry.controlTitle(under: Self.darkAqua)
 
         #expect(light.keycapPixels(drawnUnder: Self.darkAqua) == light.keycapPixels(drawnUnder: PickerFixture.aqua))
         #expect(light.keycapPixels(drawnUnder: PickerFixture.aqua) != dark.keycapPixels(drawnUnder: PickerFixture.aqua))

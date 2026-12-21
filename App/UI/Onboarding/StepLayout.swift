@@ -13,7 +13,7 @@ struct StepLayout<Picture: View, Content: View, Buttons: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Stage { picture }
+            PictureBox { picture }
                 // Gives way before the window would grow, which counts the titlebar twice.
                 .frame(minHeight: 200, idealHeight: 260, maxHeight: 260)
                 .layoutPriority(1)
@@ -72,7 +72,7 @@ extension StepLayout where Content == EmptyView {
 }
 
 /// The lit box a step's picture sits in.
-private struct Stage<Picture: View>: View {
+private struct PictureBox<Picture: View>: View {
     @ViewBuilder let picture: Picture
 
     var body: some View {

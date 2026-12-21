@@ -7,7 +7,7 @@ import AppKit
     /// No tab stop: in a control sized to its content it collapses to the default interval, so the
     /// gap would step with the name's length. The keycap is centred on the line, as a pop-up
     /// centres its title by height, or the name would drop as the list opens.
-    func label(under appearance: NSAppearance) -> NSAttributedString {
+    func controlTitle(under appearance: NSAppearance) -> NSAttributedString {
         let attributes: [NSAttributedString.Key: Any] = [.font: Self.nameFont]
         let text = NSMutableAttributedString()
         if let icon, let image = Self.iconImage(icon, ink: .labelColor, under: appearance) {
