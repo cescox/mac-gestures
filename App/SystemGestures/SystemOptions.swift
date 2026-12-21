@@ -16,7 +16,7 @@ final class SystemOptions {
 
     @ObservationIgnored private let trackpad: UserDefaults
     @ObservationIgnored private let dock: UserDefaults
-    @ObservationIgnored private var watches: [Watch] = []
+    @ObservationIgnored private var watches: [DefaultsWatch] = []
 
     init(
         entries: [SystemOption] = SystemOption.allCases,
@@ -30,8 +30,8 @@ final class SystemOptions {
         let switchKeys = Array(Set(entries.compactMap(\.dockSwitch?.key)))
         // Watches before reading: a write landing between the two would be in neither.
         watches = [
-            Watch(self.trackpad, keys: keys) { [weak self] in self?.readValues(keys) },
-            Watch(self.dock, keys: switchKeys) { [weak self] in self?.readSwitches(switchKeys) },
+            DefaultsWatch(self.trackpad, keys: keys) { [weak self] in self?.readValues(keys) },
+            DefaultsWatch(self.dock, keys: switchKeys) { [weak self] in self?.readSwitches(switchKeys) },
         ]
         readValues(keys)
         readSwitches(switchKeys)
@@ -47,11 +47,16 @@ final class SystemOptions {
         return switches[dockSwitch.key] ?? dockSwitch.isOnWhenUnwritten
     }
 
-    /// The other option on the same key and on-value that is on too, or nil.
-    func partner(of option: SystemOption) -> SystemOption? {
-        entries.first {
-            $0 != option && $0.key == option.key && $0.onValue == option.onValue && isOn($0)
+    /// Every option to change so macOS lets go of the gesture: those on that take it, and any on
+    /// that the pane moves with one of them. Each row of System Settings once, though under the
+    /// three-finger choice its four-finger key is on too.
+    func options(freeing gesture: Gesture) -> [SystemOption] {
+        let owners = entries.filter { isOn($0) && $0.takes(gesture) }
+        var rows = Set<SystemOption>()
+        return entries.filter { option in
+            isOn(option) && owners.contains { $0 == option || $0.sharesChoice(with: option) }
         }
+        .filter { rows.insert($0.row).inserted }
     }
 
     /// A suite answers an unheld key from the global domain too; an entry's key must never collide
@@ -74,37 +79,5 @@ final class SystemOptions {
         guard let number = stored as? NSNumber else { return nil }
         return CFGetTypeID(number) == CFBooleanGetTypeID()
             ? .bool(number.boolValue) : .number(number.intValue)
-    }
-
-    /// Told on whatever thread the write happened, so hopped to the main actor.
-    private final class Watch: NSObject {
-        private let defaults: UserDefaults
-        private let keys: [String]
-        private let changed: @Sendable @MainActor () -> Void
-
-        init(
-            _ defaults: UserDefaults, keys: [String],
-            changed: @escaping @Sendable @MainActor () -> Void
-        ) {
-            self.defaults = defaults
-            self.keys = keys
-            self.changed = changed
-            super.init()
-            for key in keys {
-                defaults.addObserver(self, forKeyPath: key, options: [], context: nil)
-            }
-        }
-
-        deinit {
-            for key in keys { defaults.removeObserver(self, forKeyPath: key) }
-        }
-
-        override func observeValue(
-            forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?,
-            context: UnsafeMutableRawPointer?
-        ) {
-            let changed = changed
-            Task { @MainActor in changed() }
-        }
     }
 }

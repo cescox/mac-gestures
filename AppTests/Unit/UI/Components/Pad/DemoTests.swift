@@ -168,6 +168,35 @@ import struct Recognition.Point
         #expect(Self.leavesFirst(down.firstPass(from: released)))
     }
 
+    // MARK: - Middle Drag
+
+    /// Held down once round a circle, which no swipe does, and released where it pressed, so it
+    /// reads as a drag in every direction rather than a swipe that fired.
+    @Test func aDragIsHeldDownOnceRoundAndRingsNothing() {
+        let beats = Self.demo(.move(fingers: 3)).performance
+
+        let travelling = beats.indices.filter { Self.isTravelling(beats[$0]) }
+        #expect(travelling.count == 1)
+        let lap = travelling[0]
+        let before = beats[lap - 1], after = beats[lap + 1]
+
+        #expect(beats.allSatisfy { !$0.strikes })
+        #expect(beats[lap].dots.allSatisfy { $0.pressed && $0.around != nil })
+        #expect(beats[lap].then >= Self.stage.lap)
+        #expect(before.dots.allSatisfy { $0.pressed && $0.route == nil })
+        #expect(before.dots.map(\.at) == beats[lap].dots.map(\.at))
+        #expect(after.dots.map(\.at) == beats[lap].dots.map(\.at))
+        #expect(after.dots.allSatisfy { !$0.pressed })
+        #expect(beats.last?.dots.isEmpty == true)
+    }
+
+    /// Round the resting hand, as a swipe is centred on it, so the circle stays on the glass.
+    @Test func aDragCirclesTheRestingHand() {
+        let lap = Self.demo(.move(fingers: 3)).performance.first { Self.isTravelling($0) }!
+
+        #expect(lap.dots.map { $0.around! } == Self.stage.fingertips)
+    }
+
     @Test func aRestIsALandingWithNothingAfterIt() {
         let rest = Self.demo(nil)
 
@@ -230,7 +259,7 @@ import struct Recognition.Point
     }
 
     private static func isTravelling(_ beat: Demo.Beat) -> Bool {
-        !beat.dots.isEmpty && beat.dots.allSatisfy { $0.from != nil && $0.from != $0.at }
+        !beat.dots.isEmpty && beat.dots.allSatisfy { $0.route != nil }
     }
 
     /// The page's fingers in a row across a pad, with fades no claim here reads.
@@ -238,7 +267,7 @@ import struct Recognition.Point
         Demo.Stage(
             fingertips: (0..<fingers).map { Point(x: 0.2 + 0.15 * Double($0), y: 0.5) },
             reach: Demo.Stage.Reach(across: 0.25, up: 0.35),
-            arrival: 0.1, departure: 0.3, press: 0.25, travel: 0.8)
+            arrival: 0.1, departure: 0.3, press: 0.25, travel: 0.8, lap: 1.6)
     }
 
     private static let stage = stage(fingers: 3)
@@ -249,5 +278,17 @@ import struct Recognition.Point
         Demo(
             performing: gesture, multiTapInterval: multiTapInterval,
             stage: stage(fingers: gesture?.fingers ?? 3))
+    }
+}
+
+private extension Pad.Dot {
+    /// Where a dot travelled in a line from, if it did.
+    var from: Point? {
+        if case let .line(from)? = route { from } else { nil }
+    }
+
+    /// What a dot travelled round, if it did.
+    var around: Point? {
+        if case let .loop(around)? = route { around } else { nil }
     }
 }

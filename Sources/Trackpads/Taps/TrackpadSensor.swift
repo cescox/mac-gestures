@@ -75,6 +75,7 @@ final class TrackpadSensor {
     /// Passes a press or release on, and reads the touches off any other event. Not private, for
     /// tests.
     func handle(_ event: CGEvent) {
+        guard !event.isPostedByTheApp else { return }
         if let press = PressPhase(of: event) {
             if let told = press.told(of: event) { heard(told, Instant(event)) }
             return

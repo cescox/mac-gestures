@@ -40,7 +40,10 @@ extension [GestureEvent] {
     var begun: [Begun] {
         compactMap {
             if case let .began(gesture, stroke, by, _) = $0 {
-                Begun(fingers: gesture.fingers, id: stroke.id, displacement: by)
+                Begun(
+                    fingers: gesture.fingers, id: stroke.id, displacement: by.displacement,
+                    since: by.since
+                )
             } else { nil }
         }
     }

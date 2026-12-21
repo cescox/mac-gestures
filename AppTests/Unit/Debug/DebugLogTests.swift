@@ -199,7 +199,7 @@ import Trackpads
     @Test func aWithheldGestureNamesTheOptionThatHasIt() {
         let (log, lines) = collecting()
 
-        log.report(withheld: Gesture.tap(fingers: 3, count: 2), by: .lookUp, at: 14)
+        log.report(withheld: Gesture.tap(fingers: 3, count: 2), by: .macOS(.lookUp), at: 14)
 
         #expect(lines.count == 1)
         #expect(lines[0].contains("3F×2"))
@@ -280,7 +280,7 @@ import Trackpads
         log.report(.gap, at: 0.2)
         log.reportDeparturesUnwatched()
         log.report([Trackpad]())
-        log.report(withheld: Gesture.tap(fingers: 3, count: 1), by: .lookUp, at: 0)
+        log.report(withheld: Gesture.tap(fingers: 3, count: 1), by: .macOS(.lookUp), at: 0)
         log.report(failed: .shortcut(name: "Morning"), because: "exited with status 1")
 
         #expect(lines.isEmpty)

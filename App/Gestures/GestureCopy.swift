@@ -2,8 +2,8 @@ import Foundation
 import enum Recognition.Direction
 import struct Recognition.Gesture
 
-/// A gesture's copy: its halves — "3 Fingers", and "2 Taps", "Swipe Left" or "Click" — and the
-/// title of each offered finger count, "Three Fingers".
+/// A gesture's copy: its halves — "3 Fingers", and "2 Taps", "Swipe Left", "Click" or "Middle Drag"
+/// — and the title of each offered finger count, "Three Fingers".
 ///
 /// The plural comes from the string catalog, never a `count == 1` test: several languages have more
 /// than two forms. None of it can move into a package target, which does not compile a String
@@ -20,7 +20,7 @@ extension Gesture {
         case .click: Self.click
         case let .tap(count): Self.taps(count)
         case let .swipe(direction): Self.swipe(direction)
-        case .move: fatalError("A move is never offered, so none is named")
+        case .move: Self.middleDrag
         }
     }
 
@@ -96,6 +96,18 @@ extension Gesture {
             title, in what VoiceOver reads for the pad demonstrating it; as the first value in \
             "Remove the action from %1$@ with %2$@?"; and as the second half of "3 Fingers · \
             Click" on Tuning's readout.
+            """
+    )
+
+    /// The moving hand holding the middle button, named for the button it holds.
+    static let middleDrag = String(
+        localized: "Middle Drag",
+        comment: """
+            The gesture of moving the page's number of fingers on the trackpad while the app holds \
+            the middle mouse button down, as a mouse's middle-button drag pans the view in 3D and \
+            design apps. It shows as the title of its switch row on a gesture page, which VoiceOver \
+            reads as well; after the page's title, in what VoiceOver reads for the pad \
+            demonstrating it; and in the Debug Log line for a swipe it holds back.
             """
     )
 

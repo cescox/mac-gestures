@@ -39,9 +39,9 @@ final class WindowTests: UITestCase {
     func testTheSwitchIsDrawnInsideTheWindow() {
         let window = XCUIApplication.launched().openTheWindow()
 
-        XCTAssertEqual(window.switches.count, 1)
+        XCTAssertEqual(window.switches.matching(identifier: OnOffControl.identifier).count, 1)
 
-        let onOff = window.switches.firstMatch.frame
+        let onOff = window.switches[OnOffControl.identifier].frame
         let frame = window.frame
         XCTAssertTrue(
             frame.contains(onOff),
@@ -54,7 +54,7 @@ final class WindowTests: UITestCase {
     /// lands in the installed app's preferences.
     func testTheTwoSwitchesMoveTogether() throws {
         let app = XCUIApplication.launched()
-        let onOff = app.openTheWindow().switches.firstMatch
+        let onOff = app.openTheWindow().switches[OnOffControl.identifier]
 
         onOff.click()
         wait(untilTheSwitch: onOff, reads: 0)
@@ -82,7 +82,7 @@ final class WindowTests: UITestCase {
     /// Switched off, the strip above says why and the readout steps aside rather than repeat it.
     func testSwitchingOffTradesTheReadoutForTheBannerAndBack() {
         let window = XCUIApplication.launched().openTheWindow()
-        let onOff = window.switches.firstMatch
+        let onOff = window.switches[OnOffControl.identifier]
 
         window.row(forPage: RowID.tuning).click()
 

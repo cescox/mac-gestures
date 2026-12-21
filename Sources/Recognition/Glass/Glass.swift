@@ -244,7 +244,7 @@ struct Glass {
             && !thresholds.landedInTheGuard(contacts[index]) && grouped().outlived(contacts[index])
         contacts[index].landedAgain = outlived && !contacts[index].isHidden
             ? Contact.Return(at: now, elsewhere: !contacts[index].isGivenBack(by: sample)) : nil
-        if outlived { contacts[index].measureAgain(from: sample.position) }
+        if outlived { contacts[index].measureAgain(from: sample.position, at: now) }
         contacts[index].state = .down
         return index
     }
@@ -378,7 +378,7 @@ struct Glass {
             && stroke.crossed == nil {
             // By the slide, not `Stroke.displacement`, so a pressed hand crosses when its press
             // slides.
-            guard Contact.slide(of: stroke.contacts).distance > thresholds.drift else { continue }
+            guard Contact.slide(of: stroke.contacts).displacement.distance > thresholds.drift else { continue }
 
             for index in contacts.indices
             where stroke.contacts.contains(where: contacts[index].isSame) {
@@ -399,7 +399,7 @@ struct Glass {
         var crossed: [Stroke] = []
         for hand in Hand.all(among: present(at: now, in: grouping), tapWindow: thresholds.tapWindow)
         where !hand.contacts.contains(where: { $0.handCrossed != nil })
-            && Contact.slide(of: hand.contacts).distance > thresholds.drift {
+            && Contact.slide(of: hand.contacts).displacement.distance > thresholds.drift {
             for index in contacts.indices
             where hand.contacts.contains(where: contacts[index].isSame) {
                 contacts[index].handCrossed = now

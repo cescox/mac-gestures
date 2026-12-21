@@ -77,10 +77,10 @@ targets:
       - path: App
         type: syncedFolder
     # The one exception to the sandbox the app asks for, and it is a read. The Dock keeps the
-    # on/off switch of the Mission Control and App Exposé gestures in its own domain, which
-    # the sandbox does not let an app read; the trackpad's domain, which it does, says only
-    # that one of the two is on. Without this, a swipe down reads as App Exposé's while App
-    # Exposé is off — which is how every Mac ships. It has no build setting, so it goes in an
+    # on/off switch of the Mission Control, App Exposé and Show Desktop gestures in its own
+    # domain, which the sandbox does not let an app read; the trackpad's domain, which it does,
+    # says only that one of a pair is on. Without this, a swipe down reads as App Exposé's while
+    # App Exposé is off — which is how every Mac ships. It has no build setting, so it goes in an
     # entitlements file, which XcodeGen writes from what is listed here — the file is
     # generated, like the project, and not committed. Xcode merges it with the settings below
     # at signing, and `scripts/build.sh` checks that it reached the bundle.

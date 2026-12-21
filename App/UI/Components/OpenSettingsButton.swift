@@ -6,7 +6,7 @@ import SwiftUI
 /// Named for the window it arrives at, as System Settings titles it; a tab is not in the window's
 /// title, so the steps beside the button name it.
 struct OpenSettingsButton: View {
-    let location: SystemOption.Location
+    let location: SystemSettings.Location
 
     var body: some View {
         Button(Self.title(location)) {
@@ -14,7 +14,7 @@ struct OpenSettingsButton: View {
         }
     }
 
-    private static func title(_ location: SystemOption.Location) -> String {
+    private static func title(_ location: SystemSettings.Location) -> String {
         switch location {
         case .pointAndClick, .moreGestures:
             String(
@@ -32,6 +32,15 @@ struct OpenSettingsButton: View {
                     Three Finger Drag is on. "Pointer Control" is the page's title, which must match \
                     System Settings › Accessibility in this language. The ellipsis says another \
                     window follows.
+                    """)
+        case .zoom:
+            String(
+                localized: "Open Zoom Settings…",
+                comment: """
+                    Button that opens System Settings at Accessibility's Zoom, on the sheet behind \
+                    the ⚠︎ on a Middle Drag row while Zoom's scroll gesture is on. "Zoom" is the \
+                    page's title, which must match System Settings › Accessibility in this \
+                    language. The ellipsis says another window follows.
                     """)
         }
     }

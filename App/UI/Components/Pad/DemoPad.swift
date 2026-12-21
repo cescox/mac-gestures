@@ -144,6 +144,6 @@ extension Demo.Stage {
             fingertips: hand.map { Point(x: 0.5 + $0.dx / size.width, y: 0.5 + $0.dy / size.height) },
             reach: Reach(across: reach, up: reach * size.width / size.height),
             arrival: Pad.arrival, departure: Pad.departure, press: Pad.Dot.press,
-            travel: Pad.Travel.duration)
+            travel: Pad.Travel.duration, lap: Pad.Travel.lap)
     }
 }

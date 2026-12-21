@@ -285,7 +285,7 @@ import Testing
         let hand = Self.aSettledTap()
 
         recording.take(.touches([touch(1, on: 1)]), at: 1)
-        recording.take(.began(move, hand, by: Displacement(dx: 4, dy: 0), at: 2))
+        recording.take(.began(move, hand, by: Slide(Displacement(dx: 4, dy: 0), since: 1), at: 2))
         recording.take(.moved(move, hand.id, by: Displacement(dx: 1, dy: 0), at: 3))
         recording.take(.ended(move, hand.id, at: 4))
         recording.flush()

@@ -17,6 +17,7 @@ final class OnOffSwitch: NSSwitch {
         action = #selector(toggle)
         // The name alone, as the status item's icon carries it: nothing to translate.
         setAccessibilityLabel(Bundle.main.name)
+        setAccessibilityIdentifier(Self.identifier)
 
         // Lives as long as the switch: the menu stays open while its switch is used.
         onEveryChange(self) { control in
@@ -25,6 +26,10 @@ final class OnOffSwitch: NSSwitch {
     }
 
     @available(*, unavailable) required init?(coder: NSCoder) { fatalError("not from a nib") }
+
+    /// Spelled here and again in `AppTests/UI`, which links against nothing in the bundle: a page
+    /// can carry switches of its own.
+    static let identifier = "onOff"
 
     @objc private func toggle(_ sender: NSSwitch) {
         settingsStore.settings.isOn = sender.state == .on

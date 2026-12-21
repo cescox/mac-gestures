@@ -98,7 +98,7 @@ import Testing
         let history = history()
         let stroke = Settled.tap(fingers: 3)
 
-        history.heard(.began(.move(fingers: 3), stroke, by: Displacement(dx: 0, dy: 0), at: 0))
+        history.heard(.began(.move(fingers: 3), stroke, by: Slide(Displacement(dx: 0, dy: 0), since: 0), at: 0))
         history.heard(.ended(.move(fingers: 3), stroke.id, at: 0))
 
         #expect(history.total == 0)

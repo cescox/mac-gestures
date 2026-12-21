@@ -94,8 +94,9 @@ public struct Contact: Identifiable, Sendable {
     /// Stamped as the contact leaves the glass; false on the glass's own copy.
     public internal(set) var held = false
 
-    /// Its origin, or where it was when its last press went down or came up.
-    var slideOrigin: Position
+    /// Its origin and landing, or where and when its last press went down or came up.
+    private(set) var slideOrigin: Position
+    private(set) var slideSince: Instant
 
     /// A literal fixture; nothing checks the fields against each other.
     public init(
@@ -111,14 +112,23 @@ public struct Contact: Identifiable, Sendable {
         state = lifted.map { .lifted(at: $0) } ?? .down
         self.travel = travel
         slideOrigin = origin
+        slideSince = landed
     }
 
     /// What crossings are measured by. Not `travel`, which judges a tap from where it landed.
     var slide: Displacement { position - slideOrigin }
 
     /// At least one.
-    static func slide(of contacts: [Contact]) -> Displacement {
-        Displacement(averaging: contacts.map(\.slide))
+    static func slide(of contacts: [Contact]) -> Slide {
+        Slide(
+            Displacement(averaging: contacts.map(\.slide)),
+            since: contacts.map(\.slideSince).min()!
+        )
+    }
+
+    mutating func startSlide(at now: Instant) {
+        slideOrigin = position
+        slideSince = now
     }
 }
 
@@ -138,9 +148,10 @@ extension Contact {
     }
 
     /// As if it had landed there; its landing stays.
-    mutating func measureAgain(from position: Position) {
+    mutating func measureAgain(from position: Position, at now: Instant) {
         origin = position
         slideOrigin = position
+        slideSince = now
         travel = 0
     }
 

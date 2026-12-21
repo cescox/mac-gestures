@@ -13,7 +13,7 @@ public enum GestureEvent: Sendable {
     case fired(Gesture, at: Instant)
 
     /// Carries the slide already made. Exactly one `ended` answers it, named by the stroke's id.
-    case began(Gesture, Stroke, by: Displacement, at: Instant)
+    case began(Gesture, Stroke, by: Slide, at: Instant)
 
     /// A report with a finger gone moves nothing, so a dropout costs a step rather than a jump.
     case moved(Gesture, Stroke.ID, by: Displacement, at: Instant)

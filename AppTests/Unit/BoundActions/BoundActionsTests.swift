@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import enum Recognition.Direction
 import struct Recognition.Gesture
+import struct Trackpads.Claims
 
 @MainActor
 @Suite struct BoundActionsTests {
@@ -13,6 +14,7 @@ import struct Recognition.Gesture
         #expect(BoundActions.key(for: Gesture.swipe(fingers: 3, .left)) == "action.global.3F.swipe.left")
         #expect(BoundActions.key(for: Gesture.swipe(fingers: 4, .up)) == "action.global.4F.swipe.up")
         #expect(BoundActions.key(for: Gesture.click(fingers: 5)) == "action.global.5F.click")
+        #expect(BoundActions.key(for: Gesture.move(fingers: 4)) == "action.global.4F.move")
     }
 
     @Test(arguments: [3, 4, 5])
@@ -62,7 +64,7 @@ import struct Recognition.Gesture
         let store = domains.boundActions()
         store[Self.gesture] = .middleClick
 
-        #expect(store.status(of: Self.gesture) == .withheld(by: .lookUp))
+        #expect(store.status(of: Self.gesture) == .withheld(by: .macOS(.lookUp)))
         #expect(store[Self.gesture] == .middleClick)
     }
 
@@ -91,6 +93,107 @@ import struct Recognition.Gesture
         store[Self.gesture] = .middleClick
 
         #expect(store.status(of: Self.gesture) == .hidden)
+    }
+
+    // MARK: - Middle Drag
+
+    @Test(arguments: [3, 4, 5])
+    func middleDragIsStoredAndReadBackUnchanged(fingers: Int) {
+        let domains = Domains()
+        defer { domains.remove() }
+        let move = Gesture.move(fingers: fingers)
+
+        domains.boundActions()[move] = .middleClick
+
+        #expect(domains.boundActions()[move] == .middleClick)
+        #expect(domains.boundActions().status(of: move) == .running(.middleClick))
+        #expect(domains.app.stored.keys.contains("action.global.\(fingers)F.move"))
+    }
+
+    /// A moving hand cannot be both: the swipes keep their actions for when it is turned off.
+    @Test func middleDragTakesItsCountsSwipesAndNothingElse() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.boundActions()
+        let others: [Gesture] = [
+            .tap(fingers: 4, count: 1), .click(fingers: 4), .swipe(fingers: 3, .left),
+            .swipe(fingers: 5, .up),
+        ]
+        for gesture in others { store[gesture] = .middleClick }
+        store[.swipe(fingers: 4, .left)] = .middleClick
+
+        store[.move(fingers: 4)] = .middleClick
+
+        #expect(store.status(of: .swipe(fingers: 4, .left)) == .withheld(by: .middleDrag))
+        #expect(store[.swipe(fingers: 4, .left)] == .middleClick)
+        for gesture in others { #expect(store.status(of: gesture) == .running(.middleClick)) }
+
+        store[.move(fingers: 4)] = nil
+        #expect(store.status(of: .swipe(fingers: 4, .left)) == .running(.middleClick))
+    }
+
+    /// A row says who has its gesture whether or not anything is bound to it.
+    @Test func aSwipeRowSaysMiddleDragHasItBoundOrNot() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.boundActions()
+        store[.move(fingers: 4)] = .middleClick
+
+        #expect(store.owner(of: .swipe(fingers: 4, .left)) == .middleDrag)
+        #expect(store.owner(of: .swipe(fingers: 3, .left)) == nil)
+        #expect(store.owner(of: .move(fingers: 4)) == nil)
+        #expect(store.owner(of: .click(fingers: 4)) == nil)
+    }
+
+    /// One macOS swipe of the count takes the whole moving hand, which then takes no swipe: the
+    /// swipes macOS leaves free run.
+    @Test func middleDragMacOSHasTakesNoSwipe() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.turnOn(.spacesWithFourFingers)
+        let store = domains.boundActions()
+        store[.move(fingers: 4)] = .middleClick
+        store[.swipe(fingers: 4, .up)] = .middleClick
+
+        #expect(store.owner(of: .move(fingers: 4)) == .macOS(.spacesWithFourFingers))
+        #expect(store.status(of: .move(fingers: 4)) == .withheld(by: .macOS(.spacesWithFourFingers)))
+        #expect(store.owner(of: .swipe(fingers: 4, .up)) == nil)
+        #expect(store.status(of: .swipe(fingers: 4, .up)) == .running(.middleClick))
+    }
+
+    /// macOS's answer comes first, as it is the one the row shows.
+    @Test func aSwipeMacOSHasIsWithheldByMacOSWhileMiddleDragIsOn() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.turnOn(.missionControlWithFourFingers)
+        let store = domains.boundActions()
+        store[.swipe(fingers: 4, .up)] = .middleClick
+        store[.move(fingers: 4)] = .middleClick
+
+        #expect(store.status(of: .swipe(fingers: 4, .up)) == .withheld(by: .macOS(.missionControlWithFourFingers)))
+    }
+
+    @Test func threeFingerDragTakesMiddleDragOnThreeFingers() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.turnOn(.threeFingerDrag)
+        let store = domains.boundActions()
+        store[.move(fingers: 3)] = .middleClick
+
+        #expect(store.status(of: .move(fingers: 3)) == .withheld(by: .macOS(.threeFingerDrag)))
+        #expect(store.claims == Claims())
+    }
+
+    /// Every press of the count is taken, bound or not: at the press nobody knows whether the hand
+    /// will move.
+    @Test func middleDragTakesItsCountsPressesAndScrolls() {
+        let domains = Domains()
+        defer { domains.remove() }
+        let store = domains.boundActions()
+
+        store[.move(fingers: 5)] = .middleClick
+
+        #expect(store.claims == Claims(scrolls: [5], presses: [5]))
     }
 
     // MARK: - What runs

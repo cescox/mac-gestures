@@ -38,7 +38,7 @@ extension SystemOption {
                     GNAME_NAVIGATION.
                     """)
         case .spacesWithThreeFingers, .spacesWithFourFingers:
-            String(
+            SystemSettings.trackpadName("GNAME_DASHBOARD") ?? String(
                 localized: "Swipe between full-screen applications",
                 comment: """
                     The macOS trackpad option that hands three- or four-finger swipes left and \
@@ -65,6 +65,26 @@ extension SystemOption {
                     Exposé, named in the sheet behind a gesture page's note and in the log line \
                     for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures \
                     in this language: the Trackpad extension's string GNAME_APPEXPOSE.
+                    """)
+        case .apps:
+            SystemSettings.trackpadName("GNAME_LAUNCHPAD") ?? String(
+                localized: "Apps",
+                comment: """
+                    The macOS trackpad option that opens Apps on a pinch with thumb and three \
+                    fingers, named in the sheet behind the Five Fingers page's Middle Drag row \
+                    and in the log line for a drag withheld for it. Must match System Settings › \
+                    Trackpad › More Gestures in this language: the Trackpad extension's string \
+                    GNAME_LAUNCHPAD.
+                    """)
+        case .showDesktop:
+            String(
+                localized: "Show Desktop",
+                comment: """
+                    The macOS trackpad option that shows the desktop on a spread with thumb and \
+                    three fingers, named in the sheet behind the Five Fingers page's Middle Drag \
+                    row and in the log line for a drag withheld for it. Must match System \
+                    Settings › Trackpad › More Gestures in this language: the Trackpad \
+                    extension's string GNAME_SHOWDESKTOP.
                     """)
         }
     }
@@ -124,44 +144,9 @@ extension SystemOption {
                     extension's string GNAME_APPEXPOSE_V4FINGER.
                     """)
         case .spacesWithThreeFingers, .missionControlWithThreeFingers, .appExposeWithThreeFingers,
-            .spacesWithFourFingers, .missionControlWithFourFingers, .appExposeWithFourFingers:
+            .spacesWithFourFingers, .missionControlWithFourFingers, .appExposeWithFourFingers,
+            .apps, .showDesktop:
             nil
-        }
-    }
-}
-
-extension SystemOption.Location {
-    /// Its name as System Settings spells it.
-    var name: String {
-        switch self {
-        case .pointAndClick:
-            String(
-                localized: "Point & Click",
-                comment: """
-                    The tab of the Trackpad pane that Look up & data detectors sits on, named \
-                    in the sheet behind a gesture page's note, on the path to the setting. \
-                    Must match System Settings › Trackpad in this language: the Trackpad \
-                    extension's string Point & Click.
-                    """)
-        case .moreGestures:
-            String(
-                localized: "More Gestures",
-                comment: """
-                    The tab of the Trackpad pane that the swipe options sit on, named in the \
-                    sheet behind a gesture page's note, on the path to the setting. Must \
-                    match System Settings › Trackpad in this language: the Trackpad \
-                    extension's string More Gestures.
-                    """)
-        case .pointerControl:
-            String(
-                localized: "Pointer Control",
-                comment: """
-                    The page of the Accessibility pane that Three Finger Drag sits under, \
-                    named in the sheet behind the Three Fingers page's Click and swipe rows, \
-                    on the path to the setting. Must match System Settings › Accessibility in \
-                    this language: the Accessibility extension's search term \
-                    AX_FEATURE_POINTERCONTROL.
-                    """)
         }
     }
 }

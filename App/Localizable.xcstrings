@@ -241,6 +241,30 @@
         }
       }
     },
+    "A drag goes in every direction, so it needs every swipe with these fingers, and macOS can take it for a pinch or a spread.": {
+      "comment": "The explanation on the sheet behind the Five Fingers page's Middle Drag row while both a swipe setting and Apps or Show Desktop take five fingers: why each of them takes a drag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A drag goes in every direction, so it needs every swipe with these fingers, and macOS can take it for a pinch or a spread."
+          }
+        }
+      }
+    },
+    "A drag goes in every direction, so it needs every swipe with these fingers.": {
+      "comment": "The explanation on the sheet behind the Middle Drag row while macOS is using its fingers: why one swipe setting is enough to take it, and why every setting listed has to change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A drag goes in every direction, so it needs every swipe with these fingers."
+          }
+        }
+      }
+    },
     "A finger moved %lld mm — too far for a tap": {
       "comment": "Tuning's readout when a tap was refused because one finger moved too far while the hand stayed put (a hand moving together is a swipe), with how far that finger went in millimetres — for example \"A finger moved 18 mm — too far for a tap\". The limit it went past is Finger drift, the slider behind Advanced.",
       "extractionState": "manual"
@@ -421,6 +445,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "App Exposé"
+          }
+        }
+      }
+    },
+    "Apps": {
+      "comment": "The macOS trackpad option that opens Apps on a pinch with thumb and three fingers, named in the sheet behind the Five Fingers page's Middle Drag row and in the log line for a drag withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_LAUNCHPAD.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apps"
           }
         }
       }
@@ -737,6 +773,18 @@
         }
       }
     },
+    "Drags like a mouse's middle button, for 3D and CAD apps.": {
+      "comment": "Help tag of the Middle Drag switch on a gesture page, and what VoiceOver reads as its hint: while on, moving that many fingers holds the middle mouse button down and moves the pointer, which 3D and CAD apps such as Blender and FreeCAD pan and rotate with.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drags like a mouse's middle button, for 3D and CAD apps."
+          }
+        }
+      }
+    },
     "Edit": {
       "comment": "Heading over the clipboard actions in the action picker.",
       "extractionState": "manual",
@@ -762,7 +810,7 @@
       }
     },
     "Far": {
-      "comment": "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe.",
+      "comment": "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe or a drag.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -786,7 +834,7 @@
       }
     },
     "Finger drift": {
-      "comment": "Tuning row label: how far fingers may slide and still be a tap; further is a swipe.",
+      "comment": "Tuning row label: how far fingers may slide and still be a tap; further is a swipe, or a Middle Drag where it is on.",
       "extractionState": "manual"
     },
     "Finger timing": {
@@ -801,6 +849,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Five Fingers"
+          }
+        }
+      }
+    },
+    "Five fingers dragging can look like a pinch or a spread, so macOS takes some drags for one.": {
+      "comment": "The explanation on the sheet behind the Five Fingers page's Middle Drag row while Apps or Show Desktop is on: why a pinch or spread setting takes a drag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Five fingers dragging can look like a pinch or a spread, so macOS takes some drags for one."
           }
         }
       }
@@ -1149,14 +1209,14 @@
         }
       }
     },
-    "Less than this is a tap, more is a swipe.": {
-      "comment": "Tuning caption under Finger drift, behind Advanced: the one distance that ends a tap's allowance and starts a swipe.",
+    "Less than this is a tap, more is a swipe or a drag.": {
+      "comment": "Tuning caption under Finger drift, behind Advanced: the one distance that ends a tap's allowance and starts a swipe, or a Middle Drag on a page where it is on.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Less than this is a tap, more is a swipe."
+            "value": "Less than this is a tap, more is a swipe or a drag."
           }
         }
       }
@@ -1221,6 +1281,42 @@
         }
       }
     },
+    "Middle Drag": {
+      "comment": "The gesture of moving the page's number of fingers on the trackpad while the app holds the middle mouse button down, as a mouse's middle-button drag pans the view in 3D and design apps. It shows as the title of its switch row on a gesture page, which VoiceOver reads as well; after the page's title, in what VoiceOver reads for the pad demonstrating it; and in the Debug Log line for a swipe it holds back.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middle Drag"
+          }
+        }
+      }
+    },
+    "Middle Drag is using this swipe": {
+      "comment": "Heading of the sheet behind the ⓘ on a swipe row while Middle Drag is on for that page's finger count; the row itself names the direction and the page the count.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middle Drag is using this swipe"
+          }
+        }
+      }
+    },
+    "Middle Drag stays on and works again once macOS no longer uses these fingers.": {
+      "comment": "The last line of the sheet behind the Middle Drag row while it was turned on before macOS took its fingers: that it is kept and works again once the settings change.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Middle Drag stays on and works again once macOS no longer uses these fingers."
+          }
+        }
+      }
+    },
     "Mission Control": {
       "comment": "The macOS trackpad option that hands three- or four-finger swipes up to Mission Control, named in the sheet behind a gesture page's note and in the log line for a swipe withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_MISSIONCONTROL.",
       "extractionState": "manual",
@@ -1245,6 +1341,18 @@
         }
       }
     },
+    "Modifier key for scroll gesture": {
+      "comment": "A pop-up in System Settings › Accessibility › Zoom, named in the sheet behind the ⚠︎ on a Middle Drag row. Must match System Settings in this language: the Accessibility extension's string zoom.scrollGestureSelectModifier.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier key for scroll gesture"
+          }
+        }
+      }
+    },
     "More Gestures": {
       "comment": "The tab of the Trackpad pane that the swipe options sit on, named in the sheet behind a gesture page's note, on the path to the setting. Must match System Settings › Trackpad in this language: the Trackpad extension's string More Gestures.",
       "extractionState": "manual",
@@ -1258,7 +1366,7 @@
       }
     },
     "More Info…": {
-      "comment": "Help tag of a gesture row while a macOS setting has that gesture. Clicking the row opens the sheet saying which setting has it and what to set it to; the ellipsis says another window follows.",
+      "comment": "Help tag of a gesture row while a macOS setting or Middle Drag has that gesture. Clicking the row opens the sheet saying what has it and what to do; the ellipsis says another window follows.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1306,7 +1414,7 @@
       "extractionState": "manual"
     },
     "Near": {
-      "comment": "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe.",
+      "comment": "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe or a drag.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1390,7 +1498,7 @@
       }
     },
     "Not Now": {
-      "comment": "Button that declines an offer without changing anything: on the sheet saying which macOS setting has a gesture; on onboarding's permission step, which moves on without the permission (the menu bar icon goes on offering it); and on onboarding's first-gesture step, which moves on without adding an action. Named as macOS names it in its own prompts.",
+      "comment": "Button that declines an offer without changing anything: on the sheet saying which macOS setting has a gesture, and on the one saying Middle Drag is using a swipe, which leaves Middle Drag on; on onboarding's permission step, which moves on without the permission (the menu bar icon goes on offering it); and on onboarding's first-gesture step, which moves on without adding an action. Named as macOS names it in its own prompts.",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1509,6 +1617,18 @@
         }
       }
     },
+    "Open System Settings › Accessibility › **%@**.": {
+      "comment": "The first step on the sheet behind the ⚠︎ on a Middle Drag row: where the setting is. The value is \"Zoom\", the page of the Accessibility pane it sits under; the separators are yours. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings › Accessibility › **%@**."
+          }
+        }
+      }
+    },
     "Open System Settings › Trackpad › **%@**.": {
       "comment": "The first step on the sheet: where the setting is. The value is the tab of the Trackpad pane — \"Point & Click\" or \"More Gestures\" — as System Settings spells it; the separators are yours. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
       "extractionState": "manual",
@@ -1541,6 +1661,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open URL…"
+          }
+        }
+      }
+    },
+    "Open Zoom Settings…": {
+      "comment": "Button that opens System Settings at Accessibility's Zoom, on the sheet behind the ⚠︎ on a Middle Drag row while Zoom's scroll gesture is on. \"Zoom\" is the page's title, which must match System Settings › Accessibility in this language. The ellipsis says another window follows.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Zoom Settings…"
           }
         }
       }
@@ -2157,6 +2289,18 @@
         }
       }
     },
+    "Show Desktop": {
+      "comment": "The macOS trackpad option that shows the desktop on a spread with thumb and three fingers, named in the sheet behind the Five Fingers page's Middle Drag row and in the log line for a drag withheld for it. Must match System Settings › Trackpad › More Gestures in this language: the Trackpad extension's string GNAME_SHOWDESKTOP.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show Desktop"
+          }
+        }
+      }
+    },
     "So your gestures keep working after a restart.": {
       "comment": "Under the Open at Login switch, on General and at the end of onboarding: why somebody would want it.",
       "extractionState": "manual",
@@ -2529,6 +2673,30 @@
         }
       }
     },
+    "To drag with %@ held:": {
+      "comment": "Opens the steps on the sheet behind the ⚠︎ on a Middle Drag row. The value is the modifier key's symbol, such as ⌃. Ends in a colon; the numbered steps follow.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To drag with %@ held:"
+          }
+        }
+      }
+    },
+    "To use Middle Drag in %@:": {
+      "comment": "Opens the steps on the sheet behind the Middle Drag row while macOS is using its fingers. Ends in a colon; the numbered steps follow, one per setting to change. %@ is the app's name.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To use Middle Drag in %@:"
+          }
+        }
+      }
+    },
     "To use it in %@:": {
       "comment": "Opens the steps on the sheet headed \"macOS is using this swipe\"; \"it\" is that swipe. Ends in a colon; the numbered steps follow. %@ is the app's name.",
       "extractionState": "manual",
@@ -2625,6 +2793,18 @@
         }
       }
     },
+    "Turn Off Middle Drag": {
+      "comment": "Default button of the sheet behind a swipe row Middle Drag is using: turns Middle Drag off for that finger count, and the sheet goes on to choosing the swipe's action.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Off Middle Drag"
+          }
+        }
+      }
+    },
     "Turn off both “**%1$@**” and “**%2$@**”, or set one of them to four fingers.": {
       "comment": "The second step on the sheet for a three-finger swipe up or down while both Mission Control and App Exposé are on: they share one choice of fingers, so moving one moves the other. The values are the two settings' names. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
       "extractionState": "manual",
@@ -2657,6 +2837,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn off “**%1$@**”, or set it to **%2$@**."
+          }
+        }
+      }
+    },
+    "Turn off “**%1$@**”, or set “**%2$@**” to a key you do not drag with.": {
+      "comment": "The second step on the sheet behind the ⚠︎ on a Middle Drag row. The values are the switch and the pop-up in System Settings › Accessibility › Zoom, named as System Settings spells them. The double asterisks make what is between them bold — what the person has to find in the pane — and stay in every translation.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off “**%1$@**”, or set “**%2$@**” to a key you do not drag with."
           }
         }
       }
@@ -2729,6 +2921,30 @@
           "stringUnit": {
             "state": "translated",
             "value": "Updates"
+          }
+        }
+      }
+    },
+    "Use scroll gesture with modifier keys to zoom": {
+      "comment": "A switch in System Settings › Accessibility › Zoom, named in the sheet behind the ⚠︎ on a Middle Drag row. Must match System Settings in this language: the Accessibility extension's string zoom.useScrollGesture.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use scroll gesture with modifier keys to zoom"
+          }
+        }
+      }
+    },
+    "Used by Middle Drag": {
+      "comment": "In place of a swipe row's action while Middle Drag is on for that page's finger count: moving those fingers drags, so the swipe cannot run. The ⓘ beside it opens the sheet that can turn Middle Drag off.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used by Middle Drag"
           }
         }
       }
@@ -2841,6 +3057,42 @@
         }
       }
     },
+    "While Middle Drag is on, moving five fingers holds the middle mouse button, so this swipe would also run on every drag.": {
+      "comment": "The explanation on the sheet behind a swipe row of the Five Fingers page while Middle Drag is on there: why a swipe bound here would run on every drag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While Middle Drag is on, moving five fingers holds the middle mouse button, so this swipe would also run on every drag."
+          }
+        }
+      }
+    },
+    "While Middle Drag is on, moving four fingers holds the middle mouse button, so this swipe would also run on every drag.": {
+      "comment": "The explanation on the sheet behind a swipe row of the Four Fingers page while Middle Drag is on there: why a swipe bound here would run on every drag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While Middle Drag is on, moving four fingers holds the middle mouse button, so this swipe would also run on every drag."
+          }
+        }
+      }
+    },
+    "While Middle Drag is on, moving three fingers holds the middle mouse button, so this swipe would also run on every drag.": {
+      "comment": "The explanation on the sheet behind a swipe row of the Three Fingers page while Middle Drag is on there: why a swipe bound here would run on every drag.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "While Middle Drag is on, moving three fingers holds the middle mouse button, so this swipe would also run on every drag."
+          }
+        }
+      }
+    },
     "While it is on, moving three fingers drags what is under the pointer, so a click or swipe here would run on every drag.": {
       "comment": "The explanation on the sheet while Three Finger Drag has the three-finger click and swipes: why one bound here would run whenever three fingers drag.",
       "extractionState": "manual",
@@ -2869,6 +3121,54 @@
         }
       }
     },
+    "Zoom": {
+      "comment": "The page of the Accessibility pane that the scroll gesture to zoom sits under, named in the sheet behind the ⚠︎ on a Middle Drag row, on the path to the setting. Must match System Settings › Accessibility in this language: the Accessibility extension's search term AX_FEATURE_ZOOM.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom"
+          }
+        }
+      }
+    },
+    "macOS is using five fingers": {
+      "comment": "Heading of the sheet behind the ⓘ on the Middle Drag row of the Five Fingers page while Apps or Show Desktop is on, alone or with a swipe setting: five fingers dragging can read to macOS as the pinch or the spread they answer.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using five fingers"
+          }
+        }
+      }
+    },
+    "macOS is using five-finger swipes": {
+      "comment": "Heading of the sheet behind the ⓘ on the Middle Drag row of the Five Fingers page while a macOS swipe setting takes five fingers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using five-finger swipes"
+          }
+        }
+      }
+    },
+    "macOS is using four-finger swipes": {
+      "comment": "Heading of the sheet behind the ⓘ on the Middle Drag row of the Four Fingers page while a macOS swipe setting takes four fingers.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using four-finger swipes"
+          }
+        }
+      }
+    },
     "macOS is using this swipe": {
       "comment": "Heading of the sheet behind the ⓘ on a swipe row a macOS setting has; the row itself names the direction and the page the finger count.",
       "extractionState": "manual",
@@ -2893,6 +3193,30 @@
         }
       }
     },
+    "macOS is using three-finger drags": {
+      "comment": "Heading of the sheet behind the ⓘ on the Middle Drag row of the Three Fingers page while Three Finger Drag is on: three fingers moving drag what is under the pointer, so Middle Drag cannot have them.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using three-finger drags"
+          }
+        }
+      }
+    },
+    "macOS is using three-finger swipes": {
+      "comment": "Heading of the sheet behind the ⓘ on the Middle Drag row of the Three Fingers page while a macOS swipe setting takes three fingers: a drag goes every way, so one such swipe is enough to take it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS is using three-finger swipes"
+          }
+        }
+      }
+    },
     "macOS is using three-finger taps": {
       "comment": "Heading of the sheet behind the ⓘ on any tap row of the Three Fingers page while Look up & data detectors is on Tap with Three Fingers: every count of tap is macOS's, whichever row opened the sheet.",
       "extractionState": "manual",
@@ -2913,6 +3237,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "macOS shows these warnings for every gesture app, %@ included."
+          }
+        }
+      }
+    },
+    "macOS takes the fingers' movement before any app sees it, so Middle Drag cannot drag while %@ is down.": {
+      "comment": "The explanation on the sheet behind the ⚠︎ on a Middle Drag row: why the app cannot keep dragging with the key held. The value is the key's symbol, such as ⌃.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS takes the fingers' movement before any app sees it, so Middle Drag cannot drag while %@ is down."
+          }
+        }
+      }
+    },
+    "macOS zooms the screen while you hold %@": {
+      "comment": "Heading of the sheet behind the ⚠︎ on a Middle Drag row while Accessibility's Zoom zooms on a scroll with a modifier key held. The value is that key's symbol, such as ⌃: with it held, moving the fingers zooms the screen instead of dragging.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "macOS zooms the screen while you hold %@"
+          }
+        }
+      }
+    },
+    "“%@” stays set and works again once Middle Drag is off.": {
+      "comment": "The last line of the sheet behind a swipe row Middle Drag is using, while an action is bound to that swipe: that the action is kept and runs again once Middle Drag is off. The value is the action's name as its row shows it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” stays set and works again once Middle Drag is off."
           }
         }
       }

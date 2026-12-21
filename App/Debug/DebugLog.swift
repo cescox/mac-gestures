@@ -100,9 +100,13 @@ final class DebugLog {
     }
 
     /// Stamped at the instant the gesture settled, to match the gesture line.
-    func report(withheld gesture: Gesture, by option: SystemOption, at time: Instant) {
+    func report(withheld gesture: Gesture, by owner: BoundActions.Owner, at time: Instant) {
         guard isOn else { return }
-        write(String(format: "t=%.3f  withheld %@ — %@ has it", time.value, "\(gesture)", option.name))
+        let name = switch owner {
+        case let .macOS(option): option.name
+        case .middleDrag: Gesture.middleDrag
+        }
+        write(String(format: "t=%.3f  withheld %@ — %@ has it", time.value, "\(gesture)", name))
     }
 
     /// Unstamped: the failure arrives at no instant the engine knows.

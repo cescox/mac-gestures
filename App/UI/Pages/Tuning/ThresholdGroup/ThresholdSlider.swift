@@ -88,7 +88,7 @@ enum ThresholdSlider: CaseIterable {
         case .tapWindow:
             String(localized: "Tap length", comment: "Tuning row label: how long fingers may stay down before it is a hold.")
         case .drift:
-            String(localized: "Finger drift", comment: "Tuning row label: how far fingers may slide and still be a tap; further is a swipe.")
+            String(localized: "Finger drift", comment: "Tuning row label: how far fingers may slide and still be a tap; further is a swipe, or a Middle Drag where it is on.")
         case .togetherInterval:
             String(localized: "Finger timing", comment: "Tuning row label: how far apart fingers may land and lift and still be one tap.")
         case .multiTapInterval:
@@ -118,8 +118,8 @@ enum ThresholdSlider: CaseIterable {
             )
         case .drift:
             String(
-                localized: "Less than this is a tap, more is a swipe.",
-                comment: "Tuning caption under Finger drift, behind Advanced: the one distance that ends a tap's allowance and starts a swipe."
+                localized: "Less than this is a tap, more is a swipe or a drag.",
+                comment: "Tuning caption under Finger drift, behind Advanced: the one distance that ends a tap's allowance and starts a swipe, or a Middle Drag on a page where it is on."
             )
         case .togetherInterval:
             String(
@@ -170,8 +170,8 @@ enum ThresholdSlider: CaseIterable {
         // Far is forgiving for a tap and strict for a swipe, so neither word fits.
         case .drift:
             .names(
-                low: String(localized: "Near", comment: "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe."),
-                high: String(localized: "Far", comment: "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe.")
+                low: String(localized: "Near", comment: "The end of Tuning's Finger drift slider where fingers may move least before a tap becomes a swipe or a drag."),
+                high: String(localized: "Far", comment: "The end of Tuning's Finger drift slider where fingers may move furthest before a tap becomes a swipe or a drag.")
             )
         case .togetherInterval:
             .names(

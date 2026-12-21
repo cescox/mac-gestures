@@ -41,8 +41,8 @@ final class BoundActions {
     enum Status: Equatable {
         /// The app runs this action when the gesture fires.
         case running(Action)
-        /// Something is bound but macOS has the gesture, through this option, so nothing runs.
-        case withheld(by: SystemOption)
+        /// Something is bound but another has the gesture, so nothing runs.
+        case withheld(by: Owner)
         /// Something is bound on a row the Multiple taps switch has taken off the page. Kept, and
         /// running again once the switch is back on.
         case hidden
@@ -56,15 +56,33 @@ final class BoundActions {
         }
     }
 
+    /// Who has a gesture whose binding does not run.
+    enum Owner: Equatable {
+        /// macOS acts on it itself, through this option.
+        case macOS(SystemOption)
+        /// Middle Drag is on for its finger count, and a moving hand is the drag.
+        case middleDrag
+    }
+
+    /// Who has a gesture instead of whatever is bound to it, bound or not: what its row says.
+    /// macOS before Middle Drag.
+    func owner(of gesture: Gesture) -> Owner? {
+        if let option = systemOptions.owner(of: gesture) { return .macOS(option) }
+        if case .swipe = gesture.kind, isMiddleDragOn(fingers: gesture.fingers) { return .middleDrag }
+        return nil
+    }
+
     /// The answer for a gesture, or nil for nothing bound. Hidden before withheld: a gesture the
     /// engine never fires is withheld from nobody.
     func status(of gesture: Gesture) -> Status? {
         guard let action = actions[gesture] else { return nil }
         if isHidden(gesture) { return .hidden }
-        if let owner = systemOptions.owner(of: gesture) {
-            return .withheld(by: owner)
-        }
+        if let owner = owner(of: gesture) { return .withheld(by: owner) }
         return .running(action)
+    }
+
+    private func isMiddleDragOn(fingers: Int) -> Bool {
+        status(of: .move(fingers: fingers))?.isRunning == true
     }
 
     /// Every offered gesture whose binding runs, in the order the pages list them.
@@ -94,17 +112,19 @@ final class BoundActions {
         }
     }
 
-    /// What the event filter takes from macOS: the presses of each count a click runs on, and the
-    /// scrolls of each count a swipe runs on. Taken as one value, so the filter never holds one
-    /// kind's new counts beside the other's old ones.
+    /// What the event filter takes from macOS: the presses of each count a click runs on, the
+    /// scrolls of each count a swipe runs on, and both on a count with Middle Drag on. Taken as one
+    /// value, so the filter never holds one kind's new counts beside the other's old ones.
     var claims: Claims {
         var claims = Claims()
         for gesture in running {
             switch gesture.kind {
             case .click: claims.presses.insert(gesture.fingers)
             case .swipe: claims.scrolls.insert(gesture.fingers)
+            case .move:
+                claims.presses.insert(gesture.fingers)
+                claims.scrolls.insert(gesture.fingers)
             case .tap: break
-            case .move: break   // Never offered, so never running.
             }
         }
         return claims

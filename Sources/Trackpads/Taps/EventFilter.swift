@@ -85,6 +85,7 @@ final class EventFilter {
 
     /// Whether the event is dropped, telling `heard` of a taken press. Not private, for tests.
     func drops(_ event: CGEvent) -> Bool {
+        guard !event.isPostedByTheApp else { return false }
         if event.type == .scrollWheel {
             return verdicts.drops(ScrollPhase(of: event))
         }

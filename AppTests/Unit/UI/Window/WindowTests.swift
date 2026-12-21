@@ -15,7 +15,7 @@ import Testing
         let window = try #require(controller.window)
         Self.settle()
         let frame = try #require(window.contentView?.superview)
-        let toolbarSwitch = try #require(frame.descendants.first { $0 is NSSwitch })
+        let toolbarSwitch = try #require(frame.descendants.first { $0 is OnOffSwitch })
 
         let start = try #require(window.contentView?.descendants.first { $0.canBecomeKeyView && $0 !== toolbarSwitch })
         window.makeFirstResponder(start)
@@ -38,7 +38,7 @@ import Testing
         let controller = app.newWindow()
         let window = try #require(controller.window)
         let frame = try #require(window.contentView?.superview)
-        let toolbarSwitch = try #require(frame.descendants.first { $0 is NSSwitch })
+        let toolbarSwitch = try #require(frame.descendants.first { $0 is OnOffSwitch })
 
         // What is drawn: a frame can reach past it, as on macOS 15.
         let holder = try #require(toolbarSwitch.superview)

@@ -2,7 +2,7 @@ import enum Recognition.Direction
 import struct Recognition.Gesture
 
 /// What the product lets someone bind an action to: which finger counts, how many taps deep, which
-/// ways a swipe may go, and the click — laid out for a page as boxes of rows.
+/// ways a swipe may go, the click, and Middle Drag — laid out for a page as boxes of rows.
 ///
 /// The engine decides none of this: a gesture outside the offer finds nothing to run. The pages and
 /// the bound actions both read `boxes(fingers:)`, so a gesture cannot be stored under a key no row
@@ -37,12 +37,13 @@ enum OfferedGestures {
         }
     }
 
-    /// The boxes of one finger count's page in drawing order: the click, then the taps, then the
-    /// swipes.
+    /// The boxes of one finger count's page in drawing order: the click, the taps, Middle Drag,
+    /// then the swipes. Middle Drag is the moving hand bound to the middle button.
     static func boxes(fingers: Int) -> [GestureBox] {
         [
             GestureBox(gestures: [.click(fingers: fingers)]),
             GestureBox(gestures: tapCounts.map { .tap(fingers: fingers, count: $0) }),
+            GestureBox(gestures: [.move(fingers: fingers)]),
             GestureBox(gestures: directions.map { .swipe(fingers: fingers, $0) }),
         ]
     }

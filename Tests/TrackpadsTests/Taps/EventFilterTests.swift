@@ -393,6 +393,19 @@ import Recognition
         }
     }
 
+    /// A click the app posts in macOS's place arrives while the fingers are still down.
+    @Test func aClickTheAppPostedPassesUnderAClaimedCount() throws {
+        var told: [TrackpadEvent] = []
+        let filter = EventFilter { said, _ in told.append(said) }
+        filter.claims = Claims(presses: [3])
+        filter.fingersDown = 3
+        let events = try [CGEventType.leftMouseDown, .leftMouseUp].map(Self.event)
+        for event in events { event.markPostedByTheApp() }
+
+        #expect(events.map(filter.drops) == [false, false])
+        #expect(told.isEmpty)
+    }
+
     @Test func aTakenPressIsToldWithWhatTheEventStates() throws {
         var told: [Press] = []
         let filter = EventFilter { said, _ in

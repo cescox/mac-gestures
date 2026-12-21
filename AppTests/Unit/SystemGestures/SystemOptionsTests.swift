@@ -16,12 +16,15 @@ import Testing
     private static let threeFingerVertical = "TrackpadThreeFingerVertSwipeGesture"
     private static let fourFingerHorizontal = "TrackpadFourFingerHorizSwipeGesture"
     private static let fourFingerVertical = "TrackpadFourFingerVertSwipeGesture"
+    private static let fourFingerPinch = "TrackpadFourFingerPinchGesture"
+    private static let fiveFingerPinch = "TrackpadFiveFingerPinchGesture"
     private static let pagesOn = 1
     private static let swipeOn = 2
 
     /// The Dock's own switch for each vertical option, never written on a Mac nobody has touched.
     private static let missionControlSwitch = "showMissionControlGestureEnabled"
     private static let appExposeSwitch = "showAppExposeGestureEnabled"
+    private static let showDesktopSwitch = "showDesktopGestureEnabled"
 
     @Test func lookUpOnTakesEveryThreeFingerTapAndNoOther() async {
         let domains = Domains()
@@ -236,7 +239,7 @@ import Testing
         #expect(options.owner(of: Gesture.swipe(fingers: 4, .down)) == nil)
         #expect(options.isOn(.missionControlWithThreeFingers))
         #expect(!options.isOn(.appExposeWithThreeFingers))
-        #expect(options.partner(of: .missionControlWithThreeFingers) == nil)
+        #expect(options.options(freeing: Gesture.swipe(fingers: 3, .up)) == [.missionControlWithThreeFingers])
 
         domains.dock.defaults.set(false, forKey: Self.missionControlSwitch)
         domains.dock.defaults.set(true, forKey: Self.appExposeSwitch)
@@ -246,16 +249,59 @@ import Testing
         #expect(reversed.owner(of: Gesture.swipe(fingers: 4, .down)) == SystemOption.appExposeWithThreeFingers)
     }
 
-    @Test func bothOfThePairOnArePartners() {
+    /// One of the pair moves the other, so freeing a swipe of one names both while both are on.
+    @Test func bothOfThePairOnAreChangedTogether() {
         let domains = Domains()
         defer { domains.remove() }
         domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fourFingerVertical)
         domains.dock.defaults.set(true, forKey: Self.appExposeSwitch)
         let options = domains.options()
 
-        #expect(options.partner(of: .missionControlWithFourFingers) == .appExposeWithFourFingers)
-        #expect(options.partner(of: .appExposeWithFourFingers) == .missionControlWithFourFingers)
-        #expect(options.partner(of: .spacesWithFourFingers) == nil)
+        let pair: [SystemOption] = [.missionControlWithFourFingers, .appExposeWithFourFingers]
+        #expect(options.options(freeing: Gesture.swipe(fingers: 4, .up)) == pair)
+        #expect(options.options(freeing: Gesture.swipe(fingers: 4, .down)) == pair)
+        #expect(options.options(freeing: Gesture.swipe(fingers: 4, .left)).isEmpty)
+    }
+
+    /// As a Mac ships: both horizontal and both vertical keys on, the Dock's switches unwritten.
+    /// Every count's moving hand is taken, and each setting is named once, though its four-finger
+    /// key is on too.
+    @Test func asShippedEveryMoveIsTakenByTwoSettings() {
+        let domains = Domains()
+        defer { domains.remove() }
+        for key in [Self.threeFingerHorizontal, Self.threeFingerVertical, Self.fourFingerHorizontal, Self.fourFingerVertical] {
+            domains.trackpad.defaults.set(Self.swipeOn, forKey: key)
+        }
+        let options = domains.options()
+
+        for fingers in 3...5 {
+            #expect(options.owner(of: Gesture.move(fingers: fingers)) == .spacesWithThreeFingers)
+            #expect(options.options(freeing: Gesture.move(fingers: fingers)) == [.spacesWithThreeFingers, .missionControlWithThreeFingers], "\(fingers)")
+        }
+    }
+
+    /// Settings on four fingers leave three free, and take four and five.
+    @Test func onFourFingersTheThreeFingerMoveIsFree() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fourFingerHorizontal)
+        let options = domains.options()
+
+        #expect(options.owner(of: Gesture.move(fingers: 3)) == nil)
+        #expect(options.options(freeing: Gesture.move(fingers: 3)).isEmpty)
+        #expect(options.options(freeing: Gesture.move(fingers: 5)) == [.spacesWithFourFingers])
+    }
+
+    /// Three Finger Drag is in another pane, and is named with the swipe settings beside it.
+    @Test func threeFingerDragTakesTheThreeFingerMoveBesideTheSwipeSettings() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(true, forKey: "TrackpadThreeFingerDrag")
+        domains.trackpad.defaults.set(Self.pagesOn, forKey: Self.threeFingerHorizontal)
+        let options = domains.options()
+
+        #expect(options.options(freeing: Gesture.move(fingers: 3)) == [.threeFingerDrag, .pagesWithThreeFingers])
+        #expect(options.owner(of: Gesture.move(fingers: 4)) == nil)
     }
 
     /// The Dock writes a switch only when its row is touched; unwritten, Mission Control is on and
@@ -269,6 +315,54 @@ import Testing
 
         #expect(options.owner(of: Gesture.swipe(fingers: 3, .up)) == SystemOption.missionControlWithThreeFingers)
         #expect(options.owner(of: Gesture.swipe(fingers: 3, .down)) == nil)
+    }
+
+    /// macOS 27 moves both pinch keys together while either pinch option is on, and keeps Show
+    /// Desktop's own switch in the Dock; unwritten, it is on.
+    @Test func eitherPinchOptionOnTakesTheFiveFingerMove() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fourFingerPinch)
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fiveFingerPinch)
+        let options = domains.options()
+
+        #expect(options.owner(of: Gesture.move(fingers: 5)) == .apps)
+        #expect(options.options(freeing: Gesture.move(fingers: 5)) == [.apps, .showDesktop])
+        #expect(options.owner(of: Gesture.move(fingers: 4)) == nil)
+    }
+
+    /// Show Desktop turned off writes its Dock switch alone, leaving the pinch keys to Apps.
+    @Test func showDesktopSwitchedOffLeavesAppsAlone() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fourFingerPinch)
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fiveFingerPinch)
+        domains.dock.defaults.set(false, forKey: Self.showDesktopSwitch)
+
+        #expect(domains.options().options(freeing: Gesture.move(fingers: 5)) == [.apps])
+    }
+
+    /// Before macOS 27 each pinch option had a key of its own.
+    @Test func eachPinchKeyAloneIsItsOwnOption() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fiveFingerPinch)
+        #expect(domains.options().options(freeing: Gesture.move(fingers: 5)) == [.showDesktop])
+
+        domains.trackpad.defaults.set(0, forKey: Self.fiveFingerPinch)
+        domains.trackpad.defaults.set(Self.swipeOn, forKey: Self.fourFingerPinch)
+        #expect(domains.options().options(freeing: Gesture.move(fingers: 5)) == [.apps])
+    }
+
+    /// Both off, the pane writes both keys off, and five fingers are the app's.
+    @Test func bothPinchOptionsOffLeaveTheFiveFingerMoveToTheApp() {
+        let domains = Domains()
+        defer { domains.remove() }
+        domains.trackpad.defaults.set(0, forKey: Self.fourFingerPinch)
+        domains.trackpad.defaults.set(0, forKey: Self.fiveFingerPinch)
+        domains.dock.defaults.set(false, forKey: Self.showDesktopSwitch)
+
+        #expect(domains.options().owner(of: Gesture.move(fingers: 5)) == nil)
     }
 
     /// The pane writes the Dock's switch alone when one of the pair is turned off.

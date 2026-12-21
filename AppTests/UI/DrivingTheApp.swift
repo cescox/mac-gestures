@@ -86,6 +86,8 @@ enum DebugSummaryCopy {
 
 enum GestureRowCopy {
     static let usedByMacOS = "Used by macOS"
+    static let usedByMiddleDrag = "Used by Middle Drag"
+    static let middleDrag = "Middle Drag"
     static let noAction = "Add Action"
     /// In the row's secondary-click menu, and the dialog that item opens.
     static let removeAction = "Remove Action…"
@@ -96,7 +98,16 @@ enum GestureRowCopy {
 enum SystemGestureSheetCopy {
     static let tapsTitle = "macOS is using three-finger taps"
     static let swipeTitle = "macOS is using this swipe"
+    static let fourFingerSwipesTitle = "macOS is using four-finger swipes"
     static let notNow = "Not Now"
+    static let openTrackpadSettings = "Open Trackpad Settings…"
+    static let zoomsWithOption = "macOS zooms the screen while you hold ⌥"
+    static let openZoomSettings = "Open Zoom Settings…"
+}
+
+enum MiddleDragSheetCopy {
+    static let title = "Middle Drag is using this swipe"
+    static let turnOff = "Turn Off Middle Drag"
 }
 
 enum MappingSheetCopy {
@@ -122,10 +133,10 @@ enum PadControl {
     static let demo = "demoPad"
 }
 
-/// The identifier on `StatusMenuHeader`'s switch: a menu item carrying a view has no title, so
-/// this is the only handle.
-enum HeaderControl {
-    static let onOff = "onOff"
+/// The identifier on the app's on/off switch, in the titlebar and the status menu: a menu item
+/// carrying a view has no title, and a page has switches of its own.
+enum OnOffControl {
+    static let identifier = "onOff"
 }
 
 /// The status menu's items, named for the selector each sends.
@@ -159,6 +170,8 @@ enum TrackpadKey: String, CaseIterable {
 /// binds, since it needs nothing more. Read only: a binding passed this way is never written.
 enum BoundKey: String {
     case threeFingerTap = "action.global.3F.tap.1"
+    /// Middle Drag on the Three Fingers page.
+    case threeFingerMove = "action.global.3F.move"
 }
 
 /// The Dock's switch for each vertical option, passed off unless asked, like `TrackpadKey`.
@@ -177,7 +190,8 @@ extension XCUIApplication {
         refusingAccessibility: Bool = false,
         trackpad: [TrackpadKey: Int] = [:],
         dock: [DockKey: Bool] = [:],
-        middleClickOn bound: [BoundKey] = []
+        middleClickOn bound: [BoundKey] = [],
+        zoomingWith modifiers: Int? = nil
     ) -> XCUIApplication {
         let app = XCUIApplication(url: appUnderTest)
         app.launchEnvironment[cleanLaunch] = "1"
@@ -189,6 +203,12 @@ extension XCUIApplication {
             app.launchArguments += ["-\(key.rawValue)", plist(trackpad[key] ?? 0)]
         }
         app.launchArguments += ["-\(TrackpadKey.threeFingerDrag)", plist(false)]
+        // Accessibility Zoom's scroll gesture, off unless asked for: on, Middle Drag's row grows a
+        // warning.
+        app.launchArguments += ["-closeViewScrollWheelToggle", plist(modifiers != nil)]
+        if let modifiers {
+            app.launchArguments += ["-closeViewScrollWheelModifiersInt", plist(modifiers)]
+        }
         for key in DockKey.allCases {
             app.launchArguments += ["-\(key.rawValue)", plist(dock[key] ?? false)]
         }
@@ -277,7 +297,7 @@ extension XCUIApplication {
     /// XCUITest may surface `NSSwitch` as either role.
     var onOffSwitch: XCUIElement {
         statusItems.firstMatch.menus.firstMatch
-            .descendants(matching: .any)[HeaderControl.onOff]
+            .descendants(matching: .any)[OnOffControl.identifier]
     }
 
     func clickTheHeaderSwitch() throws {

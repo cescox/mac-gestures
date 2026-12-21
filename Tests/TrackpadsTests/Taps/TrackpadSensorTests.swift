@@ -66,6 +66,20 @@ import Recognition
         #expect(heard == [.released])
     }
 
+    /// A click the app posts in macOS's place is not the person's press: heard, it would click
+    /// again.
+    @Test(arguments: [CGEventType.leftMouseDown, .leftMouseUp])
+    func aClickTheAppPostedIsNotHeard(_ type: CGEventType) throws {
+        var heard: [TrackpadEvent] = []
+        let sensor = TrackpadSensor { said, _ in heard.append(said) }
+        let event = try #require(Self.event(type, .left))
+        event.markPostedByTheApp()
+
+        sensor.handle(event)
+
+        #expect(heard.isEmpty)
+    }
+
     /// Discarded, they would read downstream as a trackpad that delivers nothing.
     @Test func touchesReportingNoDeviceShareOneTrackpadOfTheirOwn() {
         let none = TrackpadSensor.trackpad(of: nil)

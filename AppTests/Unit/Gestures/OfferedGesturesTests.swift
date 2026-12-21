@@ -11,12 +11,13 @@ import Testing
         #expect(!OfferedGestures.fingerCounts.contains(2))
     }
 
-    @Test func aPageShowsItsClickThenItsTapsThenItsSwipes() {
+    @Test func aPageShowsItsClickThenItsTapsThenMiddleDragThenItsSwipes() {
         let boxes = OfferedGestures.boxes(fingers: 4)
 
         #expect(boxes[0].gestures == [.click(fingers: 4)])
         #expect(boxes[1].gestures == OfferedGestures.tapCounts.map { .tap(fingers: 4, count: $0) })
-        #expect(boxes[2].gestures == [.left, .right, .up, .down].map { .swipe(fingers: 4, $0) })
+        #expect(boxes[2].gestures == [.move(fingers: 4)])
+        #expect(boxes[3].gestures == [.left, .right, .up, .down].map { .swipe(fingers: 4, $0) })
     }
 
     @Test func noClickOfOneOrTwoFingersIsOffered() {
@@ -45,12 +46,13 @@ import Testing
     @Test func multipleTapsOffShowsTheSingleTapAloneAndEverySwipe() {
         let boxes = OfferedGestures.boxes(fingers: 3)
         let taps = boxes[1]
-        let swipes = boxes[2]
+        let swipes = boxes[3]
 
         #expect(taps.shown(isMultiTapOn: false) == [.tap(fingers: 3, count: 1)])
         #expect(taps.gestures.count == OfferedGestures.tapCounts.count)
         #expect(swipes.shown(isMultiTapOn: false) == swipes.gestures)
         #expect(boxes[0].shown(isMultiTapOn: false) == boxes[0].gestures)
+        #expect(boxes[2].shown(isMultiTapOn: false) == boxes[2].gestures)
     }
 
     @Test func multipleTapsOnShowsEveryRow() {
@@ -68,6 +70,6 @@ import Testing
         #expect(offered == Set(onThePages))
         #expect(OfferedGestures.all.count == onThePages.count)
         #expect(offered.count == OfferedGestures.fingerCounts.count
-            * (OfferedGestures.tapCounts.count + Direction.allCases.count + 1))
+            * (OfferedGestures.tapCounts.count + Direction.allCases.count + 2))
     }
 }

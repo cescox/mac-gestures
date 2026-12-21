@@ -22,6 +22,7 @@ import Recognition
 
         #expect(crossed.first.map { if case .began = $0 { true } else { false } } == true)
         #expect(crossed.begun.map(\.fingers) == [3])
+        #expect(crossed.begun.map(\.since) == [0])
         #expect(crossed.fired == [Gesture.swipe(fingers: 3, .right)])
         #expect(crossed.instants == [0.060, 0.060])
     }
@@ -62,6 +63,7 @@ import Recognition
 
         #expect(moved.begun.map(\.fingers) == [3])
         #expect(moved.begun.map(\.displacement) == [after])
+        #expect(moved.begun.map(\.since) == [0.200])
         #expect(moved.fired == [.swipe(fingers: 3, .right)])
         #expect(recogniser.read(.released, at: 0.300).fired.isEmpty)
     }
@@ -87,6 +89,7 @@ import Recognition
 
         #expect(little.begun.isEmpty)
         #expect(far.begun.map(\.fingers) == [3])
+        #expect(far.begun.map(\.since) == [0.200])
         #expect(far.fired == [.swipe(fingers: 3, .right)])
     }
 

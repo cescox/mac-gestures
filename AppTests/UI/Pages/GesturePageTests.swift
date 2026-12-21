@@ -59,4 +59,17 @@ final class GesturePageTests: UITestCase {
         window.hoverTheRow(reading: "Swipe Left")
         expect(window.pad, toRead: "Three Fingers, Swipe Left")
     }
+
+    /// Its own box between the taps and the swipes, off until someone turns it on.
+    func testTheMiddleDragSwitchSitsBetweenTheTapsAndTheSwipes() {
+        let window = XCUIApplication.launched().openTheWindow()
+
+        let middleDrag = window.switches[GestureRowCopy.middleDrag]
+        XCTAssertTrue(middleDrag.isThere(), "no Middle Drag switch on the page")
+        XCTAssertEqual(middleDrag.value as? Int, 0, "Middle Drag is on before anyone turned it on")
+
+        let (taps, swipes) = (window.buttons["3 Taps"].frame, window.buttons["Swipe Left"].frame)
+        let box = middleDrag.frame
+        XCTAssertTrue(taps.maxY < box.minY && box.maxY < swipes.minY, "Middle Drag at \(box) is not between the taps at \(taps) and the swipes at \(swipes)")
+    }
 }

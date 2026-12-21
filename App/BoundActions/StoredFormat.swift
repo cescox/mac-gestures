@@ -66,17 +66,18 @@ extension BoundActions {
     }
 
     /// The name a person sees in `defaults read`: `action.global.3F.tap.2`,
-    /// `action.global.3F.swipe.left`, `action.global.3F.click` — scope, finger count, kind, then
-    /// what tells that kind's gestures apart. The direction is `Direction`'s raw value, so a stored
-    /// key cannot follow a rename. The scope segment is carried though global is the only scope:
-    /// the stored format is the painful half to change if another arrives.
+    /// `action.global.3F.swipe.left`, `action.global.3F.click`, `action.global.3F.move` — scope,
+    /// finger count, kind, then what tells that kind's gestures apart. The direction is
+    /// `Direction`'s raw value, so a stored key cannot follow a rename. The scope segment is
+    /// carried though global is the only scope: the stored format is the painful half to change if
+    /// another arrives.
     static func key(for gesture: Gesture) -> String {
         let fingers = "action.global.\(gesture.fingers)F"
         return switch gesture.kind {
         case .click: "\(fingers).click"
         case let .tap(count): "\(fingers).tap.\(count)"
         case let .swipe(direction): "\(fingers).swipe.\(direction.rawValue)"
-        case .move: fatalError("A move is never offered, so none is stored")
+        case .move: "\(fingers).move"
         }
     }
 

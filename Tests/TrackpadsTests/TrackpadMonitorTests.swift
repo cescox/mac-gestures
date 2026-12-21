@@ -233,6 +233,22 @@ private func tap(
         #expect(passedOn().fired == [Gesture.click(fingers: 3)])
     }
 
+    /// On a count whose presses and scrolls are taken, as Middle Drag takes them, a press that
+    /// moves is the drag: it begins a move and fires no click for the app to post. Its swipe is
+    /// the app's to hold back.
+    @Test func aTakenPressThatMovesBeginsAMoveAndFiresNoClick() {
+        let (monitor, _, passedOn) = watching()
+        monitor.claims = Claims(scrolls: [3], presses: [3])
+
+        monitor.read((1 ... 3).map { down($0, at: Double(20 * $0)) }, at: 0.4)
+        monitor.hear(.pressed(Self.aPress), at: 0.45, taken: true)
+        monitor.read((1 ... 3).map { down($0, at: Double(20 * $0) + 8) }, at: 0.5)
+        monitor.hear(.released, at: 0.7, taken: true)
+
+        #expect(!passedOn().fired.contains(.click(fingers: 3)))
+        #expect(passedOn().contains { if case .began(.move(fingers: 3), _, _, _) = $0 { true } else { false } })
+    }
+
     @Test func aPressTheFilterTookFiresItsClickWhenTheSensorHearsItsRelease() {
         let (monitor, _, passedOn) = watching()
         monitor.claims = Claims(presses: [3])

@@ -38,6 +38,7 @@ import Foundation
         assembly = Assembly(on: Assembly.Machine(
             defaults: domains.app.defaults,
             systemOptions: domains.options(),
+            scrollZoom: domains.scrollZoom(),
             permission: permissionSwitch.permission,
             startTaps: { _ in true },
             stopTaps: { _ in },
@@ -45,6 +46,7 @@ import Foundation
             deadlineClock: deadlines,
             bringToFront: { fronts.value += 1 },
             posting: posting,
+            trackingSpeed: { 1 },
             updater: updater,
             installClock: installClock,
             secondsIdle: { secondsIdle },

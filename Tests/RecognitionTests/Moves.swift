@@ -8,6 +8,7 @@ struct Begun: Equatable {
     let fingers: Int
     let id: Stroke.ID
     let displacement: Displacement
+    let since: Instant
 }
 
 struct Ended: Equatable {
@@ -33,7 +34,10 @@ struct Moves {
             switch event {
             case let .began(gesture, stroke, by, _):
                 underWay.append(
-                    Move(id: stroke.id, fingers: gesture.fingers, dx: by.dx.value, dy: by.dy.value)
+                    Move(
+                        id: stroke.id, fingers: gesture.fingers,
+                        dx: by.displacement.dx.value, dy: by.displacement.dy.value
+                    )
                 )
             case let .moved(_, id, by, _):
                 guard let index = underWay.firstIndex(where: { $0.id == id }) else {

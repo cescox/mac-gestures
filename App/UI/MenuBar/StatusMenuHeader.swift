@@ -34,10 +34,6 @@ final class StatusMenuHeader: NSView {
 
     private let listening: Listening
 
-    /// The identifier on the switch, spelled here and again in `AppTests/UI`, which links against
-    /// nothing in the bundle.
-    static let switchIdentifier = "onOff"
-
     init(listening: Listening, settingsStore: SettingsStore) {
         self.listening = listening
         control = OnOffSwitch(listening: listening, settingsStore: settingsStore)
@@ -53,7 +49,6 @@ final class StatusMenuHeader: NSView {
         // attention.
         control.refusesFirstResponder = true
         control.focusRingType = .none
-        control.setAccessibilityIdentifier(Self.switchIdentifier)
 
         for view in [name, stateLine, control] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false

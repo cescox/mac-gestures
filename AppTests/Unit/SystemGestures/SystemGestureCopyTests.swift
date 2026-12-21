@@ -1,4 +1,6 @@
 import Foundation
+import enum Recognition.Direction
+import struct Recognition.Gesture
 import Testing
 
 /// What the sheet says per macOS option and per page, pinned as two rules: the instruction must
@@ -12,10 +14,21 @@ import Testing
         (.missionControlWithFourFingers, .appExposeWithFourFingers),
     ]
 
+    /// The sheet behind a row the option has on that page, with its partner where both are on.
     private func copy(
         _ option: SystemOption, on fingers: Int, with partner: SystemOption? = nil, bound: String? = nil
     ) -> SystemGestureCopy {
-        SystemGestureCopy(option: option, fingers: fingers, partner: partner, bound: bound)
+        let rows: [Gesture] = [.tap(fingers: fingers, count: 1), .click(fingers: fingers)]
+            + Direction.allCases.map { .swipe(fingers: fingers, $0) }
+        let row = rows.first { option.takes($0) }!
+        return SystemGestureCopy(gesture: row, options: [option] + [partner].compactMap(\.self), bound: bound)
+    }
+
+    /// The sheet behind the Middle Drag row of that page.
+    private func middleDrag(
+        on fingers: Int, _ options: [SystemOption], bound: String? = nil
+    ) -> SystemGestureCopy {
+        SystemGestureCopy(gesture: .move(fingers: fingers), options: options, bound: bound)
     }
 
     /// Three Finger Drag is not in the Trackpad pane, so the path goes through Accessibility. What
@@ -26,6 +39,7 @@ import Testing
         #expect(drag.steps[0].text.contains("Accessibility › Pointer Control"))
         #expect(!drag.steps[0].text.contains("Trackpad ›"))
         #expect(drag.steps[0].text.contains("Trackpad Options"))
+        #expect(drag.location == .pointerControl)
         #expect(drag.steps[1].text.contains("Use trackpad for dragging"))
         #expect(drag.steps[1].text.contains("Dragging style"))
         #expect(drag.steps[1].text.contains("Three Finger Drag"))
@@ -39,8 +53,8 @@ import Testing
     /// Fingers pages the other count frees nothing: the instruction is Off alone.
     @Test(arguments: [4, 5])
     func onMoreFingersThanTheChoiceOnlyOffIsOffered(fingers: Int) {
-        let swipeOptions = SystemOption.allCases.filter {
-            $0 != .lookUp && $0 != .pagesWithThreeFingers && $0 != .threeFingerDrag
+        let swipeOptions = SystemOption.allCases.filter { option in
+            Direction.allCases.contains { option.takes(.swipe(fingers: fingers, $0)) }
         }
         let alone = swipeOptions.map { copy($0, on: fingers) }
         let together = Self.pairs.flatMap { [copy($0, on: fingers, with: $1), copy($1, on: fingers, with: $0)] }
@@ -120,6 +134,103 @@ import Testing
         #expect(steps[1].text == "Turn off “Look up & data detectors”, or set it to \(choice).")
         let pair = copy(.missionControlWithThreeFingers, on: 3, with: .appExposeWithThreeFingers).steps
         #expect(pair[1].bold == ["Mission Control", "App Exposé"])
+    }
+
+    /// As a Mac ships, two settings take three fingers moving. The sheet frees both in one trip:
+    /// one tab, then each setting with the choice that moves it to four fingers.
+    @Test func middleDragAsShippedNamesBothSettingsInOneTrip() throws {
+        let copy = middleDrag(on: 3, [.spacesWithThreeFingers, .missionControlWithThreeFingers])
+        let spaces = try #require(SystemOption.spacesWithThreeFingers.otherChoice(freeing: 3))
+        let missionControl = try #require(SystemOption.missionControlWithThreeFingers.otherChoice(freeing: 3))
+
+        #expect(copy.title == "macOS is using three-finger swipes")
+        #expect(copy.message == "To use Middle Drag in \(Bundle.main.name):")
+        #expect(copy.steps.map(\.text) == [
+            "Open System Settings › Trackpad › More Gestures.",
+            "Turn off “\(SystemOption.spacesWithThreeFingers.name)”, or set it to \(spaces).",
+            "Turn off “Mission Control”, or set it to \(missionControl).",
+        ])
+        #expect(copy.why == "A drag goes in every direction, so it needs every swipe with these fingers.")
+        #expect(copy.line == nil)
+    }
+
+    /// On four and five fingers no finger count of a setting frees the drag, so Off alone is asked.
+    @Test(arguments: [4, 5])
+    func middleDragOnMoreFingersAsksForOffAlone(fingers: Int) {
+        let copy = middleDrag(on: fingers, [.spacesWithThreeFingers, .missionControlWithThreeFingers])
+
+        #expect(copy.title == (fingers == 4 ? "macOS is using four-finger swipes" : "macOS is using five-finger swipes"))
+        #expect(copy.steps.dropFirst().map(\.text) == [
+            "Turn off “\(SystemOption.spacesWithThreeFingers.name)”.",
+            "Turn off “Mission Control”.",
+        ])
+    }
+
+    /// The vertical pair moves together, so both on are one step, as on a swipe's sheet.
+    @Test func middleDragNamesTheVerticalPairInOneStep() {
+        let copy = middleDrag(on: 3, [.missionControlWithThreeFingers, .appExposeWithThreeFingers])
+
+        #expect(copy.steps.count == 2)
+        #expect(copy.steps[1].text.hasPrefix("Turn off both"))
+        #expect(copy.steps[1].text.contains("or set one of them to four fingers"))
+    }
+
+    /// Three Finger Drag sits in Accessibility, so its own path follows the Trackpad pane's steps.
+    @Test func middleDragWithThreeFingerDragGoesToBothPanes() {
+        let copy = middleDrag(on: 3, [.threeFingerDrag, .pagesWithThreeFingers])
+
+        #expect(copy.title == "macOS is using three-finger drags")
+        #expect(copy.steps.count == 4)
+        #expect(copy.steps[0].text == "Open System Settings › Trackpad › More Gestures.")
+        #expect(copy.steps[1].text.contains("Swipe between pages"))
+        #expect(copy.steps[2].text.contains("Accessibility › Pointer Control"))
+        #expect(copy.steps[3].text.contains("Dragging style"))
+        #expect(copy.location == .moreGestures)
+    }
+
+    /// The two pinch options are named apiece, under a heading that names no gesture: the pane
+    /// calls one a pinch and the other a spread.
+    @Test func middleDragWithThePinchesOnNamesBoth() {
+        let copy = middleDrag(on: 5, [.apps, .showDesktop])
+
+        #expect(copy.title == "macOS is using five fingers")
+        #expect(copy.steps.map(\.text) == [
+            "Open System Settings › Trackpad › More Gestures.",
+            "Turn off “\(SystemOption.apps.name)”.",
+            "Turn off “Show Desktop”.",
+        ])
+        #expect(copy.why == "Five fingers dragging can look like a pinch or a spread, so macOS takes some drags for one.")
+        #expect(copy.location == .moreGestures)
+    }
+
+    /// Swipe settings and a pinch together: the reason names both.
+    @Test func middleDragWithSwipesAndAPinchNamesBoth() {
+        let copy = middleDrag(on: 5, [.spacesWithFourFingers, .showDesktop])
+
+        #expect(copy.title == "macOS is using five fingers")
+        #expect(copy.steps.count == 3)
+        #expect(copy.why == "A drag goes in every direction, so it needs every swipe with these fingers, and macOS can take it for a pinch or a spread.")
+    }
+
+    /// Middle Drag left on is kept, and the sheet says so.
+    @Test func middleDragLeftOnIsSaidToWait() {
+        let copy = middleDrag(on: 4, [.spacesWithFourFingers], bound: "Middle Click")
+        #expect(copy.line == "Middle Drag stays on and works again once macOS no longer uses these fingers.")
+    }
+
+    /// Zoom's scroll gesture takes Middle Drag only with its key held, so the sheet names the key
+    /// and offers moving it as well as Off.
+    @Test func scrollZoomNamesItsKeyAndSendsToZoom() {
+        let copy = SystemGestureCopy(scrollZoom: .option)
+
+        #expect(copy.title.contains("⌥"))
+        #expect(copy.steps.map(\.text) == [
+            "Open System Settings › Accessibility › Zoom.",
+            "Turn off “Use scroll gesture with modifier keys to zoom”, or set “Modifier key for scroll gesture” to a key you do not drag with.",
+        ])
+        #expect(copy.steps[0].bold == ["Zoom"])
+        #expect(copy.line == nil)
+        #expect(copy.location == .zoom)
     }
 
     @Test func stepOneNamesTheTab() {

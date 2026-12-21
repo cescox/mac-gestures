@@ -87,7 +87,7 @@ final class Onboarding {
         case .lookUp?: true
         case .threeFingerDrag?, .pagesWithThreeFingers?, .spacesWithThreeFingers?,
             .spacesWithFourFingers?, .missionControlWithThreeFingers?, .appExposeWithThreeFingers?,
-            .missionControlWithFourFingers?, .appExposeWithFourFingers?, nil:
+            .missionControlWithFourFingers?, .appExposeWithFourFingers?, .apps?, .showDesktop?, nil:
             false
         }
     }

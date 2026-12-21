@@ -28,6 +28,11 @@ enum SystemOption: CaseIterable, Sendable {
     case missionControlWithFourFingers
     /// *App Exposé* with four fingers.
     case appExposeWithFourFingers
+    /// *Apps*, a pinch with thumb and three fingers. It has no switch of its own, and its key stays
+    /// on while Show Desktop is, so it can read as on when it is off.
+    case apps
+    /// *Show Desktop*, a spread with thumb and three fingers.
+    case showDesktop
 
     /// The key System Settings writes in the trackpad's domain, never the global mirror's.
     var key: String {
@@ -38,6 +43,8 @@ enum SystemOption: CaseIterable, Sendable {
         case .spacesWithFourFingers: "TrackpadFourFingerHorizSwipeGesture"
         case .missionControlWithThreeFingers, .appExposeWithThreeFingers: "TrackpadThreeFingerVertSwipeGesture"
         case .missionControlWithFourFingers, .appExposeWithFourFingers: "TrackpadFourFingerVertSwipeGesture"
+        case .apps: "TrackpadFourFingerPinchGesture"
+        case .showDesktop: "TrackpadFiveFingerPinchGesture"
         }
     }
 
@@ -55,9 +62,27 @@ enum SystemOption: CaseIterable, Sendable {
         case .pagesWithThreeFingers: .number(1)
         case .lookUp, .spacesWithThreeFingers, .spacesWithFourFingers,
             .missionControlWithThreeFingers, .appExposeWithThreeFingers,
-            .missionControlWithFourFingers, .appExposeWithFourFingers:
+            .missionControlWithFourFingers, .appExposeWithFourFingers, .apps, .showDesktop:
             .number(2)
         }
+    }
+
+    /// The row of System Settings it is a choice of, which a setting's two finger counts share.
+    var row: SystemOption {
+        switch self {
+        case .spacesWithFourFingers: .spacesWithThreeFingers
+        case .missionControlWithFourFingers: .missionControlWithThreeFingers
+        case .appExposeWithFourFingers: .appExposeWithThreeFingers
+        case .lookUp, .threeFingerDrag, .pagesWithThreeFingers, .spacesWithThreeFingers,
+            .missionControlWithThreeFingers, .appExposeWithThreeFingers, .apps, .showDesktop:
+            self
+        }
+    }
+
+    /// Whether the pane moves the two together: one key and one value, as Mission Control and App
+    /// Exposé are.
+    func sharesChoice(with other: SystemOption) -> Bool {
+        self != other && key == other.key && onValue == other.onValue
     }
 
     /// The Dock's own on/off switch, where the pane keeps one apart from the trackpad key.
@@ -73,8 +98,10 @@ enum SystemOption: CaseIterable, Sendable {
             DockSwitch(key: "showMissionControlGestureEnabled", isOnWhenUnwritten: true)
         case .appExposeWithThreeFingers, .appExposeWithFourFingers:
             DockSwitch(key: "showAppExposeGestureEnabled", isOnWhenUnwritten: false)
+        case .showDesktop:
+            DockSwitch(key: "showDesktopGestureEnabled", isOnWhenUnwritten: true)
         case .lookUp, .threeFingerDrag, .pagesWithThreeFingers, .spacesWithThreeFingers,
-            .spacesWithFourFingers:
+            .spacesWithFourFingers, .apps:
             nil
         }
     }
@@ -89,45 +116,25 @@ enum SystemOption: CaseIterable, Sendable {
             case .tap: false
             }
         // Four fingers under this choice scroll rather than go back.
-        case .pagesWithThreeFingers: gesture.isSwipe(fingers: 3...3, in: [.left, .right])
-        case .spacesWithThreeFingers: gesture.isSwipe(fingers: 3..., in: [.left, .right])
-        case .spacesWithFourFingers: gesture.isSwipe(fingers: 4..., in: [.left, .right])
-        case .missionControlWithThreeFingers: gesture.isSwipe(fingers: 3..., in: [.up])
-        case .appExposeWithThreeFingers: gesture.isSwipe(fingers: 3..., in: [.down])
-        case .missionControlWithFourFingers: gesture.isSwipe(fingers: 4..., in: [.up])
-        case .appExposeWithFourFingers: gesture.isSwipe(fingers: 4..., in: [.down])
+        case .pagesWithThreeFingers: gesture.isSwipeOrMove(fingers: 3...3, in: [.left, .right])
+        case .spacesWithThreeFingers: gesture.isSwipeOrMove(fingers: 3..., in: [.left, .right])
+        case .spacesWithFourFingers: gesture.isSwipeOrMove(fingers: 4..., in: [.left, .right])
+        case .missionControlWithThreeFingers: gesture.isSwipeOrMove(fingers: 3..., in: [.up])
+        case .appExposeWithThreeFingers: gesture.isSwipeOrMove(fingers: 3..., in: [.down])
+        case .missionControlWithFourFingers: gesture.isSwipeOrMove(fingers: 4..., in: [.up])
+        case .appExposeWithFourFingers: gesture.isSwipeOrMove(fingers: 4..., in: [.down])
+        // Five fingers dragging can read to macOS as a pinch or a spread.
+        case .apps, .showDesktop: gesture.isMove(fingers: 5)
         }
     }
 
-    /// Where in System Settings an option is changed. Every anchor must be one macOS answers to: an
-    /// unknown one opens the pane wherever it was left.
-    enum Location: Sendable {
-        /// The Trackpad pane's Point & Click tab, where Look up is.
-        case pointAndClick
-        /// The Trackpad pane's More Gestures tab, where every swipe option is.
-        case moreGestures
-        /// Accessibility's Pointer Control, which holds Three Finger Drag.
-        case pointerControl
-
-        var url: URL {
-            switch self {
-            case .pointAndClick:
-                SystemSettings.link(to: "com.apple.preference.trackpad?PointAndClick")
-            case .moreGestures:
-                SystemSettings.link(to: "com.apple.preference.trackpad?MoreGestures")
-            case .pointerControl:
-                SystemSettings.link(to: "com.apple.preference.universalaccess?PointerControl")
-            }
-        }
-    }
-
-    var location: Location {
+    var location: SystemSettings.Location {
         switch self {
         case .lookUp: .pointAndClick
         case .threeFingerDrag: .pointerControl
         case .pagesWithThreeFingers, .spacesWithThreeFingers, .spacesWithFourFingers,
             .missionControlWithThreeFingers, .appExposeWithThreeFingers,
-            .missionControlWithFourFingers, .appExposeWithFourFingers:
+            .missionControlWithFourFingers, .appExposeWithFourFingers, .apps, .showDesktop:
             .moreGestures
         }
     }
@@ -138,11 +145,17 @@ private extension Gesture {
         if case .tap = kind { self.fingers == fingers } else { false }
     }
 
-    func isSwipe(fingers: some RangeExpression<Int>, in directions: Set<Direction>) -> Bool {
+    func isMove(fingers: Int) -> Bool {
+        if case .move = kind { self.fingers == fingers } else { false }
+    }
+
+    /// A move goes every way, so a setting that takes one swipe of its count takes it.
+    func isSwipeOrMove(fingers: some RangeExpression<Int>, in directions: Set<Direction>) -> Bool {
         switch kind {
         case let .swipe(direction):
             fingers.contains(self.fingers) && directions.contains(direction)
-        case .click, .tap, .move: false
+        case .move: fingers.contains(self.fingers)
+        case .click, .tap: false
         }
     }
 }

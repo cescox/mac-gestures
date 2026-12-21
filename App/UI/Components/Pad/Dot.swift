@@ -15,10 +15,10 @@ extension Pad {
         var light = Light.on
         var acknowledging: Acknowledging?
         var pressed = false
-        /// Where this dot travelled from, if it did: it slides from there to `at` wearing a tail.
+        /// How this dot travelled to `at`, if it did: it slides along the route wearing a tail.
         /// Handed in, never inferred: a live dot moves whenever a finger does, and none of that is
         /// a travel.
-        var from: Point?
+        var route: Pad.Travel.Route?
         /// Whether the hand has landed again since its tap was over. Set by the pad, never a
         /// caller.
         var givingWay = false
@@ -64,7 +64,7 @@ extension Pad.Dot: View {
                 // A press outranks a squash; the two never coincide.
                 let ink = pressed ? Ink.pressed : squashed ? Ink.squashed : Ink.rest
                 let colour = Pad.colour(lit: lit)
-                Travelled(from: from, to: at, behind: Pad.radius * ink.scale, colour: colour) {
+                Travelled(route: route, to: at, behind: Pad.radius * ink.scale, colour: colour) {
                     Disc(ink: ink, colour: colour)
                         .animation(Self.pressing, value: pressed)
                 }

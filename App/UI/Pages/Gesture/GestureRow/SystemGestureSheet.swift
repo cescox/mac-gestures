@@ -1,26 +1,16 @@
 import struct Recognition.Gesture
 import SwiftUI
 
-/// The sheet behind the ⓘ of a row macOS is using: numbered steps to use the gesture in the app,
-/// then why, then what is bound. A sheet, not a popover, which closes when System Settings comes
-/// forward. The wording is `SystemGestureCopy`'s.
+/// The sheet behind the ⓘ of a row macOS is using, or the ⚠︎ of a Middle Drag row Zoom's scroll
+/// gesture interrupts: numbered steps to use the gesture in the app, then why, then what is bound.
+/// A sheet, not a popover, which closes when System Settings comes forward.
 struct SystemGestureSheet: View {
     let gesture: Gesture
-    let option: SystemOption
+    let copy: SystemGestureCopy
 
-    @Environment(SystemOptions.self) private var systemOptions
-    @Environment(BoundActions.self) private var boundActions
     @Environment(\.dismiss) private var dismiss
 
-    /// The partner is the option sharing `option`'s key that is also on; the steps then name both.
-    private var copy: SystemGestureCopy {
-        SystemGestureCopy(
-            option: option, fingers: gesture.fingers, partner: systemOptions.partner(of: option),
-            bound: boundActions[gesture].map(\.name))
-    }
-
     var body: some View {
-        let copy = copy
         GestureSheetLayout(gesture: gesture) {
             VStack(alignment: .leading, spacing: 12) {
                 Text(copy.title)
@@ -52,7 +42,7 @@ struct SystemGestureSheet: View {
         } buttons: {
             Spacer()
             Button(Self.notNow) { dismiss() }
-            OpenSettingsButton(location: option.location)
+            OpenSettingsButton(location: copy.location)
                 .buttonStyle(.borderedProminent)
                 .keyboardShortcut(.defaultAction)
         }

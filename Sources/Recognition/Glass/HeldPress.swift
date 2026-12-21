@@ -29,7 +29,7 @@ struct HeldPress {
         heardWith = onTheButton
         for index in contacts.indices where onTheButton.contains(contacts[index].id) {
             contacts[index].wasPressed = true
-            contacts[index].slideOrigin = contacts[index].position
+            contacts[index].startSlide(at: now)
         }
     }
 
@@ -83,7 +83,7 @@ struct HeldPress {
         keepLeftOut(in: &contacts, at: now)
         carryLeftOut(past: samples, from: reported, in: &contacts)
         let held = contacts.filter(holds)
-        if !slid, !held.isEmpty, Contact.slide(of: held).distance > drift { slid = true }
+        if !slid, !held.isEmpty, Contact.slide(of: held).displacement.distance > drift { slid = true }
     }
 
     private func keepLeftOut(in contacts: inout [Contact], at now: Instant) {
@@ -132,7 +132,7 @@ struct HeldPress {
         end(in: &contacts, at: now, leaving: resting)
         let tapToClick = now - at <= Self.tapToClickHold
         for index in held {
-            contacts[index].slideOrigin = contacts[index].position
+            contacts[index].startSlide(at: now)
             if tapToClick, newlyPressed.contains(contacts[index].id) {
                 contacts[index].wasPressed = false
             }

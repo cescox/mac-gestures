@@ -2,10 +2,11 @@
 import struct Recognition.Gesture
 import SwiftUI
 
-/// One row of a gesture page: its name, what it does and a chevron, or a note that macOS is
-/// using it. The whole row is one button opening the gesture's sheet, and owns the rule by which
-/// a row lights and drives the pad. Rows stand on a `Footprint` so they share one height, and the
-/// fill is grown by `inset`, which the page measures.
+/// One row of a gesture page: its name, what it does and a chevron, or a note that macOS or Middle
+/// Drag is using it. The whole row is one button opening the gesture's sheet, but for a move's,
+/// which is Middle Drag's switch. It owns the rule by which a row lights and drives the pad. Rows
+/// stand on a `Footprint` so they share one height, and the fill is grown by `inset`, which the
+/// page measures.
 struct GestureRow: View {
     let gesture: Gesture
     @Binding var highlighted: Gesture?
@@ -13,23 +14,90 @@ struct GestureRow: View {
 
     @Environment(BoundActions.self) private var boundActions
     @Environment(SystemOptions.self) private var systemOptions
+    @Environment(ScrollZoom.self) private var scrollZoom
     @Environment(\.shortcuts) private var shortcuts
 
-    @State private var isEditing = false
+    @State private var sheet: Sheet?
     @State private var isConfirmingRemoval = false
-    @State private var isExplaining = false
 
     /// Whether the row's button has keyboard focus, which reaches the row as the pointer does.
     @FocusState private var isFocused: Bool
 
-    var body: some View {
-        Group {
-            if let owner = systemOptions.owner(of: gesture) {
-                taken(by: owner)
-            } else {
-                mapping(boundActions[gesture])
+    /// What the row's sheet shows. One sheet per row, presented from outside the row kinds: when
+    /// what it explains lets go of the gesture, it goes on in place to what the row was clicked
+    /// for, never as a second sheet.
+    enum Sheet: Identifiable, Hashable {
+        case mapping
+        case macOS(SystemOption)
+        case middleDrag
+        case scrollZoom(KeyCombination.Modifiers)
+
+        /// Constant, so a change of what the sheet shows happens inside the one sheet.
+        var id: Int { 0 }
+
+        /// The explanation of why `owner` has the gesture.
+        init(explaining owner: BoundActions.Owner) {
+            switch owner {
+            case let .macOS(option): self = .macOS(option)
+            case .middleDrag: self = .middleDrag
             }
         }
+
+        /// What this sheet shows now that `owner` has `gesture`, or nil to close. An explanation
+        /// follows the owner, and once nothing has the gesture it goes on to choosing the action;
+        /// Middle Drag's own row has none to choose, so there it closes.
+        func continuing(
+            for gesture: Gesture, owner: BoundActions.Owner?, isScrollZoomOn: Bool
+        ) -> Sheet? {
+            switch self {
+            case .mapping:
+                return self
+            case .macOS, .middleDrag:
+                if let owner { return Sheet(explaining: owner) }
+                if case .move = gesture.kind { return nil }
+                return .mapping
+            case .scrollZoom:
+                return isScrollZoomOn ? self : nil
+            }
+        }
+    }
+
+    var body: some View {
+        let owner = boundActions.owner(of: gesture)
+        return Group {
+            switch owner {
+            case let owner?:
+                taken(by: owner)
+            case nil:
+                if case .move = gesture.kind {
+                    MiddleDragSwitch(gesture: gesture) { sheet = .scrollZoom($0) }
+                        .focused($isFocused)
+                } else {
+                    mapping(boundActions[gesture])
+                }
+            }
+        }
+        .sheet(item: $sheet) { sheet in
+            switch sheet {
+            case .mapping:
+                MappingSheet(gesture: gesture, saved: boundActions[gesture])
+            case let .macOS(option):
+                SystemGestureSheet(gesture: gesture, copy: explanation(of: option))
+            case .middleDrag:
+                MiddleDragSheet(gesture: gesture)
+            case let .scrollZoom(keys):
+                // Read live: the key can be changed in System Settings with the sheet up.
+                SystemGestureSheet(
+                    gesture: gesture,
+                    copy: SystemGestureCopy(scrollZoom: scrollZoom.modifiers ?? keys))
+            }
+        }
+        .onChange(of: sheet?.continuing(
+            for: gesture, owner: owner, isScrollZoomOn: scrollZoom.modifiers != nil)
+        ) { _, next in
+            sheet = next
+        }
+        .preference(key: GesturePage.SheetOpen.self, value: sheet != nil)
         .highlightedWhenReached(gesture, in: $highlighted, focused: isFocused, inset: inset)
         .background {
             GeometryReader { slot in
@@ -39,22 +107,29 @@ struct GestureRow: View {
         }
     }
 
-    /// The row of a gesture macOS is using. Anywhere on it opens the explaining sheet, so the row
+    /// Read live, falling back to the option that opened the sheet: macOS can let go while it is
+    /// up, a moment before the sheet moves on.
+    private func explanation(of option: SystemOption) -> SystemGestureCopy {
+        let options = systemOptions.options(freeing: gesture)
+        return SystemGestureCopy(
+            gesture: gesture, options: options.isEmpty ? [option] : options,
+            bound: boundActions[gesture].map(\.name))
+    }
+
+    /// The row of a gesture another has. Anywhere on it opens the explaining sheet, so the row
     /// does not light under the pointer and then do nothing when clicked.
-    private func taken(by option: SystemOption) -> some View {
-        row(spoken: SystemGestureNote.line, opening: $isExplaining) {
-            SystemGestureNote()
-        } sheet: {
-            SystemGestureSheet(gesture: gesture, option: option)
+    private func taken(by owner: BoundActions.Owner) -> some View {
+        row(spoken: TakenNote.line(owner), opening: Sheet(explaining: owner)) {
+            TakenNote(owner: owner)
         }
-        .help(SystemGestureNote.moreInfo)
+        .help(TakenNote.moreInfo)
     }
 
     /// The row of a gesture the app has.
     private func mapping(_ action: Action?) -> some View {
         row(
             spoken: action.map { ActionLabel.spoken($0, shortcuts: shortcuts) } ?? Self.noAction,
-            opening: $isEditing
+            opening: .mapping
         ) {
             RowValue {
                 if let action {
@@ -68,11 +143,9 @@ struct GestureRow: View {
                     .imageScale(.small)
                     .foregroundStyle(.tertiary)
             }
-        } sheet: {
-            MappingSheet(gesture: gesture, saved: action)
         }
         .contextMenu {
-            Button(action == nil ? Self.addAction : Self.changeAction) { isEditing = true }
+            Button(action == nil ? Self.addAction : Self.changeAction) { sheet = .mapping }
             if action != nil {
                 Divider()
                 // Asks first: unlike the sheet, a menu has no Cancel to take it back.
@@ -86,13 +159,11 @@ struct GestureRow: View {
         }
     }
 
-    /// The one shape every row has. The open sheet is reported from here, so no row kind can
-    /// forget to.
-    private func row<Value: View, Sheet: View>(
-        spoken: String, opening isOpen: Binding<Bool>,
-        @ViewBuilder value: () -> Value, @ViewBuilder sheet: @escaping () -> Sheet
+    /// The one shape every row has.
+    private func row<Value: View>(
+        spoken: String, opening explanation: Sheet, @ViewBuilder value: () -> Value
     ) -> some View {
-        Button { isOpen.wrappedValue = true } label: {
+        Button { sheet = explanation } label: {
             LabeledContent {
                 value()
             } label: {
@@ -105,8 +176,10 @@ struct GestureRow: View {
         .focused($isFocused)
         .accessibilityLabel(gesture.shortName)
         .accessibilityValue(spoken)
-        .reportingSheet(isPresented: isOpen, content: sheet)
     }
+
+    /// The size of a row's trailing symbol, the ⓘ and the ⚠︎ alike.
+    static let glyph: Font = .title3
 
     /// Darker than the hover fill while held, so a click registers before the sheet arrives.
     private struct Pressed: ButtonStyle {
@@ -167,45 +240,49 @@ private extension View {
                 if highlighted.wrappedValue == gesture { Rectangle().fill(.quinary).padding(-inset) }
             }
     }
-
-    /// Presents `content` as a sheet and tells the page it is open. One modifier, because a
-    /// preference set outside another replaces it rather than joining it.
-    func reportingSheet<Sheet: View>(
-        isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Sheet
-    ) -> some View {
-        sheet(isPresented: isPresented, content: content)
-            .preference(key: GesturePage.SheetOpen.self, value: isPresented.wrappedValue)
-    }
 }
 
-/// Says macOS is using the gesture, ending in an ⓘ (a picture only; the row is the button).
-/// It names no setting: long names would wrap some rows.
-private struct SystemGestureNote: View {
+/// Says macOS or Middle Drag is using the gesture, ending in an ⓘ (a picture only; the row is the
+/// button). It names no setting: long names would wrap some rows.
+private struct TakenNote: View {
+    let owner: BoundActions.Owner
+
     var body: some View {
         RowValue {
-            Text(Self.line)
+            Text(Self.line(owner))
         } glyph: {
             Image(systemName: "info.circle")
-                .font(Self.glyph)
+                .font(GestureRow.glyph)
                 .foregroundStyle(.secondary)
         }
     }
 
-    private static let glyph: Font = .title3
-
-    fileprivate static let line = String(
-        localized: "Used by macOS",
-        comment: """
-            In place of a gesture row's action while a macOS setting has that gesture; the \
-            row's own label names the gesture. Kept short on purpose, so the row stays one line \
-            — which setting, and what to do, is behind the ⓘ beside it.
-            """)
+    fileprivate static func line(_ owner: BoundActions.Owner) -> String {
+        switch owner {
+        case .macOS:
+            String(
+                localized: "Used by macOS",
+                comment: """
+                    In place of a gesture row's action while a macOS setting has that gesture; the \
+                    row's own label names the gesture. Kept short on purpose, so the row stays one \
+                    line — which setting, and what to do, is behind the ⓘ beside it.
+                    """)
+        case .middleDrag:
+            String(
+                localized: "Used by Middle Drag",
+                comment: """
+                    In place of a swipe row's action while Middle Drag is on for that page's finger \
+                    count: moving those fingers drags, so the swipe cannot run. The ⓘ beside it \
+                    opens the sheet that can turn Middle Drag off.
+                    """)
+        }
+    }
 
     fileprivate static let moreInfo = String(
         localized: "More Info…",
         comment: """
-            Help tag of a gesture row while a macOS setting has that gesture. Clicking the row \
-            opens the sheet saying which setting has it and what to set it to; the ellipsis says \
+            Help tag of a gesture row while a macOS setting or Middle Drag has that gesture. \
+            Clicking the row opens the sheet saying what has it and what to do; the ellipsis says \
             another window follows.
             """)
 }

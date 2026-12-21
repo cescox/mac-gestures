@@ -83,6 +83,31 @@ import Recognition
         #expect(app.posting.posted == [.press(.middleButton), .release(.middleButton)])
     }
 
+    /// While onboarding has the keyboard a gesture acts on nothing, but an end always passes: a
+    /// button held down as onboarding came forward would otherwise stay down.
+    @Test func onlyAnEndPassesWhileOnboardingIsInFront() {
+        let move = Gesture.move(fingers: 3)
+        let at = Position(x: 20, y: 20)
+        let finger = Contact(
+            id: 1, trackpad: TrackpadNumber(value: 1), size: .anyTrackpad, origin: at, position: at,
+            landed: 0, lifted: nil, travel: 0)
+        let hand = Stroke(contacts: [finger], tapWindowCloses: Instant(0) + Thresholds().tapWindow)
+        let held: [GestureEvent] = [
+            .tapped(hand, at: 0),
+            .strayed(hand, at: 0),
+            .clicked([finger], at: 0),
+            .fired(.tap(fingers: 3, count: 1), at: 0),
+            .began(move, hand, by: Slide(Displacement(dx: 1, dy: 0), since: 0), at: 0),
+            .moved(move, 1, by: Displacement(dx: 1, dy: 0), at: 0),
+        ]
+
+        #expect(Assembly.passes(.ended(move, 1, at: 0), whileOnboardingIsInFront: true))
+        for event in held {
+            #expect(!Assembly.passes(event, whileOnboardingIsInFront: true), "\(event)")
+            #expect(Assembly.passes(event, whileOnboardingIsInFront: false), "\(event)")
+        }
+    }
+
     /// The updater, the idle reading and the clock meet in the assembly, and so does whether a
     /// window is open; with none open, an update installs once the Mac is idle.
     @Test func aDownloadedUpdateInstallsOnceTheMacIsIdle() async {

@@ -11,6 +11,7 @@ extension View {
             .environment(assembly.settingsStore)
             .environment(assembly.boundActions)
             .environment(assembly.systemOptions)
+            .environment(assembly.scrollZoom)
             .environment(assembly.updates)
             .environment(\.debugTools, assembly.debugTools)
     }

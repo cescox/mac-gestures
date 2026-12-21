@@ -15,6 +15,7 @@ final class Assembly {
     let gestureHistory: GestureHistory
     let boundActions: BoundActions
     let systemOptions: SystemOptions
+    let scrollZoom: ScrollZoom
     let updates: Updates
 
     private let machine: Machine
@@ -52,12 +53,14 @@ final class Assembly {
         gestureHistory = GestureHistory()
 
         systemOptions = machine.systemOptions
+        scrollZoom = machine.scrollZoom
         boundActions = BoundActions(
             defaults: machine.defaults, systemOptions: systemOptions,
             isMultiTapOn: { settingsStore.settings.recognition.isMultiTapOn })
         actionRunner = ActionRunner(
             boundActions: boundActions,
             posting: machine.posting,
+            trackingSpeed: machine.trackingSpeed,
             withheld: { log?.report(withheld: $0, by: $1, at: $2) }
         )
 
@@ -123,10 +126,15 @@ final class Assembly {
     func heard(_ event: GestureEvent) {
         debugTools?.heard(event)
         gestureHistory.heard(event)
-        // Held while onboarding is in front: a gesture tried there would act on its own window,
-        // where Return presses its default button and Lock Screen locks the Mac mid-setup.
-        guard !isOnboardingInFront else { return }
+        guard Self.passes(event, whileOnboardingIsInFront: isOnboardingInFront) else { return }
         actionRunner.heard(event)
+    }
+
+    /// Held while onboarding is in front: a gesture tried there would act on its own window, where
+    /// Return presses its default button and Lock Screen locks the Mac mid-setup. An end always
+    /// passes, or a button held as onboarding came forward would stay down.
+    static func passes(_ event: GestureEvent, whileOnboardingIsInFront isInFront: Bool) -> Bool {
+        if case .ended = event { true } else { !isInFront }
     }
 
     /// Whether a window of the app is open, the permission's panel included, which an update waits
@@ -206,6 +214,7 @@ extension Assembly {
     struct Machine {
         let defaults: UserDefaults
         let systemOptions: SystemOptions
+        let scrollZoom: ScrollZoom
         let permission: Permission
         let startTaps: @MainActor (TrackpadMonitor) -> Bool
         let stopTaps: @MainActor (TrackpadMonitor) -> Void
@@ -213,6 +222,8 @@ extension Assembly {
         let deadlineClock: Scheduling
         let bringToFront: @MainActor () -> Void
         let posting: Posting
+        /// The Trackpad pane's Tracking speed, read as each drag begins.
+        let trackingSpeed: @MainActor () -> Double
         let updater: any Updater
         let installClock: Scheduling
         /// Seconds since the person last used any input, the trackpad included.
@@ -237,6 +248,7 @@ extension Assembly {
             return Machine(
                 defaults: .standard,
                 systemOptions: SystemOptions(),
+                scrollZoom: ScrollZoom(),
                 permission: .live(),
                 startTaps: { $0.start() },
                 stopTaps: { $0.stop() },
@@ -244,6 +256,10 @@ extension Assembly {
                 deadlineClock: RunLoopClock(),
                 bringToFront: { NSApp.takeTheForeground() },
                 posting: HIDPosting(failed: { log?.report(failed: $0, because: $1) }),
+                // Unwritten until the slider is first moved; the stand-in is unmeasured.
+                trackingSpeed: {
+                    UserDefaults.standard.object(forKey: "com.apple.trackpad.scaling") as? Double ?? 1
+                },
                 updater: updater,
                 installClock: RunLoopClock(),
                 // Any input: `kCGAnyInputEventType`, which Swift does not import by name.
