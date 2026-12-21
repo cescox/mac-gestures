@@ -1,5 +1,13 @@
 # What's new
 
+## 0.6.0
+
+Drag with the middle button, right from the trackpad.
+
+- **Middle Drag** holds the middle mouse button while your fingers move together, so apps that pan with it, like 3D and CAD tools, work from the trackpad. Turn it on from the page for those fingers.
+- **It moves like the pointer**, at the Tracking speed you chose in System Settings.
+- **When macOS already uses those fingers**, the page says so and lists what to change, named as System Settings names it.
+
 ## 0.5.0
 
 Everything about updates, in one place.
