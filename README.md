@@ -34,6 +34,18 @@
 
 Works with a MacBook's trackpad and with a Magic Trackpad.
 
+## What your gestures can do
+
+Anything you would reach for the keyboard to do, a gesture can do instead.
+
+- Any keyboard shortcut, in any app: close a tab, switch windows, undo
+- Your own Shortcuts, to automate whatever you like with one move
+- A middle click, and a middle-button drag to move around in 3D and CAD apps
+- Your favourite apps and websites, one gesture away
+- Music and volume, without leaving what you are doing
+- A screenshot, or a locked screen when you step away
+- And much more
+
 ## Install
 
 ### With Homebrew
